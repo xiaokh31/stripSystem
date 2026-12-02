@@ -5,7 +5,7 @@ samples/*
 !samples/contracts/
 samples/contracts/*
 !samples/contracts/pallet-calculation-v2.json
-!samples/attendance_test/
+# samples/attendance_test/ holds real employee attendance data: keep it local only, never track it.
 docs/
 !docs/
 docs/*

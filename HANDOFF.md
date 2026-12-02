@@ -4,16 +4,17 @@
 
 ## 交接元数据
 
-- Generated at: `2026-12-01T21:22:13Z`
+- Generated at: `2026-12-02T02:21:29Z`
 - Source: `claude-code documentation session (Claude Code vibe-coding docs); no Task executed`
 - Task: `PUBLIC-DEPLOY-04` (unchanged by this session)
 - Task file: `prompts/tasks/PUBLIC-DEPLOY-04Public Domain and LAN IP Login Coexistence Regression.md`
 - Status: `CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING`
 - Execution mode: `PUBLIC-DEPLOY-04 production diagnosis plus tracked runbook/contract correction; no production access`
 - Session: `not supervised`
-- Git HEAD: `1608420`
-- Worktree: the four PUBLIC-DEPLOY-04 files below were committed in `1608420`. This session adds
-  uncommitted Claude Code docs (listed under "本会话"); preserve them until the user reviews and commits
+- Git HEAD: `9560498` (the user committed and pushed the Claude Code docs as "update to claude env")
+- Worktree: staged removal of `samples/attendance_test/*.xls` from the index (the local file is
+  kept) plus an unstaged `.gitignore` change. Not committed; the user will commit it. The user
+  declined the Git history rewrite (see "本会话")
 
 ## 现在在做什么
 
@@ -88,9 +89,19 @@ The production Cloudflare Published Route must be changed to the Tunnel-only pub
 - The user asked that every reply in this project be in Chinese. This is recorded in CLAUDE.md
   §0, which keeps code, commands, paths, error codes and logs untranslated, and in the
   vibe-coding guide §5.
-- Observation for the user: one real attendance workbook under `samples/attendance_test/` is
-  tracked in Git (the allowlist re-includes that directory). This is a privacy risk if the
-  GitHub repo is not private. No change made; it is the user's decision.
+- Privacy remediation, done at the user's request: the real July attendance workbook under
+  `samples/attendance_test/` was added in commit `973f3a1` (2026-08-01). It is present in 11
+  commits up to `9560498` and on `origin/main`, and the GitHub repo is **PUBLIC** (0 forks,
+  no PRs, no tags, only `main`).
+  - Done: removed the `!samples/attendance_test/` allowlist line, added a comment, and ran
+    `git rm --cached` (local file kept and now ignored).
+  - **User decision (2026-12-02):** the impact is judged small, so the repo stays public and
+    history will not be rewritten. Do not re-propose a rewrite or force push unless the user
+    raises it again. The file remains in history from `973f3a1` onward.
+  - Tests that read the local sample (`test_wage_generation_regression.py`, the
+    `wage-hours-08` and `file-upload-unicode` E2E specs, `run-wage-hours-08-e2e.sh`,
+    `verify-file-upload-01-repair.sh`) keep working on this Mac because the file stays on disk.
+  - Tests actually run: none (Git index and docs only).
 
 ## 卡在哪里
 
@@ -134,8 +145,8 @@ The production Cloudflare Published Route must be changed to the Tunnel-only pub
 
 1. Read `AGENTS.md` and `.codex/skills/bestar-handoff/SKILL.md`. In Claude Code, `CLAUDE.md`
    loads both, and `/bestar-start` performs the reconciliation.
-2. Preserve any uncommitted Claude Code docs until the user commits them, then inspect the
-   production route result.
+2. Check whether the user has committed the staged untracking of `samples/attendance_test/`
+   and the `.gitignore` change. Then inspect the production route result.
 3. Read the PUBLIC-DEPLOY-04 Task, verification report and corrected Named Tunnel runbook.
 4. Do not mark the Task `DONE` until the real public/LAN matrix is complete.
 
