@@ -51,6 +51,8 @@ docs/runbooks/*
 !docs/runbooks/cloudflare-named-tunnel-deployment.md
 !docs/runbooks/upload-filename-repair.md
 !docs/runbooks/external-ip-domain-access.html
+!docs/runbooks/vibe-coding-with-claude-code.md
+!docs/runbooks/production-startup-troubleshooting.md
 !docs/reports/
 docs/reports/*
 !docs/reports/unload-report-03-print-margin-destination-preservation-verification.md

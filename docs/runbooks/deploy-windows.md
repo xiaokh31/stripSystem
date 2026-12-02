@@ -420,6 +420,7 @@ current `storage/` directory aside before extracting the archive.
 | Port 80 already in use | Change `HTTP_PORT` in `.env`, restart compose, and use the new URL port. |
 | Phone/PDA cannot connect | Windows Firewall, Private network profile, same LAN/Wi-Fi, correct IPv4 address. |
 | nginx returns 502 | `api` or `web` is unhealthy; inspect `docker compose ... ps` and logs. |
+| Startup fails, `dependency api failed to start`, Prisma `P1000` | The stack was started without `--env-file .env` and the public/tunnel overlays. Follow [production-startup-troubleshooting.md](production-startup-troubleshooting.md); never delete the PostgreSQL volume. |
 | Upload succeeds but file missing | `storage\` exists, is shared with Docker Desktop, and is writable. |
 | Backup script cannot run | Use WSL or Git Bash, not plain PowerShell, for `scripts/*.sh`. |
 | QR scans but API rejects | Confirm labels came from this environment and the pallet exists in the database. |

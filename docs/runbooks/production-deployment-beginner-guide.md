@@ -623,6 +623,7 @@ Before warehouse users start real work, verify:
 | --- | --- |
 | API health is degraded | PostgreSQL is unhealthy, migrations failed, or `.env` database values are wrong. |
 | Database status is down | Check `bestar_postgres_local` logs and `POSTGRES_PASSWORD` consistency. |
+| Startup fails with `dependency api failed to start` or Prisma `P1000` | Usually the wrong start command. Follow [production-startup-troubleshooting.md](production-startup-troubleshooting.md). |
 | Report generation fails | Confirm `samples/templates/卸柜报告-En.xlsx` exists on the host. |
 | Web opens but API calls fail | Use Docker/nginx routing consistently. Browser API calls should go through `/api`. |
 | Phone cannot open the site | Check LAN IP, same Wi-Fi/LAN, firewall port 80, and `HTTP_PORT`. |
