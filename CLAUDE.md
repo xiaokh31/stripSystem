@@ -41,7 +41,15 @@ import 自动载入。本文件只补充三类内容：Claude Code 与 Codex 机
 Claude Code 不启动也不模拟 supervisor。
 
 Claude Code 会话在 `AGENTS.md` 中属于"其他 Agent"：以交互方式完成需求讨论、规划、诊断、review
-和修复；只有用户明确要求时，才以交互方式执行一个 Task。
+和修复。
+
+**2026-12-04 起用户只使用 Claude Code，不再使用 Codex 或其他 Agent。** 因此：
+
+- 执行 Task 的标准方式是 `/bestar-task <Task>`。每个 Task 开一个新会话，一个会话只做一个 Task。
+- `AGENTS.md` 中"只能经 `scripts/run-business-agent.sh` 执行"的要求是针对 Codex 的。Claude Code 执行时
+  同样遵守终态定义、Docker-only 验证、ARCHIVED 禁令和 `HANDOFF.md` 交接规则。
+- 不要建议用户改用 Codex supervisor；Task 文件、索引或 runbook 中的 supervisor 启动命令一律换成
+  `/bestar-task`。
 
 | Codex 机制 | Claude Code 做法 |
 | --- | --- |
@@ -162,6 +170,13 @@ scripts/healthcheck.sh
 - **外部验收不能自行宣布通过**：Microsoft Excel 打印、目标 Windows 主机、PDA/打印机、Cloudflare
   控制台和业务签字，只能列为外部待办，状态最多写到 `CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING`。
 - **时间**：业务时区为 America/Edmonton。新出现的时间偏移按全局问题排查，不逐处修补。
+  用户已确认（2026-12-04）：从 2026 年 11 月起 Alberta 不再调时钟、没有冬令时，全年使用 MDT（UTC-6）。
+  tzdata `2026e` 是正确的；不要把时间"修回" MST（UTC-7），也不要固定旧版 tzdata（如 `2026a`）。
+  假设冬季为 MST 的测试预期已过时；风险在于客户端或设备的 tz 数据过旧，服务端和浏览端的渲染不能不一致。
+  实现（2026-12-04）：规则在代码里显式应用，不依赖任何运行环境的 tz 数据——API `apps/api/src/common/operational-time.ts`、
+  Web `apps/web/src/lib/date-time.ts`（SSR 与浏览器共用）、移动端 `load-job-view-model.ts`、worker `worker_python/time_utils.py`。
+  新代码格式化业务时间必须走这些 helper，不要直接 `new Intl.DateTimeFormat({ timeZone })`、`getTimezoneOffset()` 或
+  `new Date("YYYY-MM-DDTHH:mm")`；`datetime-local` 输入用 `parseOperationalDateTimeInput`。
 
 ## 7. 收尾（每次最终回复前）
 

@@ -8,6 +8,8 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
+from worker_python.time_utils import to_operational
+
 
 UNLOADING_WAGE_ASSUMPTIONS = (
     "OCEAN_CONTAINER pays CAD 300 per physical container number.",
@@ -303,7 +305,7 @@ def _parse_work_item(
                 field="completed_at",
             )
         )
-    elif settlement_month and completed_at.strftime("%Y-%m") != settlement_month:
+    elif settlement_month and to_operational(completed_at).strftime("%Y-%m") != settlement_month:
         errors.append(
             UnloadingWageIssue(
                 code="COMPLETION_OUTSIDE_SETTLEMENT_MONTH",
@@ -471,7 +473,7 @@ def _parse_manual_allocations(
 def _work_item_is_payable(item: WorkItem, settlement_month: str) -> bool:
     if item.completedAt is None:
         return False
-    if settlement_month and item.completedAt.strftime("%Y-%m") != settlement_month:
+    if settlement_month and to_operational(item.completedAt).strftime("%Y-%m") != settlement_month:
         return False
     return True
 

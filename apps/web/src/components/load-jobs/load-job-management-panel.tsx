@@ -10,6 +10,7 @@ import {
   type LoadJobResponse,
   type UpdateLoadJobRequest,
 } from "@/lib/api-client";
+import { operationalDateTimeLocalValue } from "@/lib/date-time";
 import type { MessageKey } from "@/lib/i18n/catalog";
 import { loadJobStatusLabel } from "@/lib/i18n/status-labels";
 import {
@@ -576,15 +577,7 @@ function isoToDateTimeLocal(value: string | null): string {
     return "";
   }
 
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return "";
-  }
-
-  const pad = (item: number) => String(item).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(
-    date.getDate(),
-  )}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  return operationalDateTimeLocalValue(value);
 }
 
 function loadJobStatusValue(

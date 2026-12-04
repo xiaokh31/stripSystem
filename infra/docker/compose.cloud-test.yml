@@ -1,0 +1,44 @@
+# Test-only overlay for PUBLIC-DEPLOY-05 (scripts/run-public-deploy-05-cloud-profile.sh).
+# Use after compose.local.yml, compose.cloudflare-tunnel.yml and compose.cloud.yml.
+# A TLS edge emulator stands in for Cloudflare: it lives on the tunnel network
+# like cloudflared, so it can reach only nginx:8080. No host port is published.
+services:
+  public-edge-emulator:
+    image: nginx:1.27-alpine
+    depends_on:
+      nginx:
+        condition: service_healthy
+    networks:
+      public_tunnel: {}
+    volumes:
+      - ../nginx/public-edge-emulator.conf:/etc/nginx/nginx.conf:ro
+      - ${PUBLIC_DEPLOY_05_TLS_DIR:?PUBLIC_DEPLOY_05_TLS_DIR is required}:/etc/nginx/test-tls:ro
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx:size=8m,mode=0777
+      - /var/run:size=1m,mode=0777
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - NET_BIND_SERVICE
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-check-certificate -qO- https://127.0.0.1/api/health >/dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+    profiles: ["cloud-test"]
+
+  e2e-web:
+    depends_on: !override
+      public-edge-emulator:
+        condition: service_healthy
+    environment:
+      PUBLIC_DEPLOY_05_PUBLIC_URL: https://public-edge-emulator
+    networks: !override
+      public_tunnel: {}

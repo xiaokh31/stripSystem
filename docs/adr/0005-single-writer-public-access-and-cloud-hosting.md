@@ -28,3 +28,32 @@ Public activation requires HTTPS, an identity gate, hardened revocable browser
 sessions, rate limits, verified backup/restore, audit logging and a privacy/data
 residency review. Cloudflare Quick Tunnels (`trycloudflare.com`) are for
 development only and are not an approved production path.
+
+## Amendment 2026-12-04: OCI route re-approved
+
+Product re-approved the OCI Always Free Ampere A1 cloud-canonical route on
+2026-12-04 (`docs/product/07-free-cloud-deployment-plan.md`), because the shared
+office PC that hosts production is often in use by other staff.
+`PUBLIC-DEPLOY-03` is no longer archived. It is kept as the route contract and
+implemented by `PUBLIC-DEPLOY-05` to `10`.
+
+The single-writer rule above is unchanged:
+
+- The Windows host stays the only writable production system until the
+  `PUBLIC-DEPLOY-10` cutover. The cutover is a frozen migration of PostgreSQL
+  and `storage/` from one recovery point, verified by row counts and file
+  hashes. It is not a replica.
+- The Windows `cloudflared` must stop before the cloud `cloudflared` starts.
+  Running one tunnel token on two hosts splits traffic between two writers.
+- After cutover the Windows stack stays stopped and its data is kept for a
+  rollback window. Rollback after cloud writes must export a new cloud recovery
+  point, not reopen the old local snapshot.
+
+The cloud host has no warehouse LAN, so it runs without the port 80 LAN
+listener (`LAN_BROWSER_ENABLED=false`) and exposes no inbound ports. Scanning
+uses the web `/mobile` page behind Cloudflare Access. The native app remains
+LAN-only until a separate Task adds a managed-device route; Cloudflare service
+tokens embedded in the app remain rejected. Real business data may reach OCI
+only after written privacy approval. Off-provider encrypted backups are
+mandatory, because the free tier has no SLA and its limits have changed without
+notice.

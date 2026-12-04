@@ -1,4 +1,5 @@
 import { mkdir, writeFile } from "node:fs/promises";
+import { operationalMonthValue } from "../src/lib/date-time";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import {
@@ -1753,11 +1754,7 @@ function dashboardTestUserCount(userId: string): number {
 }
 
 function operationalMonth(): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    month: "2-digit",
-    timeZone: "America/Edmonton",
-    year: "numeric",
-  }).format(new Date());
+  return operationalMonthValue(new Date());
 }
 
 async function setDashboardLocale(

@@ -32,3 +32,4 @@ services:
       - "${LAN_BIND_ADDRESS:?LAN_BIND_ADDRESS is required}:${LAN_HTTP_PORT:-80}:80"
     volumes:
       - ../nginx/nginx.public.conf:/etc/nginx/nginx.conf:ro
+      - ../nginx/shared:/etc/nginx/bestar:ro

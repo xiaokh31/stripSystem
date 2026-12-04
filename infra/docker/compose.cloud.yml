@@ -1,0 +1,162 @@
+# Cloud single-host overlay (PUBLIC-DEPLOY-05).
+#
+# Use after compose.local.yml and compose.cloudflare-tunnel.yml, never together
+# with compose.public.yml (that overlay is the Windows dual-ingress profile and
+# requires a warehouse LAN listener). Start command, from the repository root:
+#
+#   docker compose --env-file .env \
+#     -f infra/docker/compose.local.yml \
+#     -f infra/docker/compose.cloudflare-tunnel.yml \
+#     -f infra/docker/compose.cloud.yml \
+#     --profile public-tunnel up -d
+#
+# Contract (scripts/test-cloud-compose-contract.sh):
+# - only the nginx public listener (8080) exists; there is no LAN listener and
+#   no service publishes a host port; cloudflared resolves only nginx;
+# - every secret, origin, proxy and data-root variable is required, so a
+#   missing root .env fails at `docker compose config` instead of reaching the
+#   PostgreSQL volume with the development password (Prisma P1000);
+# - PostgreSQL data and storage/ live under ${BESTAR_DATA_ROOT} (the durable
+#   block-volume mount point) and are never created implicitly;
+# - every long-running service has resource limits, log rotation, a restart
+#   policy and health-ordered dependencies.
+name: bestar-cloud
+
+x-cloud-logging: &cloud-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+x-cloud-database-url: &cloud-database-url postgresql://${POSTGRES_USER:-bestar}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@postgres:5432/${POSTGRES_DB:-bestar_unloading}?schema=public
+
+x-cloud-storage-mount: &cloud-storage-mount
+  type: bind
+  source: ${BESTAR_DATA_ROOT:?BESTAR_DATA_ROOT is required}/storage
+  target: /workspace/storage
+  bind:
+    create_host_path: false
+
+services:
+  postgres:
+    container_name: bestar_postgres_cloud
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+    ports: !reset []
+    volumes: !override
+      - type: bind
+        source: ${BESTAR_DATA_ROOT:?BESTAR_DATA_ROOT is required}/postgres
+        target: /var/lib/postgresql/data
+        bind:
+          create_host_path: false
+    mem_limit: 1g
+    cpus: "1.00"
+    pids_limit: 200
+    logging: *cloud-logging
+
+  redis:
+    container_name: bestar_redis_cloud
+    ports: !reset []
+    mem_limit: 256m
+    cpus: "0.50"
+    pids_limit: 64
+    logging: *cloud-logging
+
+  api:
+    image: bestar_api_cloud:latest
+    container_name: bestar_api_cloud
+    environment:
+      DATABASE_URL: *cloud-database-url
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      PUBLIC_DEPLOYMENT_ENABLED: "true"
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?PUBLIC_BASE_URL is required}
+      CORS_ORIGINS: ${CORS_ORIGINS:?CORS_ORIGINS is required}
+      BROWSER_COOKIE_SECURE: "true"
+      LAN_BROWSER_ENABLED: "false"
+      LAN_BROWSER_ORIGINS: !reset null
+      TRUSTED_PROXY_MODE: ${TRUSTED_PROXY_MODE:?TRUSTED_PROXY_MODE is required}
+      TRUSTED_PROXY_CIDRS: ${TRUSTED_PROXY_CIDRS:?TRUSTED_PROXY_CIDRS is required}
+      AUTH_RATE_LIMIT_FAIL_CLOSED: "true"
+    volumes: !override
+      - *cloud-storage-mount
+    mem_limit: 2g
+    cpus: "1.50"
+    pids_limit: 512
+    logging: *cloud-logging
+
+  web:
+    image: bestar_web_cloud:latest
+    container_name: bestar_web_cloud
+    environment:
+      PUBLIC_DEPLOYMENT_ENABLED: "true"
+    mem_limit: 768m
+    cpus: "1.00"
+    pids_limit: 256
+    logging: *cloud-logging
+
+  worker-python:
+    image: bestar_worker_python_cloud:latest
+    container_name: bestar_worker_python_cloud
+    environment:
+      DATABASE_URL: *cloud-database-url
+    volumes: !override
+      - *cloud-storage-mount
+    mem_limit: 1g
+    cpus: "1.00"
+    pids_limit: 256
+    logging: *cloud-logging
+
+  nginx:
+    container_name: bestar_nginx_cloud
+    ports: !reset []
+    volumes: !override
+      - ../nginx/nginx.cloud.conf:/etc/nginx/nginx.conf:ro
+      - ../nginx/shared:/etc/nginx/bestar:ro
+    networks:
+      default:
+        ipv4_address: 10.250.50.10
+      public_tunnel: {}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/api/health >/dev/null"]
+    mem_limit: 128m
+    cpus: "0.50"
+    pids_limit: 64
+    logging: *cloud-logging
+
+  cloudflared:
+    container_name: bestar_cloudflared_cloud
+
+  # Test-only probe (profile public-tunnel-test): it sits on the tunnel network
+  # like cloudflared and proves that only the public listener is reachable.
+  tunnel-origin-probe:
+    command:
+      - >-
+        wget -qO- http://nginx:8080/api/health >/dev/null &&
+        wget -qO- http://nginx:8080/ >/dev/null &&
+        if wget -T 3 -qO- http://nginx:80/ >/dev/null 2>&1; then
+        echo CLOUD_TUNNEL_PROBE_FAILED:LAN_LISTENER_REACHABLE >&2; exit 1; fi &&
+        if wget -T 3 -qO- http://api:4000/api/health >/dev/null 2>&1; then
+        echo CLOUD_TUNNEL_PROBE_FAILED:API_REACHABLE >&2; exit 1; fi &&
+        if wget -T 3 -qO- http://web:3000/ >/dev/null 2>&1; then
+        echo CLOUD_TUNNEL_PROBE_FAILED:WEB_REACHABLE >&2; exit 1; fi &&
+        echo CLOUD_TUNNEL_PROBE_PASS
+
+  e2e-web:
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+    volumes: !override
+      - ../../test-results:/workspace/apps/web/test-results
+      - ../../playwright-report:/workspace/apps/web/playwright-report
+      - *cloud-storage-mount
+
+# The development named volume is replaced by the bind mount above.
+volumes: !reset {}
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.250.50.0/24
+  public_tunnel:
+    name: bestar-cloud_bestar_public_tunnel

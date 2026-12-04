@@ -60,6 +60,10 @@ export function formatNullable(value: string | null, fallback = "Not set"): stri
   return trimmed ? trimmed : fallback;
 }
 
+const OPERATIONAL_TIME_ZONE = "America/Edmonton";
+const PERMANENT_MDT_FROM_MS = Date.parse("2026-11-01T06:00:00.000Z");
+const PERMANENT_MDT_OFFSET_MS = -6 * 60 * 60 * 1000;
+
 export function formatScheduledDeparture(value: string | null, locale?: string): string {
   if (!value) {
     return "Not scheduled";
@@ -70,10 +74,23 @@ export function formatScheduledDeparture(value: string | null, locale?: string):
     return value;
   }
 
-  return new Intl.DateTimeFormat(locale, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(date);
+  // Shown in warehouse (Edmonton) time, never the phone's own zone. Alberta stays on
+  // MDT (UTC-6) permanently from November 2026; phones with older tz data would still
+  // fall back to MST, so that rule is applied explicitly here. Keep in sync with
+  // apps/web/src/lib/date-time.ts.
+  const permanentMdt = date.getTime() >= PERMANENT_MDT_FROM_MS;
+  try {
+    return new Intl.DateTimeFormat(locale, {
+      dateStyle: "medium",
+      timeStyle: "short",
+      timeZone: permanentMdt ? "UTC" : OPERATIONAL_TIME_ZONE,
+    }).format(permanentMdt ? new Date(date.getTime() + PERMANENT_MDT_OFFSET_MS) : date);
+  } catch {
+    return new Intl.DateTimeFormat(locale, {
+      dateStyle: "medium",
+      timeStyle: "short",
+    }).format(date);
+  }
 }
 
 export function loadJobStatusLabel(status: string, locale: "en" | "zh-CN"): string {

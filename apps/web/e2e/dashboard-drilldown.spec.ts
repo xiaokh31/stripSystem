@@ -16,6 +16,7 @@ import type {
   UnloadingSummaryResponse,
   UnloadingWageSettlementListResponse,
 } from "../src/lib/api-client";
+import { operationalMonthValue } from "../src/lib/date-time";
 import {
   DASHBOARD_ACTION_CLICK_SURFACES,
   DASHBOARD_AGGREGATE_CLICK_SURFACES,
@@ -634,15 +635,7 @@ async function setLocale(page: Page, locale: "en" | "zh-CN"): Promise<void> {
 }
 
 function operationalMonth(): string {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    month: "2-digit",
-    timeZone: "America/Edmonton",
-    year: "numeric",
-  }).formatToParts(new Date());
-  const year = parts.find((part) => part.type === "year")?.value;
-  const month = parts.find((part) => part.type === "month")?.value;
-  if (!year || !month) throw new Error("Operational month unavailable.");
-  return `${year}-${month}`;
+  return operationalMonthValue(new Date());
 }
 
 function uniqueSuffix(projectName: string): string {

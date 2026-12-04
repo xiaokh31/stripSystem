@@ -4,7 +4,7 @@
 
 This guide answers whether the Bestar Warehouse Unloading System can be used
 from the public Internet without depending on a stable company IP address. It
-records the approved current route, archived alternatives, free-tier limits,
+records the approved current route, the approved OCI migration target, free-tier limits,
 security gates, cutover rules and rollback path.
 
 > **Operator shortcut / 操作入口:** follow the standalone
@@ -27,14 +27,17 @@ Yes, with important limits:
    router port is required. The application and data remain at the warehouse.
    Remote access is unavailable when the warehouse host, power or Internet is
    unavailable.
-2. **Archived alternative: OCI Always Free Ampere A1.** Product withdrew this
-   cloud-canonical route on 2026-07-22. `PUBLIC-DEPLOY-03` must not be executed
-   unless it is explicitly reactivated together with the Task index and
-   completion report. The historical capacity/cutover notes below remain only
-   for a future approved reactivation review.
+2. **Approved migration target: OCI Always Free Ampere A1.** Product withdrew
+   this cloud-canonical route on 2026-07-22 and re-approved it on 2026-12-04
+   (`docs/product/07-free-cloud-deployment-plan.md`). `PUBLIC-DEPLOY-03` is no
+   longer archived; it is the route contract and is implemented by
+   `PUBLIC-DEPLOY-05` to `10`. Until `PUBLIC-DEPLOY-10` completes the cutover,
+   Route A on the Windows host remains the only writable production system.
 3. There is no supported zero-cost, highly available production deployment for
-   this complete stack. A small paid Canadian VPS is the operational fallback.
-   A domain name is also normally a separate paid/existing asset.
+   this complete stack. The product owner decided on 2026-12-04 not to pay for
+   hosting, so the fallback is the office Windows host. A small paid Canadian
+   VPS remains an optional later choice. A domain name is also normally a
+   separate paid/existing asset.
 
 Do not activate both routes as writable production systems. See
 [ADR 0005](../adr/0005-single-writer-public-access-and-cloud-hosting.md).
@@ -58,7 +61,7 @@ that the current pilot is small; they are not future capacity guarantees.
 | Option | Free-tier fit | Decision | Main reason |
 | --- | --- | --- | --- |
 | Cloudflare named tunnel | Good for public ingress only | Recommended first pilot | Keeps the existing full stack intact and does not depend on a stable IP |
-| OCI Always Free A1 VM | Plausible for the whole pilot stack | Archived / do not execute | Product withdrew this route; historical 2 OCPU/12 GB and 200 GB analysis is not current deployment approval |
+| OCI Always Free A1 VM | Plausible for the whole pilot stack | Approved 2026-12-04; implemented by PUBLIC-DEPLOY-05 to 10 | Runs the same Compose stack behind the existing named tunnel; sized at 2 OCPU/8 GB within the 2 OCPU/12 GB allowance; Always Free only with no SLA, so the office Windows host stays the fallback |
 | Render free services | Poor | Reject | Services sleep, local files are ephemeral, no free persistent disk, and free PostgreSQL expires after 30 days |
 | Koyeb free instance | Poor | Reject | 0.1 vCPU/512 MB, sleeps when unused, and the free instance does not support volumes or Worker Services |
 | Vercel Hobby | Not eligible | Reject | Hobby is for personal/non-commercial use and cannot host this stateful multi-container company system |
@@ -436,12 +439,28 @@ Disable the Cloudflare Access application and named tunnel/DNS route. Keep the
 existing LAN nginx endpoint and canonical local database/storage unchanged.
 No data migration is required, so rollback must not restore or replace data.
 
-## Route B: OCI Always Free as the Canonical Host (Archived)
+## Route B: OCI Always Free as the Canonical Host (Approved, Not Yet Cut Over)
 
-This route was archived by product decision on 2026-07-22. Do not provision,
-migrate, cut over, or execute `PUBLIC-DEPLOY-03` while its
-`Task-Status: ARCHIVED` marker is present. The remaining section is historical
-reactivation reference only.
+This route was archived on 2026-07-22 and re-approved by product on
+2026-12-04. The approved decisions are recorded in
+`docs/product/07-free-cloud-deployment-plan.md` section 5: accept the warehouse
+Internet dependency with a mobile hotspot as backup; scan through the web
+`/mobile` page behind Cloudflare Access (the native app stays LAN-only until a
+later WARP Task); the product owner's personal tenancy, Always Free resources
+only and no paid upgrade, with a Canadian home region (fixed at signup); written
+privacy approval, naming the personal tenancy, before any real data reaches
+OCI; and a cutover in a non-business window. Without a paid tier the idle-reclaim
+rule applies in full, so size the VM memory from measured usage and keep the
+Windows host ready as the fallback.
+
+The cloud host has no warehouse LAN. It runs with `LAN_BROWSER_ENABLED=false`,
+no port 80 LAN listener and no inbound ports. Execute the Tasks in order, one
+fresh Session each: `PUBLIC-DEPLOY-05` (cloud Compose profile), `06` (ARM64
+artifact parity), `07` (Linux operations and off-provider backup), `08`
+(migration and cutover tooling), `09` (web scanning through Access) and `10`
+(provisioning, rehearsal and cutover exit gate). Do not execute
+`PUBLIC-DEPLOY-03` directly. Do not let the cloud host accept real business
+writes before the `PUBLIC-DEPLOY-10` cutover.
 
 ### Current Free-Tier Boundary
 
@@ -474,11 +493,9 @@ support or an SLA.
 2. Before creating the tenancy, approve the Canadian home region, provider
    terms, data location, administrators, budget/quota alarms and account
    recovery ownership. The home-region choice is permanent.
-3. Only after explicit product reactivation, removal of the archived marker,
-   and synchronized Task index/completion report updates, execute
-   `PUBLIC-DEPLOY-03OCI Always Free ARM64 Cloud Canonical Profile.md`. The task
-   must prove `linux/arm64` builds and actual Excel/PDF/QR generation; an
-   amd64-only image is not deployable on A1.
+3. Execute `PUBLIC-DEPLOY-05` to `09` (reactivated 2026-12-04 as the split of
+   `PUBLIC-DEPLOY-03`). They must prove `linux/arm64` builds and actual
+   Excel/PDF/QR generation; an amd64-only image is not deployable on A1.
 4. Provision one VM and durable block volume. Expose only HTTPS ingress; keep
    PostgreSQL, Redis and internal API private. Do not store runtime data only in
    the container writable layer.
@@ -489,7 +506,12 @@ support or an SLA.
 7. Run the complete smoke and role/i18n matrix against the cloud hostname.
 8. Switch users only after sign-off. Stop or make the local application
    read-only before accepting cloud writes. Never allow both systems to accept
-   business changes.
+   business changes. Stop the Windows `cloudflared` before the cloud
+   `cloudflared` starts: two hosts running the same tunnel token share the
+   traffic, which creates two writers.
+
+Steps 1 to 3 are repository work. Steps 4 to 8 are the external gates of
+`PUBLIC-DEPLOY-10OCI Provisioning Rehearsal and Cutover Exit Gate.md`.
 
 ### Route B Rollback
 
@@ -526,8 +548,10 @@ obtain the organization's privacy/legal approval for the actual deployment.
 - Keep at least one encrypted, verified backup outside the active VM/provider
   failure domain. A provider volume backup alone is not a complete exit plan.
 - If free capacity, reliability or support becomes an operational problem,
-  migrate the same single-writer Docker profile to a paid Canadian VM. Do not
-  compensate by creating an unsupervised second writer.
+  migrate the same single-writer Docker profile back to the office Windows host
+  (the 2026-12-04 product decision is not to pay for hosting), or to a paid
+  Canadian VM if that decision changes. Do not compensate by creating an
+  unsupervised second writer.
 
 ## Official Sources
 

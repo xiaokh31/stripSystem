@@ -1,0 +1,73 @@
+# PUBLIC-DEPLOY-06 arm64 start/health smoke (test-only).
+#
+# Overlay for compose.local.yml that runs every service from its linux/arm64
+# image (QEMU on the Intel Mac, native on the OCI A1 VM). It is isolated from
+# the local stack and from real data:
+# - its own project name, container names and network;
+# - no host ports;
+# - PostgreSQL data and storage/ are tmpfs, so nothing persists and no named
+#   volume is created (tear down with `down`, never `down -v`);
+# - images are prebuilt by scripts/verify-arm64-artifact-parity.sh; there is
+#   no build section, so `up --no-build` can never fall back to amd64.
+#
+#   docker compose -f infra/docker/compose.local.yml \
+#     -f infra/docker/compose.arm64-smoke.yml \
+#     up -d --no-build --wait postgres redis api web worker-python nginx
+name: bestar-arm64-smoke
+
+x-arm64-smoke: &arm64-smoke
+  platform: linux/arm64
+  restart: "no"
+
+services:
+  postgres:
+    <<: *arm64-smoke
+    container_name: bestar_postgres_arm64_smoke
+    ports: !reset []
+    volumes: !reset []
+    tmpfs:
+      - /var/lib/postgresql/data
+
+  redis:
+    <<: *arm64-smoke
+    container_name: bestar_redis_arm64_smoke
+    ports: !reset []
+    # Redis 7 probes the kernel for the arm64 copy-on-write bug and exits when
+    # the probe fails. Under QEMU user-mode emulation (Intel Mac) the probe is a
+    # false positive, so the gate passes ARM64_SMOKE_REDIS_ARGS only when the
+    # host is not native arm64. On the OCI VM it stays empty and the real
+    # kernel is checked. Never copy this flag into compose.cloud.yml.
+    command: ["sh", "-c", "exec redis-server $${ARM64_SMOKE_REDIS_ARGS:-}"]
+    environment:
+      ARM64_SMOKE_REDIS_ARGS: ${ARM64_SMOKE_REDIS_ARGS:-}
+
+  api:
+    <<: *arm64-smoke
+    build: !reset null
+    image: ${ARM64_SMOKE_API_IMAGE:-bestar_api_parity:linux-arm64}
+    container_name: bestar_api_arm64_smoke
+    environment:
+      REPORT_TEMPLATE_PATH: /workspace/apps/worker-python/templates/report/unloading-report-en-v1.xlsx
+    volumes: !reset []
+    tmpfs:
+      - /workspace/storage
+
+  web:
+    <<: *arm64-smoke
+    build: !reset null
+    image: ${ARM64_SMOKE_WEB_IMAGE:-bestar_web_parity:linux-arm64}
+    container_name: bestar_web_arm64_smoke
+
+  worker-python:
+    <<: *arm64-smoke
+    build: !reset null
+    image: ${ARM64_SMOKE_WORKER_IMAGE:-bestar_worker_python_parity:linux-arm64}
+    container_name: bestar_worker_python_arm64_smoke
+    volumes: !reset []
+    tmpfs:
+      - /workspace/storage
+
+  nginx:
+    <<: *arm64-smoke
+    container_name: bestar_nginx_arm64_smoke
+    ports: !reset []

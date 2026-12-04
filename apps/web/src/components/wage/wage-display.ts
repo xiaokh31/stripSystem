@@ -3,6 +3,10 @@ import {
   type Locale,
   type MessageKey,
 } from "../../lib/i18n/catalog";
+import {
+  createOperationalDateTimeFormatter,
+  type OperationalDateTimeFormatter,
+} from "../../lib/date-time";
 import { businessStatusLabel } from "../../lib/i18n/status-labels";
 import { createTranslator } from "../../lib/i18n/translator";
 
@@ -113,6 +117,8 @@ export function formatDateOnly(value: string | null): string {
   return value.slice(0, 10);
 }
 
+const wageDateTimeFormatters = new Map<Locale, OperationalDateTimeFormatter>();
+
 export function formatDateTime(
   value: string | null,
   locale: Locale = DEFAULT_LOCALE,
@@ -126,10 +132,15 @@ export function formatDateTime(
     return value;
   }
 
-  return new Intl.DateTimeFormat(locale === "zh-CN" ? "zh-CN" : "en-CA", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(date);
+  let formatter = wageDateTimeFormatters.get(locale);
+  if (!formatter) {
+    formatter = createOperationalDateTimeFormatter(
+      locale === "zh-CN" ? "zh-CN" : "en-CA",
+      { dateStyle: "medium", timeStyle: "short" },
+    );
+    wageDateTimeFormatters.set(locale, formatter);
+  }
+  return formatter.format(date);
 }
 
 export function formatUnknownList(input: unknown): string {

@@ -116,6 +116,13 @@ test("import timestamps are formatted in dynamic Edmonton standard time", () => 
   assert.equal(formatDateTime("not-a-date"), "not-a-date");
 });
 
+test("import timestamps stay on MDT (UTC-6) from November 2026", () => {
+  assert.equal(
+    formatDateTime("2026-12-04T21:05:09.000Z"),
+    "2026-12-04 15:05:09 MDT",
+  );
+});
+
 test("issue lists map stable parser codes and hide unrecognized raw payload text", () => {
   assert.deepEqual(
     issueList([

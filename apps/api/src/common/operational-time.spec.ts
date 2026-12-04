@@ -1,4 +1,5 @@
 import {
+  formatOperationalParts,
   operationalDateTime,
   operationalDayRangeUtc,
   operationalLocalDate,
@@ -32,6 +33,94 @@ describe('operational time', () => {
     );
   });
 
+  it('keeps Edmonton on MDT (UTC-6) permanently from November 2026', () => {
+    process.env.OPERATIONAL_TIME_ZONE = 'America/Edmonton';
+    delete process.env.TZ;
+
+    expect(operationalDateTime(new Date('2026-11-01T07:30:00.000Z'))).toBe(
+      '2026-11-01 01:30:00 MDT',
+    );
+    expect(operationalDateTime(new Date('2026-11-01T08:30:00.000Z'))).toBe(
+      '2026-11-01 02:30:00 MDT',
+    );
+    expect(operationalDateTime(new Date('2026-12-15T12:00:00.000Z'))).toBe(
+      '2026-12-15 06:00:00 MDT',
+    );
+    expect(operationalDateTime(new Date('2030-01-15T05:30:00.000Z'))).toBe(
+      '2030-01-14 23:30:00 MDT',
+    );
+    expect(operationalLocalDate(new Date('2027-01-01T05:59:59.000Z'))).toBe(
+      '2026-12-31',
+    );
+    expect(operationalLocalDate(new Date('2027-01-01T06:00:00.000Z'))).toBe(
+      '2027-01-01',
+    );
+  });
+
+  it('does not read post-November-2026 Edmonton offsets from the runtime tz data', () => {
+    const RealDateTimeFormat = Intl.DateTimeFormat;
+    const cutoff = Date.parse('2026-11-01T06:00:00.000Z');
+    const spy = jest
+      .spyOn(Intl, 'DateTimeFormat')
+      .mockImplementation((locale, options) => {
+        const real = new RealDateTimeFormat(locale, options);
+        if (options?.timeZone !== 'America/Edmonton') return real;
+        // Simulate stale tz data (e.g. tzdata 2026a): it must never be asked
+        // about an instant after the permanent-MDT cutoff.
+        return {
+          format: (date?: Date | number) => {
+            if (Number(date) >= cutoff) throw new Error('stale tz data used');
+            return real.format(date);
+          },
+          formatToParts: (date?: Date | number) => {
+            if (Number(date) >= cutoff) throw new Error('stale tz data used');
+            return real.formatToParts(date);
+          },
+          resolvedOptions: () => real.resolvedOptions(),
+        } as Intl.DateTimeFormat;
+      });
+    try {
+      expect(
+        operationalDateTime(
+          new Date('2026-12-15T12:00:00.000Z'),
+          'America/Edmonton',
+        ),
+      ).toBe('2026-12-15 06:00:00 MDT');
+      expect(
+        operationalDayRangeUtc(
+          new Date('2026-12-15T12:00:00.000Z'),
+          'America/Edmonton',
+        ),
+      ).toEqual({
+        gte: new Date('2026-12-15T06:00:00.000Z'),
+        lt: new Date('2026-12-16T06:00:00.000Z'),
+      });
+      const zhName = formatOperationalParts(
+        new Date('2027-02-01T12:00:00.000Z'),
+        'America/Edmonton',
+        'zh-CN',
+        { hour: '2-digit', timeZoneName: 'short' },
+      ).find((part) => part.type === 'timeZoneName')?.value;
+      expect(zhName).toBe(
+        new RealDateTimeFormat('zh-CN', {
+          hour: '2-digit',
+          timeZone: 'America/Edmonton',
+          timeZoneName: 'short',
+        })
+          .formatToParts(new Date('2026-07-01T18:00:00.000Z'))
+          .find((part) => part.type === 'timeZoneName')?.value,
+      );
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('leaves other configured time zones on their IANA rules', () => {
+    expect(
+      operationalDateTime(new Date('2026-12-15T12:00:00.000Z'), 'America/Toronto'),
+    ).toBe('2026-12-15 07:00:00 EST');
+  });
+
   it('falls back to America/Edmonton when the configured timezone is invalid', () => {
     process.env.OPERATIONAL_TIME_ZONE = 'Bad/Timezone';
     delete process.env.TZ;
@@ -57,6 +146,15 @@ describe('operational time', () => {
     ).toEqual({
       gte: new Date('2026-01-23T07:00:00.000Z'),
       lt: new Date('2026-01-24T07:00:00.000Z'),
+    });
+    expect(
+      operationalDayRangeUtc(
+        new Date('2026-11-01T12:00:00.000Z'),
+        'America/Edmonton',
+      ),
+    ).toEqual({
+      gte: new Date('2026-11-01T06:00:00.000Z'),
+      lt: new Date('2026-11-02T06:00:00.000Z'),
     });
   });
 });

@@ -14,6 +14,7 @@ argument-hint: "<Task ID 或 prompts/tasks/ 下的文件路径>"
 
 - 解析出唯一的 Task 文件。匹配到多个或一个都没有时，列出候选并询问用户。
 - 文件含 `Task-Status: ARCHIVED` 时拒绝执行，并说明恢复需要产品批准，以及同步更新索引和完成度报告。
+- `Task-Status: SUPERSEDED_BY_...` 时不执行，告诉用户应执行哪个后续 Task（以文件开头的说明为准）。
 - `Task-Status: DONE` 时，先问用户是要做回归复跑，还是看错了 Task。
 - 按 `/bestar-start` 的步骤核对交接和工作区。已有改动一律保留，并在其基础上继续。
 

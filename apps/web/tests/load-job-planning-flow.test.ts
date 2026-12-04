@@ -62,7 +62,7 @@ test("load job planning flow builds POST /load-jobs payload", () => {
       },
     ],
     loadNo: "145757024984",
-    scheduledDepartureAt: new Date("2026-06-27T21:00").toISOString(),
+    scheduledDepartureAt: "2026-06-28T03:00:00.000Z",
     truckNo: "DOCK-2",
   });
 });

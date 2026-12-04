@@ -12,6 +12,10 @@ import {
   payClassificationLabel,
   unloadingWageCompletionDescription,
 } from "../../lib/i18n/status-labels";
+import {
+  operationalDateTimeLocalValue,
+  parseOperationalDateTimeInput,
+} from "../../lib/date-time";
 import { createTranslator } from "../../lib/i18n/translator";
 
 export interface ContainerUnloadingWageDraft {
@@ -290,8 +294,8 @@ export function buildContainerUnloadingCompletionRequest(
     return { error: t("Completed date and time are required."), ok: false };
   }
 
-  const completedDate = new Date(completedAt);
-  if (Number.isNaN(completedDate.getTime())) {
+  const completedDate = parseOperationalDateTimeInput(completedAt);
+  if (!completedDate) {
     return { error: t("Completed date and time must be valid."), ok: false };
   }
 
@@ -360,10 +364,7 @@ function containerPayClassification(
 function datetimeLocalInput(value: string | null | undefined, fallback: Date) {
   const date = value ? new Date(value) : fallback;
   const safeDate = Number.isNaN(date.getTime()) ? fallback : date;
-  const local = new Date(
-    safeDate.getTime() - safeDate.getTimezoneOffset() * 60000,
-  );
-  return local.toISOString().slice(0, 16);
+  return operationalDateTimeLocalValue(safeDate);
 }
 
 function nullableTrimmedString(value: string | null | undefined): string | null {

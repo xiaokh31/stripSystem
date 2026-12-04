@@ -15,7 +15,7 @@ class FixedClock extends ServerClock {
 }
 
 describe('BusinessTimeService', () => {
-  it('uses Edmonton month boundaries across MST, MDT, year end, and DST', () => {
+  it('uses Edmonton month boundaries across MST, MDT, year end, and permanent MDT', () => {
     const service = fixed('2026-07-24T18:00:00.000Z');
 
     expect(service.monthRange('2026-01')).toEqual({
@@ -26,12 +26,28 @@ describe('BusinessTimeService', () => {
       gte: new Date('2026-03-01T07:00:00.000Z'),
       lt: new Date('2026-04-01T06:00:00.000Z'),
     });
-    expect(service.monthRange('2026-12')).toEqual({
-      gte: new Date('2026-12-01T07:00:00.000Z'),
-      lt: new Date('2027-01-01T07:00:00.000Z'),
+    // Alberta stays on MDT (UTC-6) from November 2026: no fall-back, no winter MST.
+    expect(service.monthRange('2026-10')).toEqual({
+      gte: new Date('2026-10-01T06:00:00.000Z'),
+      lt: new Date('2026-11-01T06:00:00.000Z'),
     });
-    expect(service.operationalMonth(new Date('2027-01-01T06:30:00.000Z'))).toBe(
+    expect(service.monthRange('2026-11')).toEqual({
+      gte: new Date('2026-11-01T06:00:00.000Z'),
+      lt: new Date('2026-12-01T06:00:00.000Z'),
+    });
+    expect(service.monthRange('2026-12')).toEqual({
+      gte: new Date('2026-12-01T06:00:00.000Z'),
+      lt: new Date('2027-01-01T06:00:00.000Z'),
+    });
+    expect(service.monthRange('2027-03')).toEqual({
+      gte: new Date('2027-03-01T06:00:00.000Z'),
+      lt: new Date('2027-04-01T06:00:00.000Z'),
+    });
+    expect(service.operationalMonth(new Date('2027-01-01T05:59:59.999Z'))).toBe(
       '2026-12',
+    );
+    expect(service.operationalMonth(new Date('2027-01-01T06:00:00.000Z'))).toBe(
+      '2027-01',
     );
   });
 

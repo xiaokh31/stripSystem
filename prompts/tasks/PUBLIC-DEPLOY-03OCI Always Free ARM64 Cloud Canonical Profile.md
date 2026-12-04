@@ -1,15 +1,29 @@
-Task-Status: ARCHIVED
-Archived-On: 2026-07-22
-Archive-Scope: OCI Always Free A1 ARM64 cloud-canonical deployment route
-Archive-Reason: Product reversed the OCI decision and reopened PUBLIC-DEPLOY-02 named-tunnel local-canonical deployment.
-Archive-Note: The interrupted PUBLIC-DEPLOY-03 repository changes were reverted; do not execute this historical Task.
-Reactivation: Requires explicit product approval, removal of this marker, and synchronized Task index/completion report updates.
-
 # 执行 PUBLIC-DEPLOY-03：OCI Always Free ARM64 Cloud Canonical Profile
+
+## 状态：已解除归档，拆分执行，本文件不直接执行
+
+- Task-Status: SUPERSEDED_BY_PUBLIC_DEPLOY_05_TO_10
+- 历史：2026-07-22 产品撤回 OCI 路线并归档本 Task，当时未完成的修改已全部还原。
+- 2026-12-04 产品重新批准 OCI Always Free A1 cloud-canonical 路线，并确认
+  `docs/product/07-free-cloud-deployment-plan.md` 第 5 节的决定：接受仓库作业依赖互联网；扫码先用网页
+  `/mobile` 经 Cloudflare Access（方案 A）；项目负责人的个人 OCI 账号，只用 Always Free、不付费，
+  加拿大 home region，退路是回到 Windows 主机（下文的 paid VM fallback 不再适用）；
+  隐私书面批准前不得导入真实数据；切换安排在非营业时段。
+- 已移除归档标记，任务索引、完成度报告、ADR 0005 和公网 runbook 已同步。
+- 本文件下文保留为整条线路的需求合同。实现按以下 Task 顺序执行，每个 Task 使用一个新的 Session：
+  1. `PUBLIC-DEPLOY-05Cloud Single-Host Compose Profile.md`
+  2. `PUBLIC-DEPLOY-06ARM64 Image and Document Artifact Parity.md`
+  3. `PUBLIC-DEPLOY-07Linux Cloud Host Operations and Off-Provider Backup.md`
+  4. `PUBLIC-DEPLOY-08Single-Writer Migration and Cutover Tooling.md`
+  5. `PUBLIC-DEPLOY-09Web Mobile Scan Through Cloudflare Access.md`
+  6. `PUBLIC-DEPLOY-10OCI Provisioning Rehearsal and Cutover Exit Gate.md`
+- 不得直接执行本文件（无论用 Claude Code `/bestar-task` 还是 supervisor）；其验收标准由 05 至 10 共同覆盖，10 达到 `DONE` 时本线路才算完成。
+- 下文"决策门槛"中"PUBLIC-DEPLOY-01 已 DONE"的前置条件已满足；按 2026-07-22 资料写的额度描述以
+  07 方案第 3 节和开通当日的官方页面为准。
 
 ## 决策门槛与执行边界
 
-- 优先级：已归档，不在当前执行队列；以下内容仅供以后恢复参考。
+- 优先级：已由 PUBLIC-DEPLOY-05 至 10 拆分执行，见本文件开头。
 - 只有产品明确选择“远程可用性优先，接受仓库依赖 Internet”，并且
   `PUBLIC-DEPLOY-01Public Internet Security Baseline.md` 已 `DONE` 后才能启动。
 - 若本地 canonical stack 已通过 PUBLIC-DEPLOY-02 对外服务，本 Task 是受控 migration/cutover，不是新增第二个 writer。

@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { expect } from "@playwright/test";
+import { operationalMonthValue } from "../../src/lib/date-time";
 
 export interface DashboardExitGateFixture {
   asyncFailedId: string;
@@ -281,7 +282,7 @@ INSERT INTO unloading_wage_settlements
    error_count, created_at, updated_at)
 VALUES
   (:'review_settlement_id', '2000-01', 'CAD', 'NEEDS_REVIEW', 0, 1, 0, NOW(), NOW()),
-  (:'wage_normal_id', to_char(NOW() AT TIME ZONE 'America/Edmonton', 'YYYY-MM'),
+  (:'wage_normal_id', :'operational_month',
    'CAD', 'GENERATED', 0, 0, 0, NOW(), NOW());
 
 INSERT INTO pay_containers
@@ -420,6 +421,7 @@ function fixtureVariables(
     "-v", `attendance_deleted_filename=${fixture.attendanceDeletedFilename}`,
     "-v", `review_settlement_id=${fixture.reviewSettlementId}`,
     "-v", `wage_normal_id=${fixture.wageNormalId}`,
+    "-v", `operational_month=${operationalMonthValue(new Date())}`,
     "-v", `correction_id=${fixture.correctionId}`,
   ];
 }

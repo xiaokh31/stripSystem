@@ -2,6 +2,7 @@
 
 生成时间：
 - 2026-08-01
+- 2026-12-04 更新：OCI 云端 canonical 线路（PUBLIC-DEPLOY-03 解除归档，拆分为 05 至 10）
 
 依据：
 - docs/reports/project-completion-status.html
@@ -16,6 +17,7 @@
 - docs/product/04-adaptive-parser-profiles.md
 - docs/product/05-web-corporate-brand-assets.md
 - docs/product/06-pod-template-and-document-management.md
+- docs/product/07-free-cloud-deployment-plan.md
 - docs/adr/0004-approved-parser-profiles.md
 - docs/adr/0005-single-writer-public-access-and-cloud-hosting.md
 - docs/runbooks/public-access-and-free-cloud-deployment.md
@@ -30,6 +32,21 @@
 
 结论：
 - P0-P3 Web/API/Worker 核心业务闭环已完成。
+- 2026-12-04 产品批准 `docs/product/07-free-cloud-deployment-plan.md`：生产从办公室共用的 Windows 主机迁到
+  OCI Always Free A1 ARM VM（项目负责人的个人账号，只用 Always Free、不付费，加拿大 home region；退路是回到
+  Windows 主机），继续使用现有 Named Tunnel 和公网域名，VM 不开放入站端口，
+  云端不启用 LAN listener；扫码先用网页 `/mobile` 经 Cloudflare Access，原生 App 的公网接入以后另立 Task。
+  `PUBLIC-DEPLOY-03` 已移除归档标记，状态改为 `SUPERSEDED_BY_PUBLIC_DEPLOY_05_TO_10`，只作需求合同，不直接执行。
+  新增 `PUBLIC-DEPLOY-05` 至 `10`（全部 `OPEN`），按编号顺序各用一个 fresh Session 执行。切换完成前
+  Windows 主机仍是唯一 writer；隐私书面批准前云端只能使用测试或脱敏数据。
+- 2026-12-04 `PUBLIC-DEPLOY-05` 已 `DONE`：`infra/docker/compose.cloud.yml`（project `bestar-cloud`，容器
+  `bestar_<service>_cloud`，无主机端口，只有 nginx 8080，必填变量缺失即失败，数据只在 `${BESTAR_DATA_ROOT}`），
+  合同 `scripts/test-cloud-compose-contract.sh`，证据见 `docs/reports/public-deploy-05-cloud-compose-verification.md`。
+  下一个开发 Task 是 `PUBLIC-DEPLOY-06`。
+- 2026-12-04 `PUBLIC-DEPLOY-06` 已 `DONE`：同一组 Dockerfile 经 buildx 构建 `linux/amd64` 与 `linux/arm64`，
+  `scripts/verify-arm64-artifact-parity.sh` 在 QEMU arm64 上对报告、面单、二维码、工资表、HTML 任务报告和托盘结果
+  全部零差异，负向自检通过；拆柜报告模板脱敏副本已跟踪（`apps/worker-python/templates/report/`），云主机如何取得模板
+  留给 07/10。证据见 `docs/reports/public-deploy-06-arm64-artifact-parity.md`。下一个开发 Task 是 `PUBLIC-DEPLOY-07`。
 - 2026-07-18 新增并确认 PARSER-PROFILE-01 至 08：失败导入正式关联手工结果，建立 deterministic workbook
   fingerprint/mapping profile；首版必须由授权人员明确批准，批准后仍逐单复核，只有连续 3 个不同 SHA 且无实质
   parser 修正的导入才进入 TRUSTED 自动解析。任何实质修正会清零当前连续证据；可信结果后续被实质修正会降回
@@ -97,6 +114,7 @@
   2026-07-22 MDT 完成。`PUBLIC-DEPLOY-02` 的 Cloudflare named-tunnel local-canonical 仓库实现和当前环境自动化
   也已完成，仅等待真实 domain/account、Access MFA、非公司网络和 token rotate/revoke 外部激活证据；本地 Docker
   继续是唯一 writer。产品短暂选择后又撤回 OCI 路线，`PUBLIC-DEPLOY-03` 已归档且其未完成修改已全部还原。
+  （2026-12-04 产品重新批准 OCI 路线，03 解除归档并拆为 05 至 10，见本节首条。）
   任何路线都不得公开 PostgreSQL/Redis，不得 local/cloud active-active，并须保持 strict en/zh-CN。
 - WEB-I18N-01 已完成现场反馈后的全量缺口审计和运行时覆盖回归；WEB-I18N-02 已修复柜号 `SMCU1225466` 暴露出的 container detail rule metadata 和 warning message 本地化缺口。
 - 新增 P0 托盘规则升级 `UNLOAD-PALLET-08` 至 `10`：旧的 1.7/1.8/2.2 直接 CBM 除数将替换为“可配置托盘长宽 * 固定目的仓限高”的容量模型；默认尺寸为 `1.0m * 1.2m`，YEG1 从 `+5` 改为 `+4`，courier / Goodcang / 私人及商业地址归入 2.2m 其他目的仓，明确木箱和可判定超大件按一件一托。UNLOAD-PALLET-05 至 `07` 的默认纸箱、修正保存和 UPS 非零修复仍须保留。
@@ -366,17 +384,36 @@ PUBLIC-DEPLOY-02/04 项继续按各自新 gate 处理。
      公司 Internet/主机故障时远程不可用；旧自动化只证明 LAN health/非 public-mode 基线，
      当前真实 LAN IP 登录回归由 PUBLIC-DEPLOY-04 接管。真实 domain/account、Access deny-by-default + MFA、
      非公司网络、public cache/upload/download 和 token rotate/revoke 脱敏证据仍是外部门禁。
-3. `PUBLIC-DEPLOY-03OCI Always Free ARM64 Cloud Canonical Profile.md` — `ARCHIVED / DO NOT EXECUTE`
-   - 产品已撤回 OCI Always Free A1 cloud-canonical 路线；中断 Session 新增的 cloud Compose、ARM64、备份、迁移和
-     运维修改已全部还原。恢复必须取得明确产品批准、移除 Task 归档标记并同步索引/完成报告。
+3. `PUBLIC-DEPLOY-03OCI Always Free ARM64 Cloud Canonical Profile.md` — `SUPERSEDED BY PUBLIC-DEPLOY-05 TO 10`
+   - 2026-07-22 曾归档，2026-12-04 产品重新批准并移除归档标记。本文件保留为整条 OCI 线路的需求合同，
+     不直接执行；由 05 至 10 拆分实现，10 达到 `DONE` 时本线路关闭。
 4. `PUBLIC-DEPLOY-04Public Domain and LAN IP Login Coexistence Regression.md` — `CODE COMPLETE / EXTERNAL VERIFICATION PENDING`
    - 不重启 01/02；受信双 ingress、request-aware Cookie、exact public/LAN Origin、
      Chromium/outage/恢复、LAN host publication 停用时 public 可用性和 single-writer
      contract 已完成。仅等待真实域名与真实 LAN IP 的现场隐私窗口和故障矩阵。
+     Published Route 改为 `http://nginx:8080` 也是 OCI 切换的外部前置。云端切换完成后，04 中只属于 Windows
+     LAN 入口的门禁由 PUBLIC-DEPLOY-10 经产品确认后标记为不再适用。
+5. `PUBLIC-DEPLOY-05Cloud Single-Host Compose Profile.md` — `DONE`（2026-12-04）
+   - 云端 overlay：只保留 public listener，`LAN_BROWSER_ENABLED=false`，无非 loopback 主机端口；必填变量缺失即失败
+     （杜绝 `P1000` 类事故）；PostgreSQL 和 `storage/` 位于 `${BESTAR_DATA_ROOT}`；资源上限、日志轮转、合同脚本。
+6. `PUBLIC-DEPLOY-06ARM64 Image and Document Artifact Parity.md` — `DONE`（2026-12-04；VM 原生复跑属于 10）
+   - 同一 Dockerfile 支持 `linux/arm64`；报告、面单（150×100 mm、二维码 25 mm）、工资表、HTML 任务报告、托盘结果的
+     amd64/arm64 比对脚本，只依赖 Git 跟踪的输入，可在 VM 上原样复跑。
+7. `PUBLIC-DEPLOY-07Linux Cloud Host Operations and Off-Provider Backup.md` — `OPEN`（下一个开发 Task）
+   - Linux 版启动/更新脚本（对齐 `update-production.ps1`）、systemd 自启动、同一恢复点的加密异地备份、
+     隔离恢复演练、监控告警；不制造负载规避闲置回收。
+8. `PUBLIC-DEPLOY-08Single-Writer Migration and Cutover Tooling.md` — `OPEN`
+   - 默认 dry-run 的迁移工具（Windows 侧经 Git Bash）、离线队列清零、先停 Windows `cloudflared` 的双人核对清单、
+     fail-closed 负向用例和两条回退路径。
+9. `PUBLIC-DEPLOY-09Web Mobile Scan Through Cloudflare Access.md` — `OPEN`
+   - 区分 Access 身份过期与网络不可用；过期时扫码入离线队列、不改库存、提示重新登录；strict en/zh-CN。
+10. `PUBLIC-DEPLOY-10OCI Provisioning Rehearsal and Cutover Exit Gate.md` — `OPEN`
+   - 中文云端运维 runbook、OCI 开通、VM 原生工件比对、异地备份、演练、观察期（含 7 天内存占比记录）、正式切换和 30 天回退期；
+     外部门禁未全部关闭前只能返回 `CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING`。
 
 不得在同一 Session 连续执行这些 Task。不得把 02 和 03 部署成两个可写环境；若从 02 迁移到 03，必须冻结写入、
-同步 PostgreSQL 与 `storage/` 的同一恢复点、验证 hash/count，并停用或只读旧 local stack。当前 03 已归档，不得
-执行或作为 02 的 blocker；02 的真实 domain、Cloudflare account/Access 和外网验证保留为 external gate。
+同步 PostgreSQL 与 `storage/` 的同一恢复点、验证 hash/count，并停用或只读旧 local stack。03 本身不直接执行，
+由 05 至 10 实现；02 的真实 domain、Cloudflare account/Access 和外网验证保留为 external gate，云端切换后由 10 移交。
 
 WAGE-HOURS-01 至 09 均已达到 `DONE`：
 
@@ -530,9 +567,19 @@ Deferred，按现场反馈再执行：
   regression 已全部完成。
 
 给业务开发 agent 的建议执行顺序：
-1. 不启动另一开发 Task；只关闭 `PUBLIC-DEPLOY-04Public Domain and LAN IP Login Coexistence Regression.md` 的真实公网/LAN 外部门禁。
-   FILE-UPLOAD-01、WAGE-HOURS-08 和 WAGE-HOURS-09 均已验收完成且不得重跑。macOS/Linux
-   使用 `scripts/run-business-agent.sh task '<task-file>'`，
+1. 下一个开发 Task 是 `PUBLIC-DEPLOY-07Linux Cloud Host Operations and Off-Provider Backup.md`（OCI 线路，05、06 已 DONE，见第 9 条）。
+   07 需要一并解决云主机获取拆柜报告模板的问题（全新 checkout 没有 `samples/templates/`，见 06 报告 §2）。
+   以下时区说明是 06 之前的背景：
+   开始 06 前先做一次全局时区诊断：新 `node:22-bookworm-slim`（Node 22.23.5，tzdata 2026e）把 `America/Edmonton`
+   冬季算作 UTC-6，已使 API 月边界单测失败、Web 出现 hydration #418（证据见 PUBLIC-DEPLOY-05 报告 §7）。
+   2026-12-04 项目负责人确认：阿尔伯塔省不再调时钟、永久使用 MDT，2026 年 11 月后 UTC-6 是正确的；
+   过时的是 tzdata `2026a` 镜像和按冬季 MST 写的测试期望。
+   `PUBLIC-DEPLOY-04Public Domain and LAN IP Login Coexistence Regression.md` 的真实公网/LAN 外部门禁由运维并行关闭，
+   不得用 05 至 10 代替它；其中 Published Route 改为 `http://nginx:8080` 是云端切换的外部前置。
+   FILE-UPLOAD-01、WAGE-HOURS-08 和 WAGE-HOURS-09 均已验收完成且不得重跑。
+   **2026-12-04 起项目只使用 Claude Code**：在 macOS 开发机上用 `/bestar-task <Task>` 执行，每个 Task 一个新会话，
+   终态、Docker-only 验证和 `HANDOFF.md` 规则不变（见 `CLAUDE.md` 第 2 节）。以下 Codex supervisor 说明仅作历史保留：
+   macOS/Linux 使用 `scripts/run-business-agent.sh task '<task-file>'`，
    Windows PowerShell 使用 `scripts\run-business-agent.cmd install` 后再执行
    `scripts\run-business-agent.cmd develop "<task-file>"`。当前 Windows 主机没有 Docker，`develop` 只允许完成实现，
    禁止运行测试、构建、migration、服务、浏览器、模拟器或设备检查，并且只能以
@@ -559,7 +606,9 @@ Deferred，按现场反馈再执行：
 8. `PUBLIC-DEPLOY-01` 已达到 `DONE`；`PUBLIC-DEPLOY-02` 旧仓库实现不得重启，但其
    “public mode 下 LAN login healthy”验收已被现场回归推翻，必须由 PUBLIC-DEPLOY-04
    关闭后再继续 02 的剩余外部安全验收。不得以恢复/删除 Access 代替 04。
-9. `PUBLIC-DEPLOY-03` 已归档，不得执行或恢复其 OCI/ARM64 修改；恢复需要产品批准并同步任务状态。
+9. `PUBLIC-DEPLOY-03` 已于 2026-12-04 解除归档并由 `PUBLIC-DEPLOY-05` 至 `10` 取代。`PUBLIC-DEPLOY-05`、`06` 已 `DONE`，
+   下一个开发 Task 是 `PUBLIC-DEPLOY-07Linux Cloud Host Operations and Off-Provider Backup.md`；之后严格按 08 → 09 → 10 执行，
+   每项一个 fresh Session。不得直接执行 03，不得在切换前让云端接受真实业务写入。
 10. `WAGE-HOURS-01/02/03/04/05/06/07/08/09` 已关闭，不得重跑。最终 workbook visual gate 的 BIFF/LibreOffice/Chromium
    证据保存在 gitignored `test-results/wage-hours-05/`，办公室文件可见性证据保存在
    gitignored `test-results/wage-hours-06/`，整次导入删除证据保存在 gitignored
@@ -579,6 +628,6 @@ Deferred，按现场反馈再执行：
 16. 真实/脱敏业务 workbook 到位后执行 `UNLOAD-PALLET-04`；复用同一数据和目标打印机/PDA关闭
    `UNLOAD-PALLET-10` 的外部签字。08/09/10 代码任务均已完成，不要重复建立规则或重新跑开发任务。
 17. P6-MOBILE-09 至 13 已归档，任何主机都不得执行。恢复需要产品批准、移除归档标记、恢复关联验收范围并同步索引/报告。
-18. 所有上述外部打印、真实样本、POD exit gate 和 Android/iOS 设备 gate 结束后，最后执行 `P5-PILOT-01`。PUBLIC-DEPLOY-03 OCI
-    canonical host 已归档，不属于当前 pilot gate；恢复须先取得产品批准并同步任务状态。
+18. 所有上述外部打印、真实样本、POD exit gate 和 Android/iOS 设备 gate 结束后，最后执行 `P5-PILOT-01`。OCI 云端切换
+    （PUBLIC-DEPLOY-10）完成后，P5-PILOT-01 的目标主机改为云端 VM；切换前仍以 Windows 主机为准。
 19. `UNLOAD-INVENTORY-02`、`UNLOAD-WAGE-13`、`UNLOAD-PALLET-09`、`DOCKER-CACHE-01` 已完成，不得重复执行。

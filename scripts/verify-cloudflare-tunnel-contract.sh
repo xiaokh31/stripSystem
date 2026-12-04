@@ -158,9 +158,23 @@ jq -e '
     )
 ' "$rendered" >/dev/null || fail "PUBLIC_NGINX_CONFIG"
 
+jq -e '
+  .services.nginx.volumes
+  | any(
+      .target == "/etc/nginx/bestar"
+      and .read_only == true
+      and (.source | gsub("\\\\"; "/") | endswith("/infra/nginx/shared"))
+    )
+' "$rendered" >/dev/null || fail "PUBLIC_NGINX_SHARED_SNIPPETS"
+
+# The public (8080) listener is shared with the cloud profile through
+# infra/nginx/shared/public-listener.conf; the LAN (80) listener stays inline.
 nginx_config="$repo_root/infra/nginx/nginx.public.conf"
-grep -Fq 'listen 8080;' "$nginx_config" || fail "PUBLIC_LISTENER_MISSING"
-grep -Fq 'X-Bestar-Browser-Ingress public' "$nginx_config" || fail "PUBLIC_INGRESS_MARKER_MISSING"
+public_listener="$repo_root/infra/nginx/shared/public-listener.conf"
+grep -Fq 'include /etc/nginx/bestar/public-listener.conf;' "$nginx_config" || fail "PUBLIC_LISTENER_MISSING"
+grep -Fq 'listen 8080;' "$public_listener" || fail "PUBLIC_LISTENER_MISSING"
+grep -Fq 'X-Bestar-Browser-Ingress public' "$public_listener" || fail "PUBLIC_INGRESS_MARKER_MISSING"
+grep -Fq 'listen 80;' "$nginx_config" || fail "LAN_LISTENER_MISSING"
 grep -Fq 'X-Bestar-Browser-Ingress lan' "$nginx_config" || fail "LAN_INGRESS_MARKER_MISSING"
 
 echo "Cloudflare named-tunnel contract: PASS"

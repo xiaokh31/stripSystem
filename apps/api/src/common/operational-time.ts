@@ -1,5 +1,60 @@
 const DEFAULT_OPERATIONAL_TIME_ZONE = 'America/Edmonton';
 
+/**
+ * Alberta stays on MDT (UTC-6) permanently from November 2026 (business decision
+ * 2026-12-04, matching tzdata 2026e). Runtimes with older tz data (server images,
+ * PostgreSQL, browsers, phones) would still fall back to MST, so this rule is applied
+ * explicitly and Edmonton times never depend on the runtime's tz database version.
+ * Before this instant every tz data version agrees, so history keeps the IANA rules.
+ * Keep in sync with apps/web/src/lib/date-time.ts, the mobile app and the Python worker.
+ */
+export const PERMANENT_MDT_TIME_ZONE = 'America/Edmonton';
+export const PERMANENT_MDT_FROM = new Date('2026-11-01T06:00:00.000Z');
+const PERMANENT_MDT_OFFSET_MS = -6 * 60 * 60 * 1000;
+const PERMANENT_MDT_REFERENCE = new Date('2026-07-01T18:00:00.000Z');
+
+export function usesPermanentMdt(value: Date, timeZone: string): boolean {
+  return (
+    timeZone === PERMANENT_MDT_TIME_ZONE &&
+    value.getTime() >= PERMANENT_MDT_FROM.getTime()
+  );
+}
+
+/**
+ * Intl.DateTimeFormat#formatToParts for the operational time zone with the
+ * permanent-MDT rule applied. Use this instead of Intl with a timeZone option.
+ */
+export function formatOperationalParts(
+  value: Date,
+  timeZone: string,
+  locale: string,
+  options: Intl.DateTimeFormatOptions,
+): Intl.DateTimeFormatPart[] {
+  if (!usesPermanentMdt(value, timeZone)) {
+    return new Intl.DateTimeFormat(locale, { ...options, timeZone }).formatToParts(
+      value,
+    );
+  }
+  const parts = new Intl.DateTimeFormat(locale, {
+    ...options,
+    timeZone: 'UTC',
+  }).formatToParts(new Date(value.getTime() + PERMANENT_MDT_OFFSET_MS));
+  if (!options.timeZoneName) {
+    return parts;
+  }
+  const mdtName = new Intl.DateTimeFormat(locale, {
+    ...options,
+    timeZone,
+  })
+    .formatToParts(PERMANENT_MDT_REFERENCE)
+    .find((part) => part.type === 'timeZoneName')?.value;
+  return parts.map((part) =>
+    part.type === 'timeZoneName' && mdtName
+      ? { ...part, value: mdtName }
+      : part,
+  );
+}
+
 export function operationalLocalDate(
   value: Date = new Date(),
   timeZone = operationalTimeZone(),
@@ -22,17 +77,16 @@ function operationalDateTimeParts(
   value: Date,
   timeZone: string,
 ): Record<string, string> {
-  const parts = new Intl.DateTimeFormat('en-CA', {
+  const parts = formatOperationalParts(value, timeZone, 'en-CA', {
     day: '2-digit',
     hour: '2-digit',
     hourCycle: 'h23',
     minute: '2-digit',
     month: '2-digit',
     second: '2-digit',
-    timeZone,
     timeZoneName: 'short',
     year: 'numeric',
-  }).formatToParts(value);
+  });
 
   return Object.fromEntries(
     parts

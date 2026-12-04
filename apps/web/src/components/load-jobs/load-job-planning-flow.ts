@@ -2,6 +2,7 @@ import type {
   CreateLoadJobRequest,
   LoadJobContainerSuggestionResponse,
 } from "@/lib/api-client";
+import { parseOperationalDateTimeInput } from "../../lib/date-time";
 
 export interface LoadJobLineDraft {
   containerNo: string;
@@ -265,8 +266,8 @@ function dateTimeLocalToIso(value: string): string | null | Error {
     return null;
   }
 
-  const date = new Date(trimmed);
-  if (Number.isNaN(date.getTime())) {
+  const date = parseOperationalDateTimeInput(trimmed);
+  if (!date) {
     return new Error("Invalid date");
   }
 

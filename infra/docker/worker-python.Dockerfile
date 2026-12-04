@@ -16,6 +16,7 @@ RUN apt-get update \
     libpango-1.0-0 \
     libpangocairo-1.0-0 \
     shared-mime-info \
+  && apt-get install -y --no-install-recommends --only-upgrade tzdata \
   && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /workspace

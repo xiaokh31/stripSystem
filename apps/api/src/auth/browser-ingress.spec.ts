@@ -40,6 +40,47 @@ describe('browser ingress policy', () => {
   });
 });
 
+describe('browser ingress policy on the cloud single-host profile', () => {
+  const nginxAddress = '10.250.50.10';
+  const cloudConfiguration = parsePublicDeploymentConfiguration({
+    authRateLimitFailClosed: 'true',
+    browserCookieSecure: 'true',
+    corsOrigins: 'https://warehouse.example.test',
+    jwtSecret: 'contract-only-secret-value-that-is-long-enough',
+    lanBrowserEnabled: 'false',
+    publicBaseUrl: 'https://warehouse.example.test',
+    publicDeploymentEnabled: 'true',
+    redisUrl: 'redis://redis:6379',
+    trustedProxyCidrs: `${nginxAddress}/32`,
+    trustedProxyMode: 'cloudflare-tunnel',
+  });
+
+  it('accepts public ingress forwarded by nginx', () => {
+    expect(
+      resolveBrowserIngressPolicy(
+        requestFixture({
+          ingress: 'public',
+          proto: 'https',
+          host: 'warehouse.example.test',
+          origin: 'https://warehouse.example.test',
+          peer: nginxAddress,
+        }),
+        cloudConfiguration,
+      ),
+    ).toEqual({ origin: 'https://warehouse.example.test', secure: true, type: 'public' });
+  });
+
+  it.each([
+    [{ ingress: 'lan', proto: 'http', host: '192.168.20.15', origin: 'http://192.168.20.15', peer: nginxAddress }, 'LAN_BROWSER_INGRESS_MISMATCH'],
+    [{ ingress: 'lan', proto: 'http', host: 'localhost', origin: 'http://localhost', peer: nginxAddress }, 'LAN_BROWSER_INGRESS_MISMATCH'],
+    [{ ingress: 'public', proto: 'https', host: 'warehouse.example.test', origin: 'http://192.168.20.15', peer: nginxAddress }, 'CSRF_ORIGIN_REJECTED'],
+    [{ ingress: 'public', proto: 'https', host: 'warehouse.example.test', origin: 'https://warehouse.example.test', peer: '10.250.50.11' }, 'UNTRUSTED_BROWSER_INGRESS'],
+    [{ ingress: 'public', proto: 'https', host: 'warehouse.example.test', origin: 'https://warehouse.example.test', peer: '172.18.0.5' }, 'UNTRUSTED_BROWSER_INGRESS'],
+  ])('fails closed for LAN or non-nginx input %#', (input, code) => {
+    expect(() => resolveBrowserIngressPolicy(requestFixture(input), cloudConfiguration)).toThrow(code);
+  });
+});
+
 function requestFixture(input: {
   host: string;
   cfConnectingIp?: string;

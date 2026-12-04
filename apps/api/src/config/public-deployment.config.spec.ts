@@ -56,6 +56,35 @@ describe('public deployment configuration', () => {
     ]);
   });
 
+  it('accepts the cloud single-host contract with LAN disabled and no LAN origin', () => {
+    const configuration = parsePublicDeploymentConfiguration({
+      ...safePublicInput,
+      lanBrowserEnabled: 'false',
+      trustedProxyCidrs: '10.250.50.10/32',
+    });
+
+    expect(configuration).toMatchObject({
+      enabled: true,
+      cookieSecure: true,
+      lanBrowserEnabled: false,
+      lanBrowserOrigins: [],
+      trustedProxyCidrs: ['10.250.50.10/32'],
+      authRateLimitFailClosed: true,
+    });
+    expect(configuration.allowedOrigins).toEqual([
+      'https://warehouse.example.com',
+    ]);
+  });
+
+  it.each([
+    [{ lanBrowserEnabled: 'false', lanBrowserOrigins: 'http://192.168.20.15' }, 'LAN_BROWSER_ORIGINS_REQUIRE_ENABLE'],
+    [{ lanBrowserEnabled: 'false', corsOrigins: 'https://warehouse.example.com,http://192.168.20.15' }, 'PUBLIC_CORS_HTTPS_ORIGINS_REQUIRED'],
+  ])('fails closed when the cloud contract receives a LAN origin %j', (override, code) => {
+    expect(() =>
+      parsePublicDeploymentConfiguration({ ...safePublicInput, ...override }),
+    ).toThrow(code);
+  });
+
   it('accepts the IPv6 loopback as an explicitly configured LAN origin', () => {
     expect(
       parsePublicDeploymentConfiguration({

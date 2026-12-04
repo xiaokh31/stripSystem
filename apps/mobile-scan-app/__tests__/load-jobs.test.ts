@@ -11,6 +11,7 @@ import {
   bayBoardJobs,
   compareBayBoardJobs,
   formatNullable,
+  formatScheduledDeparture,
   loadJobDisplayName,
   loadJobLineSummary,
   loadJobProgress,
@@ -271,4 +272,30 @@ test("load job client preserves API permission errors", async () => {
       error.code === "FORBIDDEN" &&
       error.status === 403,
   );
+});
+
+test("scheduled departure is shown in Edmonton time and stays on MDT after November 2026", () => {
+  const format = (iso: string) =>
+    new Intl.DateTimeFormat("en-CA", {
+      dateStyle: "medium",
+      timeStyle: "short",
+      timeZone: "UTC",
+    }).format(new Date(iso));
+
+  // Summer 2026: identical under every tz data version (UTC-6).
+  assert.equal(
+    formatScheduledDeparture("2026-06-27T21:00:00.000Z", "en-CA"),
+    format("2026-06-27T15:00:00.000Z"),
+  );
+  // Winter 2026: still UTC-6, never MST, whatever tz data the phone has.
+  assert.equal(
+    formatScheduledDeparture("2026-12-04T19:48:00.000Z", "en-CA"),
+    format("2026-12-04T13:48:00.000Z"),
+  );
+  // Winter before the change keeps MST (UTC-7).
+  assert.equal(
+    formatScheduledDeparture("2026-01-27T21:05:00.000Z", "en-CA"),
+    format("2026-01-27T14:05:00.000Z"),
+  );
+  assert.equal(formatScheduledDeparture(null, "en-CA"), "Not scheduled");
 });

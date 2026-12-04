@@ -6,6 +6,10 @@ import type {
   UnloadingWageSettlementResponse,
 } from "@/lib/api-client";
 import { DEFAULT_LOCALE, type Locale } from "../../lib/i18n/catalog";
+import {
+  operationalDateTimeLocalValue,
+  parseOperationalDateTimeInput,
+} from "../../lib/date-time";
 import { createTranslator } from "../../lib/i18n/translator";
 
 export interface CreatePayContainerDraft {
@@ -191,8 +195,8 @@ export function buildCompletePayContainerRequest(
     return { error: t("Completed date and time are required."), ok: false };
   }
 
-  const completedDate = new Date(completedAt);
-  if (Number.isNaN(completedDate.getTime())) {
+  const completedDate = parseOperationalDateTimeInput(completedAt);
+  if (!completedDate) {
     return { error: t("Completed date and time must be valid."), ok: false };
   }
 
@@ -259,8 +263,7 @@ export function buildCompletePayContainerRequest(
 }
 
 export function defaultCompletedAtInput(now = new Date()): string {
-  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
-  return local.toISOString().slice(0, 16);
+  return operationalDateTimeLocalValue(now);
 }
 
 export function emptyUnloaderDraft(): UnloaderDraft {

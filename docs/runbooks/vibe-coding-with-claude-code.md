@@ -9,18 +9,20 @@ AI 读取的规则在根目录 `CLAUDE.md`，本文不重复那些规则，只�
 2. **以证据为准。** Task 状态以 Task 文件、任务索引、完成度报告和实际测试为准。`HANDOFF.md` 和聊天记录只是线索。
 3. **由你提交。** AI 默认不 commit、不 push。你看过 diff 和 review 结论后，自己提交。
 
-## 2. Codex 和 Claude Code 的分工
+## 2. 工具分工
 
-| 工作 | 推荐工具 | 原因 |
+2026-12-04 起本项目只使用 Claude Code，不再使用 Codex。所有工作都在 Claude Code 中完成：
+
+| 工作 | 命令 | 说明 |
 | --- | --- | --- |
-| 无人值守执行一个完整 Task | Codex CLI + `scripts/run-business-agent.sh task '<file>'` | `AGENTS.md` 规定的正式路径，带 supervisor、终态校验和自动交接 |
-| 需求讨论、拆 Task | Claude Code `/bestar-plan` | 长文档理解和追问澄清 |
-| 现场 bug 诊断、生产问题分析 | Claude Code | 交互式排查，随时可以给它补充现象 |
-| 交互式实现一个 Task（你在旁边盯着） | Claude Code `/bestar-task` | 可以随时纠偏 |
-| 提交前 review | Claude Code `/bestar-review` | 与执行者不是同一个 Agent，等于多一道审查 |
-| 交接、换机器、第二天继续 | 两者都要遵守 `HANDOFF.md` | 共用同一个交接文件 |
+| 需求讨论、拆 Task | `/bestar-plan` | 长文档理解和追问澄清 |
+| 执行一个 Task | `/bestar-task` | 每个 Task 开一个新会话；开工前它会列出改动范围，你可以随时纠偏 |
+| 现场 bug 诊断、生产问题分析 | 直接描述问题 | 交互式排查，随时可以补充现象 |
+| 提交前 review | `/bestar-review` | 最好在新会话里做，相当于换一双眼睛审查 |
+| 交接、换机器、第二天继续 | `/bestar-start`、`/bestar-handoff` | 都以 `HANDOFF.md` 为准 |
 
-不要让 Codex supervisor 和 Claude Code 同时修改同一个 checkout。
+`AGENTS.md` 和旧 runbook 中的 `scripts/run-business-agent.sh`（Codex supervisor）不再使用，保留只为以后可能恢复。
+以后如果重新启用 Codex，不要让它和 Claude Code 同时修改同一个 checkout。
 
 ## 3. 一次会话的标准流程
 
@@ -64,7 +66,7 @@ AI 实现 → /bestar-check（Docker 内重建并测试）
 ```
 
 AI 开工前会列出：改哪些文件、验收标准、要跑哪些测试。这是最便宜的纠偏点。
-如果 Task 很大，又不需要你盯着，优先用 Codex supervisor 跑。
+Task 很大时，可以让它先完成一部分并更新 `HANDOFF.md`，下次用 `/bestar-start` 接着做。
 
 ### C. 现场 bug 或回归
 

@@ -9,6 +9,7 @@ import {
   type Locale,
   type MessageKey,
 } from "../../lib/i18n/catalog";
+import { operationalMonthValue } from "../../lib/date-time";
 import { payClassificationLabel } from "../../lib/i18n/status-labels";
 import { createTranslator } from "../../lib/i18n/translator";
 
@@ -30,8 +31,7 @@ export interface UnloadingSummaryBusinessTypeCounts {
 }
 
 export function defaultUnloadingSummaryMonth(now = new Date()): string {
-  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
-  return local.toISOString().slice(0, 7);
+  return operationalMonthValue(now);
 }
 
 export function normalizeUnloadingSummaryMonth(
