@@ -21,7 +21,9 @@ For the cloud single-host profile (OCI ARM VM, Cloudflare Tunnel only, data on
 a block volume) do not use this runbook: start, stop, update, encrypted
 off-provider backups, restore drills and monitoring are driven only by
 `scripts/cloud-production.sh` and its companions, see
-[cloud-host-operations.md](cloud-host-operations.md).
+[cloud-host-operations.md](cloud-host-operations.md). OCI provisioning, VM
+initialization, rehearsal, cutover and rollback are in
+[cloud-oci-deployment.md](cloud-oci-deployment.md).
 
 ## Safety Rules
 

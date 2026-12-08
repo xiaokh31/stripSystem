@@ -513,6 +513,15 @@ support or an SLA.
 Steps 1 to 3 are repository work. Steps 4 to 8 are the external gates of
 `PUBLIC-DEPLOY-10OCI Provisioning Rehearsal and Cutover Exit Gate.md`.
 
+The operator procedure for steps 4 to 8 is
+[cloud-oci-deployment.md](cloud-oci-deployment.md) (Chinese): OCI provisioning
+checklist, account ownership and handover, VM initialization, cloud startup
+troubleshooting, Access allow list, the rehearsal matrix on a separate
+rehearsal tunnel and volume, the cutover checklist, rollback, the 30-day
+rollback window and the fallback to the office Windows host. Record the
+redacted external evidence in
+`docs/reports/public-deploy-10-cloud-cutover-verification.md`.
+
 ### Route B Rollback
 
 1. Stop public writes and record the last accepted cloud transaction time.

@@ -41,8 +41,11 @@ import {
   type ScanNotice,
 } from "./load-job-flow";
 import {
+  isPublicEdgeAuthError,
+  markOfflineScanAwaitingEdgeAuth,
   offlineQueuedNotice,
   offlineQueueCounts,
+  publicEdgeAuthNotice,
   offlineScanErrorCode,
   offlineScanErrorMessage,
   offlineScanSyncStatusLabel,
@@ -228,7 +231,7 @@ export function MobileScanPanel({
   }, [locale]);
 
   const queueScanLocally = useCallback(
-    (payload: string) => {
+    (payload: string, edgeAuthRequired = false) => {
       try {
         const item = queueOfflineScan(window.localStorage, {
           deviceId: DEVICE_ID,
@@ -236,7 +239,11 @@ export function MobileScanPanel({
           qrPayload: payload,
         });
         setOfflineItems(readOfflineScanQueue(window.localStorage));
-        setNotice(offlineQueuedNotice(item, locale));
+        setNotice(
+          edgeAuthRequired
+            ? publicEdgeAuthNotice("scan", locale)
+            : offlineQueuedNotice(item, locale),
+        );
         setQueueError(null);
         setQrPayload("");
       } catch (error) {
@@ -268,6 +275,7 @@ export function MobileScanPanel({
     setSyncingQueue(true);
     setQueueError(null);
     let refreshedCurrentLoadJob = false;
+    let edgeAuthInterrupted = false;
 
     try {
       let items = readOfflineScanQueue(window.localStorage);
@@ -302,6 +310,20 @@ export function MobileScanPanel({
             refreshedCurrentLoadJob = true;
           }
         } catch (error) {
+          if (isPublicEdgeAuthError(error)) {
+            // The edge stopped the request before the API: keep this and every
+            // later item pending and stop until the user signs in again.
+            items = markOfflineScanAwaitingEdgeAuth(
+              readOfflineScanQueue(window.localStorage),
+              item.localId,
+            );
+            writeOfflineScanQueue(window.localStorage, items);
+            setOfflineItems(items);
+            setNotice(publicEdgeAuthNotice("sync", locale));
+            edgeAuthInterrupted = true;
+            break;
+          }
+
           const errorCode = offlineScanErrorCode(error);
           items = markOfflineScanFailed(
             readOfflineScanQueue(window.localStorage),
@@ -317,7 +339,9 @@ export function MobileScanPanel({
         }
       }
 
-      if (refreshedCurrentLoadJob) {
+      // A server refresh would also be stopped by the edge and turn into a
+      // full-page redirect that hides the sign-in prompt, so skip it then.
+      if (refreshedCurrentLoadJob && !edgeAuthInterrupted) {
         router.refresh();
       }
     } catch (error) {
@@ -401,7 +425,7 @@ export function MobileScanPanel({
       router.refresh();
     } catch (error) {
       if (shouldQueueOfflineScan(error)) {
-        queueScanLocally(normalizedPayload);
+        queueScanLocally(normalizedPayload, isPublicEdgeAuthError(error));
       } else {
         if (
           error instanceof ApiClientError &&
@@ -640,9 +664,12 @@ export function MobileScanPanel({
     } catch {
       stopCameraScan();
       setCameraScan({
-        message: t("Camera permission was denied or unavailable."),
+        message: t(
+          "Camera permission was denied or unavailable. Use a scanner or manual input.",
+        ),
         status: "error",
       });
+      window.setTimeout(() => inputRef.current?.focus(), 0);
     }
   }
 
@@ -1321,6 +1348,7 @@ function OfflineQueuePanel({
 }
 
 function ScanNoticePanel({ notice }: { notice: ScanNotice }) {
+  const { t } = useI18n();
   const styles = {
     amber: "border-amber-200 bg-amber-50 text-amber-950",
     emerald: "border-emerald-200 bg-emerald-50 text-emerald-950",
@@ -1340,6 +1368,15 @@ function ScanNoticePanel({ notice }: { notice: ScanNotice }) {
         </p>
       ) : null}
       <p className="mt-2 leading-6">{notice.message}</p>
+      {notice.action === "edge-sign-in" ? (
+        <button
+          className="mt-3 min-h-11 border border-amber-800 bg-amber-800 px-4 text-sm font-semibold text-white hover:bg-amber-900"
+          onClick={() => window.location.reload()}
+          type="button"
+        >
+          {t("Sign in again")}
+        </button>
+      ) : null}
     </div>
   );
 }

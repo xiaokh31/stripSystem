@@ -2458,4 +2458,20 @@ export const zhMessages = {
   "i18n.filenameReview.unsafeCharacters":
     "文件名包含控制字符或文字方向字符，需要复核。",
   "i18n.filenameReview.unknown": "该文件名需要管理员复核。",
+  "Identity check expired": "身份验证已过期",
+  "The company identity check expired, so the last request was not sent. Sign in again to continue.":
+    "公司身份验证已过期，最近一次请求未发送。请重新登录后继续。",
+  "Sign in again": "重新登录",
+  "Scan saved: identity check required": "扫码已保存，需重新登录身份验证",
+  "Sync paused: identity check required": "同步已暂停，需重新登录身份验证",
+  "Identity check expired. This scan was saved on this device and inventory was not changed. Sign in again, then sync the queue.":
+    "身份验证已过期。本次扫码已保存在本设备，库存未改变。请重新登录后同步队列。",
+  "Identity check expired. Unsynced scans remain on this device and inventory was not changed for them. Sign in again, then sync the queue.":
+    "身份验证已过期。未同步的扫码仍保留在本设备，相应库存未改变。请重新登录后同步队列。",
+  "Identity check expired. Sign in again before syncing; pending scans remain on this device and inventory was not changed.":
+    "身份验证已过期。同步前请重新登录；待同步扫码仍保留在本设备，库存未改变。",
+  "Identity check expired. Sign in again to continue.":
+    "身份验证已过期。请重新登录后继续。",
+  "Camera permission was denied or unavailable. Use a scanner or manual input.":
+    "摄像头权限被拒绝或不可用。请使用扫码枪或手工输入。",
 } satisfies Record<MessageKey, string>;

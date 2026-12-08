@@ -5,6 +5,7 @@ import {
   OfficeShell,
   type OfficeShellHealth,
 } from "@/components/layout/office-shell";
+import { PublicEdgeAuthBanner } from "@/components/layout/public-edge-auth-banner";
 import { getApiHealth } from "@/lib/api-client";
 import { getBrandIconMetadata } from "@/lib/brand-assets";
 import { getServerLocale } from "@/lib/i18n/server";
@@ -49,6 +50,7 @@ export default async function RootLayout({
     >
       <body className="min-h-full">
         <I18nProvider initialLocale={locale}>
+          <PublicEdgeAuthBanner />
           <OfficeShell
             currentUser={currentUser}
             health={shellHealth}

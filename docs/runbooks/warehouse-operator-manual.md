@@ -147,6 +147,47 @@ Expected scan outcomes:
 - already loaded
 - load job closed
 
+## Browser Scanning Through the Public Address
+
+After the move to the cloud host (`PUBLIC-DEPLOY-09`), loading staff scan with
+the phone or PDA browser. The native scan app is not used for production
+scanning on the public address.
+
+1. Ask the office for the company public address (it is not written in this
+   manual). Open `https://<public-hostname>/mobile/load-jobs` in Chrome
+   (Android) or Safari (iOS).
+2. The company identity check (Cloudflare Access) opens first. Sign in with the
+   approved company identity and complete MFA. Every scanner user must be on the
+   Access allow list; ask the administrator if the identity is refused.
+3. The Bestar sign-in page opens next. Sign in with your own Bestar account.
+4. Optional: use the browser menu **Add to Home screen** so the scan page opens
+   like an app. It is still the same web page and still needs both sign-ins.
+5. Pick the open load job and scan. Allow the camera when the browser asks.
+   If the camera is refused or unavailable, the page says so in the selected
+   language; keep scanning with the scanner gun or type the QR text and press
+   Enter.
+
+When the identity check expires (the Access session ends, for example at the
+end of its configured duration):
+
+- The page shows **Identity check expired** with a **Sign in again** button
+  (Chinese interface: **身份验证已过期** / **重新登录**).
+  A scan made at that moment is saved on the device as pending; inventory did
+  not change.
+- Tap **Sign in again**. The browser reloads, completes the company identity
+  check and returns to the same scan page. The pending scan is still listed.
+- Tap **Sync queue**. Each pending scan is sent once; the server ignores a
+  pallet that was already loaded for the same job, so inventory is never
+  decremented twice.
+- If the Bestar session also expired, the Bestar sign-in page opens after the
+  identity check. Sign in, open the same load job again and sync.
+
+Offline queue meaning: **Pending** scans exist only on this device and have not
+changed inventory. **Synced** scans were accepted by the server. **Failed** scans
+were rejected (for example invalid label or wrong load job) and need a
+supervisor decision. Do not clear the browser data or change device while scans
+are pending, and do not close a load job while scans are still pending.
+
 ## Duplicate Scan Handling
 
 If a pallet is scanned twice for the same load job:

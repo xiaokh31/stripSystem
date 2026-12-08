@@ -3,7 +3,11 @@
 ## 优先级与执行状态
 
 - 优先级：P1。OCI 云端 canonical 线路的最后一个 Task。
-- Task-Status: OPEN
+- Task-Status: CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING
+- 2026-12-08（Claude Code `/bestar-task`）：第一部分 1–4 项完成。runbook `docs/runbooks/cloud-oci-deployment.md`，
+  外部门禁记录表 `docs/reports/public-deploy-10-cloud-cutover-verification.md`（含 05–09 合同脚本复跑结果）。
+  第二部分 1–9 项全部未执行，由授权运维按 runbook 执行后把脱敏结果写入记录表；"状态同步要求"中 02/04/P5-PILOT-01 的
+  改动在切换完成并经产品确认后再写。演练必须使用单独的演练 Tunnel 和演练盘（runbook 第 5.3、6.1 节）。
 - 前置任务：`PUBLIC-DEPLOY-05`、`06`、`07`、`08`、`09` 全部 `DONE`。
 - 外部前置：`PUBLIC-DEPLOY-04` 要求的 Cloudflare Published Route 改为 `http://nginx:8080` 必须已完成。
   云端没有 port 80 listener，路由仍指向旧 LAN 端口时，云端公网访问会直接失败。

@@ -57,3 +57,19 @@ tokens embedded in the app remain rejected. Real business data may reach OCI
 only after written privacy approval. Off-provider encrypted backups are
 mandatory, because the free tier has no SLA and its limits have changed without
 notice.
+
+## Status 2026-12-08: cutover procedure ready, not cut over
+
+The repository work of `PUBLIC-DEPLOY-05` to `10` is complete. The operator
+procedure is `docs/runbooks/cloud-oci-deployment.md`. Two rules were added to
+keep the single writer during rehearsal:
+
+- Rehearsal runs on a separate rehearsal tunnel and hostname, never on the
+  production tunnel token, because the Windows host still serves that token.
+- Rehearsal uses a separate rehearsal volume. The production data volume stays
+  empty until the cutover import, which refuses a non-empty target.
+
+The Windows host is still the only writer. The date on which the cloud VM
+becomes the only writer, and the end of the 30-day rollback window, will be
+added here after the `PUBLIC-DEPLOY-10` cutover; they are recorded in
+`docs/reports/public-deploy-10-cloud-cutover-verification.md`.

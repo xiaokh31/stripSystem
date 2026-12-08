@@ -4,63 +4,65 @@
 
 ## 交接元数据
 
-- Generated at: `2026-12-08T20:10:00Z`
-- Source: `claude-code /bestar-task PUBLIC-DEPLOY-08`
-- Active Task: `prompts/tasks/PUBLIC-DEPLOY-08Single-Writer Migration and Cutover Tooling.md` — `DONE`.
-- Next Task file: `prompts/tasks/PUBLIC-DEPLOY-09Web Mobile Scan Through Cloudflare Access.md` (`OPEN`, not started).
-- Parallel items: `PUBLIC-DEPLOY-04` stays `CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING` (Published Route → `http://nginx:8080`).
-- Session: `not supervised`. Git HEAD `bf32fbd`; both 07 and 08 work are uncommitted; the user commits personally.
+- Generated at: `2026-12-09T01:30:00Z`
+- Source: `claude-code /bestar-task PUBLIC-DEPLOY-10`
+- Active Task: `prompts/tasks/PUBLIC-DEPLOY-10OCI Provisioning Rehearsal and Cutover Exit Gate.md` — `CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING`.
+- Next Task file: none for development. The OCI line has no repository work left; the next step is external (operators).
+- Parallel items: `PUBLIC-DEPLOY-04` stays `CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING` (Published Route → `http://nginx:8080`, an external prerequisite of the cutover).
+- Session: `not supervised`. Git HEAD `9ed8cbc`; all 09 and 10 work is uncommitted; the user commits personally.
+- Current only writer: the office Windows host. The cloud has accepted no business writes.
 
 ## 现在在做什么
 
-Nothing active. 08 closed: `scripts/test-cloud-migration-contract.sh` → `CLOUD_MIGRATION_CONTRACT:PASS`.
+Nothing active. 10 part 1 (repository work) is complete; part 2 (external gates 1–9) has not started.
 
 ## 已完成（本会话）
 
-- `scripts/cloud-migration.sh` (14 subcommands, dry-run unless `--apply`, `CLOUD_OPS_FAILED:<CODE>`):
-  source-preflight/freeze/export, target-build/preflight/import/verify, cutover-checklist (10 items × operator+checker,
-  in order), rollback-assess, cloud-freeze/export, source-rollback-prepare/import, source-start.
-  Windows wrapper `scripts/cloud-migration.cmd` (CRLF, Windows-only subcommands).
-- Container helpers `scripts/cloud-ops/container/migration-state.sh` + `migration-data.sh`; test overlay
-  `infra/docker/compose.migration-source-test.yml`; runbook `docs/runbooks/cloud-migration-cutover.md`;
-  report `docs/reports/public-deploy-08-migration-verification.md` (both whitelisted in `.gitignore`).
-- Shared changes: `lib.sh` passes `BESTAR_BUILD_REVISION` (image label `org.opencontainers.image.revision`, set in
-  `compose.cloud.yml`) and adds `ops_wait_postgres_tcp`; `backup-finalize.sh` skips chown/chmod when `HOST_UID` is empty
-  (Windows); `cloud-restore-drill.sh` waits for TCP readiness; `.gitattributes` adds `*.sh text eol=lf`; `.env.example`
-  documents `CLOUD_MIGRATION_*`. Task file, index and completion report updated.
+- New Chinese operator runbook `docs/runbooks/cloud-oci-deployment.md`: OCI provisioning checklist (personal account MFA and
+  recovery, Canadian home region, Always Free labels, A1 2 OCPU / 8 GB, Ubuntu 24.04 arm64, boot 50 GB + data ~100 GB +
+  50 GB rehearsal volume, no inbound rules, Bastion), account owner handover, VM init, cloud startup troubleshooting, Access,
+  rehearsal matrix R1–R15, 72 h / 7-day observation, day-before config switch, cutover via the 08 checklist, rollback,
+  30-day window, daily ops, fallback to Windows.
+- External gate record `docs/reports/public-deploy-10-cloud-cutover-verification.md` (empty rows; §3 holds the contract results).
+- Pointers: Route B in `public-access-and-free-cloud-deployment.md`, `deploy-linux.md`, `production-startup-troubleshooting.md`,
+  `cloud-host-operations.md`. `.gitignore` whitelists both new docs.
+- Status sync: Task 10 file, Task Index, completion report, ADR 0005 ("cutover procedure ready, not cut over"), Task 03 note.
 
-### Tests actually run
+### Tests actually run (dev Mac, one at a time)
 
-- `scripts/test-cloud-migration-contract.sh` → PASS (108 PASS lines, 686 s): forward migration, every Task §4 negative,
-  rollback B (old snapshot refused, newer cloud point restored) and A, Windows static checks + simulated Git Bash.
-  Evidence (git-ignored): `test-results/public-deploy-08/`.
-- Regression after the shared changes: `scripts/test-cloud-compose-contract.sh` PASS; `scripts/test-cloud-operations-contract.sh`
-  full mode PASS (98); `scripts/healthcheck.sh` passed; shellcheck only accepted SC2010; `git diff --check` clean.
-- Not run: API/Web/worker unit and e2e (no application code or UI text changed).
+- `test-cloud-compose-contract` PASS; `test-cloudflare-tunnel-contract` PASS; `test-cloud-operations-contract` PASS (98);
+  `test-cloud-migration-contract` PASS (108); `run-public-deploy-05-cloud-profile` PASS; `run-public-deploy-09-access-emulator`
+  PASS (8/8, 18 LOADED, 0 duplicates); `verify-arm64-artifact-parity` `ARM64_PARITY_GATE=PASS` (2378 s, mirror.gcr.io);
+  `healthcheck.sh` passed; `git diff --check` clean.
+- Not run: API/Web/Worker unit suites (no code changed in this Task).
 
 ## 卡在哪里
 
-- Remaining implementation: none. Blockers: none.
-- External (PUBLIC-DEPLOY-10): dry-run of `scripts\cloud-migration.cmd source-preflight` / `source-freeze --role operator`
-  on the real Windows host; Docker Desktop for Windows bind-mount export/restore; real-data rehearsal timings; the cutover.
+- Remaining implementation: none. Blockers: none for the repository.
+- External (operators, in order): 1 written privacy approval; 2 OCI provisioning; 3 VM-native parity + CPU/memory;
+  4 real off-site backup + restore drill + alert delivery; 5 rehearsal R1–R15 (print, real scan devices through Access,
+  offline/expiry, hotspot, reboot, Windows dry-run, timings); 6 72 h + 7-day memory observation; 7 cutover;
+  8 post-cutover acceptance; 9 30-day rollback window.
+- After cutover and product confirmation only: mark 04's Windows-LAN-only gates "no longer applicable", close/move 02
+  Access/MFA gates, set the ADR 0005 writer date, change P5-PILOT-01 target host to the cloud VM.
 
 ## 下一步
 
-- `/bestar-task PUBLIC-DEPLOY-09` in a fresh session.
+- Operators follow `docs/runbooks/cloud-oci-deployment.md`; an agent session only records their redacted evidence in the
+  10 report and re-evaluates the terminal state. Do not re-run development for 05–10.
 
 ## 不要再踩的坑
 
-- A fresh postgres data dir reports healthy during the image's socket-only init server, then restarts: wait with
-  `ops_wait_postgres_tcp` before restoring (else "the database system is shutting down").
-- Test copies: `git add -A --force` before cloning, or tracked-but-ignored files (`docs/fixtures.md`) vanish and builds fail.
-- Public-mode API rejects non-private `LAN_BROWSER_ORIGINS` (`LAN_BROWSER_ORIGIN_PRIVATE_REQUIRED`).
-- Do not edit a contract script while it runs (bash reads lazily). Contracts share project `bestar-cloud`: run them one at a time.
-- The VM never holds the backup private key; migration uses a one-time key removed by `target-verify --apply`.
+- Rehearsal must not use the production tunnel token while Windows still serves it: use a separate rehearsal tunnel/hostname.
+- Rehearsal must not use the production data volume: `target-preflight` refuses any non-empty target.
+- Before putting the production token on the VM, disable `bestar-cloud.service` and timers; a reboot would start `cloudflared`.
+- Re-generate the systemd units after changing `BESTAR_DATA_ROOT` (`RequiresMountsFor=` is baked in).
+- The ARM64 parity run takes ~40 min on this Intel Mac under QEMU; the other contracts ~30 min together. Run them one at a time.
 - Earlier pitfalls still apply: never `down -v`; Docker Hub via `mirror.gcr.io`; do not "fix" UTC-6 back to MST.
 
 ## 权威参考
 
-- `docs/reports/public-deploy-08-migration-verification.md`, `docs/runbooks/cloud-migration-cutover.md`,
-  `docs/reports/public-deploy-07-cloud-operations-verification.md`, `docs/runbooks/cloud-host-operations.md`
-- `prompts/tasks/PUBLIC-DEPLOY-09…10` Task files, `prompts/tasks/OPEN-FUNCTIONS-20260707Task Index.md`,
-  `docs/reports/project-completion-status.html`, `docs/product/07-free-cloud-deployment-plan.md`
+- `docs/runbooks/cloud-oci-deployment.md`, `docs/reports/public-deploy-10-cloud-cutover-verification.md`,
+  `docs/runbooks/cloud-host-operations.md`, `docs/runbooks/cloud-migration-cutover.md`
+- `prompts/tasks/PUBLIC-DEPLOY-10…`, `prompts/tasks/OPEN-FUNCTIONS-20260707Task Index.md`,
+  `docs/reports/project-completion-status.html`, `docs/product/07-free-cloud-deployment-plan.md`, ADR 0005

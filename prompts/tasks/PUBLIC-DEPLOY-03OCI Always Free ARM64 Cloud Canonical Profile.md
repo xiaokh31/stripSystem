@@ -18,6 +18,9 @@
   5. `PUBLIC-DEPLOY-09Web Mobile Scan Through Cloudflare Access.md`
   6. `PUBLIC-DEPLOY-10OCI Provisioning Rehearsal and Cutover Exit Gate.md`
 - 不得直接执行本文件（无论用 Claude Code `/bestar-task` 还是 supervisor）；其验收标准由 05 至 10 共同覆盖，10 达到 `DONE` 时本线路才算完成。
+- 2026-12-08：05 至 09 已 `DONE`；10 为 `CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING`（仓库部分完成：
+  `docs/runbooks/cloud-oci-deployment.md` 和外部门禁记录表 `docs/reports/public-deploy-10-cloud-cutover-verification.md`）。
+  上文"付费 VM fallback"一律按 07 方案第 8 节理解为退回办公室 Windows 主机。本线路在 10 的切换外部门禁关闭后才关闭。
 - 下文"决策门槛"中"PUBLIC-DEPLOY-01 已 DONE"的前置条件已满足；按 2026-07-22 资料写的额度描述以
   07 方案第 3 节和开通当日的官方页面为准。
 

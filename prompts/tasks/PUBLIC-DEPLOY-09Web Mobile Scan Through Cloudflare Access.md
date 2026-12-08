@@ -3,7 +3,10 @@
 ## 优先级与执行状态
 
 - 优先级：P1。切换到云端后，这是仓库扫码的唯一生产入口。
-- Task-Status: OPEN
+- Task-Status: DONE（2026-12-08；证据 `docs/reports/public-deploy-09-web-mobile-access-verification.md`。
+  Access 模拟 runner `scripts/run-public-deploy-09-access-emulator.sh` Chromium 8/8 通过，每个托盘最多一个 `LOADED`；
+  修复过程中发现并修正公网 listener/middleware 的 `Permissions-Policy: camera=()` 会禁用摄像头。
+  真机、真实 Access 应用和真实网络的扫码验证属于 PUBLIC-DEPLOY-10。）
 - 前置任务：`PUBLIC-DEPLOY-05` 已 `DONE`（用于在云端 profile 下验证）。本 Task 与 06–08 没有代码依赖，
   但按编号顺序执行。
 - 只执行本 Task。达到终态后更新本文件、任务索引、完成度报告、专项验证报告和 `HANDOFF.md`。

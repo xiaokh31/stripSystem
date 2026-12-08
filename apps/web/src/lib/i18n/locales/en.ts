@@ -2654,6 +2654,22 @@ export const enMessages = {
     "The filename contains control or direction characters and needs review.",
   "i18n.filenameReview.unknown":
     "The filename requires an administrator review.",
+  "Identity check expired": "Identity check expired",
+  "The company identity check expired, so the last request was not sent. Sign in again to continue.":
+    "The company identity check expired, so the last request was not sent. Sign in again to continue.",
+  "Sign in again": "Sign in again",
+  "Scan saved: identity check required": "Scan saved: identity check required",
+  "Sync paused: identity check required": "Sync paused: identity check required",
+  "Identity check expired. This scan was saved on this device and inventory was not changed. Sign in again, then sync the queue.":
+    "Identity check expired. This scan was saved on this device and inventory was not changed. Sign in again, then sync the queue.",
+  "Identity check expired. Unsynced scans remain on this device and inventory was not changed for them. Sign in again, then sync the queue.":
+    "Identity check expired. Unsynced scans remain on this device and inventory was not changed for them. Sign in again, then sync the queue.",
+  "Identity check expired. Sign in again before syncing; pending scans remain on this device and inventory was not changed.":
+    "Identity check expired. Sign in again before syncing; pending scans remain on this device and inventory was not changed.",
+  "Identity check expired. Sign in again to continue.":
+    "Identity check expired. Sign in again to continue.",
+  "Camera permission was denied or unavailable. Use a scanner or manual input.":
+    "Camera permission was denied or unavailable. Use a scanner or manual input.",
 } as const;
 
 export type MessageKey = keyof typeof enMessages;

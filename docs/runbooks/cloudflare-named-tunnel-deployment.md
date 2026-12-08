@@ -379,6 +379,30 @@ New-NetFirewallRule -DisplayName "Bestar approved LAN browser" `
 通过 Access 后仍必须看到 Bestar 登录页。Access 不能替代 Bestar 账号、
 角色权限和审计归属。
 
+### 9.0 浏览器扫码的 Access 会话时长和允许名单（PUBLIC-DEPLOY-09）
+
+切换到云端后，仓库扫码使用手机/PDA 浏览器打开 `/mobile`，每台设备都要先通过
+Access。
+
+- **会话时长**：Application session（以及 policy session，如有单独设置）至少覆盖
+  一个完整班次再加交接余量，避免扫码中途过期。按 Cloudflare 文档，可选值从立即
+  超时到一个月，默认 24 小时；全局 session 为 15 分钟到一个月。班次不超过 12 小时
+  时，保持 24 小时即可；不要为了"更安全"把扫码应用设成 1 小时以内。
+- **过期时的表现**：Bestar Web 对同源 API 请求发送 `X-Requested-With: XMLHttpRequest`
+  并使用 `redirect: "manual"`。Access 会话过期时 Cloudflare 对这类请求返回 `401`，
+  缺少会话时返回跳转到团队域名的 `302`；两种情况 Web 都归类为
+  `PUBLIC_EDGE_AUTH_REQUIRED`，扫码进入本地离线队列、库存不变，页面提示"身份验证已过期"
+  并提供"重新登录"按钮（整页刷新完成 Access 登录后回到原页面）。Access 应用中
+  **不要**开启会改变这一行为的选项（例如把浏览器流量改为 Bypass，或要求
+  service token）。
+- **允许名单流程**：新扫码人员由主管提交申请 → 管理员在 Access Allow policy 的
+  Include 中加入该人员的公司身份（或加入对应用户组），要求 MFA → 该人员在自己的设备
+  上完成一次 Access + MFA + Bestar 登录验证 → 离职或换岗时同日从 policy/用户组移除，
+  并在 Bestar 中停用账号。真实名单和邮箱只保存在 Cloudflare 控制台和公司人事记录，
+  **不写入仓库、Task、报告或 `HANDOFF.md`**。
+- 不使用 Access service token，也不把 Access 凭据写进原生扫码 App；原生 App 经 WARP
+  接入云端（方案 B）另立 Task。
+
 ### 9.1 临时取消仓库 hostname 的 Access 及恢复
 
 这是操作人明确接受风险后的临时降级，不满足 `PUBLIC-DEPLOY-02` 的 Access +
@@ -1183,6 +1207,37 @@ In Cloudflare Zero Trust / Access:
 
 After Access succeeds, the Bestar login page must still appear. Access does not
 replace Bestar user attribution, roles or audit history.
+
+### 9.0 Access Session Length and Allow List for Browser Scanning (PUBLIC-DEPLOY-09)
+
+After the cloud cutover, warehouse scanning uses the phone or PDA browser at
+`/mobile`, so every scanning device passes Access first.
+
+- **Session length**: set the application session (and any policy session) to
+  cover at least one full shift plus handover, so Access does not expire in the
+  middle of loading. Per the Cloudflare documentation the value ranges from
+  immediate timeout to one month with a 24-hour default; the global session
+  ranges from 15 minutes to one month. For shifts up to 12 hours keep 24 hours;
+  do not shorten the scanning application to under one hour.
+- **What expiry looks like**: the Bestar Web sends
+  `X-Requested-With: XMLHttpRequest` and uses `redirect: "manual"` for
+  same-origin API calls. Cloudflare answers an expired session with `401` and a
+  missing session with a `302` to the team domain; the Web classifies both as
+  `PUBLIC_EDGE_AUTH_REQUIRED`, keeps the scan in the local offline queue without
+  changing inventory, and shows "Identity check expired" with a "Sign in again"
+  button that reloads the page through Access and returns to it. Do not enable
+  Access options that change this behaviour (for example Bypass for browser
+  traffic or requiring a service token).
+- **Allow-list process**: a supervisor requests access for a new scanner user;
+  an administrator adds that person's company identity (or their group) to the
+  Include rule of the Access Allow policy with MFA required; the user completes
+  one Access + MFA + Bestar sign-in on their own device; on leaving or changing
+  role, remove them from the policy or group the same day and deactivate their
+  Bestar account. The real list and email addresses live only in the Cloudflare
+  dashboard and company HR records and are **never written to the repository,
+  Task files, reports or `HANDOFF.md`**.
+- Do not use an Access service token and do not put Access credentials into the
+  native scan app; native access through WARP (option B) is a separate Task.
 
 ### 9.1 Temporarily Remove and Restore Access for the Warehouse Hostname
 

@@ -1,4 +1,13 @@
 import { getBrowserCsrfToken } from "./auth-token";
+import {
+  AJAX_REQUEST_HEADER,
+  AJAX_REQUEST_HEADER_VALUE,
+  isBestarErrorEnvelope,
+  isBrowserSameOriginApi,
+  isPublicEdgeAuthResponse,
+  notifyPublicEdgeAuthRequired,
+  PUBLIC_EDGE_AUTH_REQUIRED,
+} from "./public-edge-auth";
 import type {
   ParserInspectResponse,
   ParserPreviewResponse,
@@ -3355,6 +3364,8 @@ export class ApiClient {
       headers.set("Cookie", this.cookieHeader);
     }
     this.applyBrowserCsrfHeader(headers, options.method);
+    const edgeProtected = applyPublicEdgeRequestHeaders(headers, this.baseUrl);
+    const redirect = edgeProtected ? "manual" : options.redirect;
 
     let response: Response;
     try {
@@ -3364,6 +3375,7 @@ export class ApiClient {
         cache: options.cache ?? "no-store",
         credentials: options.credentials ?? "include",
         headers,
+        redirect,
       });
     } catch (error) {
       throw new ApiClientError({
@@ -3376,6 +3388,8 @@ export class ApiClient {
         details: { baseUrl: this.baseUrl, path },
       });
     }
+
+    if (edgeProtected) await throwIfPublicEdgeAuth(response, path);
 
     if (
       response.status === 401 &&
@@ -3391,7 +3405,9 @@ export class ApiClient {
         cache: options.cache ?? "no-store",
         credentials: options.credentials ?? "include",
         headers,
+        redirect,
       });
+      if (edgeProtected) await throwIfPublicEdgeAuth(response, path);
     }
 
     if (!response.ok) {
@@ -3448,14 +3464,20 @@ function runBrowserRefresh(options: ApiClientOptions): Promise<LoginResponse> {
   }
   const fetcher = options.fetcher ?? defaultFetcher();
   const baseUrl = normalizeBaseUrl(options.baseUrl ?? getApiBaseUrl());
+  const headers = new Headers({ "X-CSRF-Token": csrfToken });
+  const edgeProtected = applyPublicEdgeRequestHeaders(headers, baseUrl);
   browserRefreshPromise = fetcher(buildApiUrl("/auth/browser/refresh", baseUrl), {
     body: undefined,
     cache: "no-store",
     credentials: "include",
-    headers: { "X-CSRF-Token": csrfToken },
+    headers,
     method: "POST",
+    redirect: edgeProtected ? "manual" : undefined,
   })
     .then(async (response) => {
+      if (edgeProtected) {
+        await throwIfPublicEdgeAuth(response, "/auth/browser/refresh");
+      }
       if (!response.ok) throw await toApiClientError(response);
       return (await parseResponseBody(response)) as LoginResponse;
     })
@@ -3463,6 +3485,35 @@ function runBrowserRefresh(options: ApiClientOptions): Promise<LoginResponse> {
       browserRefreshPromise = null;
     });
   return browserRefreshPromise;
+}
+
+/**
+ * Marks a browser call to the same-origin API as AJAX so that an expired
+ * public-edge (Cloudflare Access) session answers 401 instead of redirecting
+ * to the cross-origin login page. Returns whether the call is edge protected.
+ */
+function applyPublicEdgeRequestHeaders(headers: Headers, baseUrl: string): boolean {
+  if (!isBrowserSameOriginApi(baseUrl)) return false;
+  if (!headers.has(AJAX_REQUEST_HEADER)) {
+    headers.set(AJAX_REQUEST_HEADER, AJAX_REQUEST_HEADER_VALUE);
+  }
+  return true;
+}
+
+function publicEdgeAuthError(status: number, path: string): ApiClientError {
+  notifyPublicEdgeAuthRequired();
+  return new ApiClientError({
+    code: PUBLIC_EDGE_AUTH_REQUIRED,
+    message: "The public edge identity session must be renewed.",
+    status,
+    details: { path },
+  });
+}
+
+async function throwIfPublicEdgeAuth(response: Response, path: string): Promise<void> {
+  if (await isPublicEdgeAuthResponse(response)) {
+    throw publicEdgeAuthError(response.status, path);
+  }
 }
 
 export function buildApiUrl(path: string, baseUrl = getApiBaseUrl()): string {
@@ -3734,6 +3785,12 @@ function uploadFormData<TResponse>(
     if (csrfToken) {
       xhr.setRequestHeader("X-CSRF-Token", csrfToken);
     }
+    const edgeProtected = isBrowserSameOriginApi(
+      normalizeBaseUrl(options.baseUrl ?? getApiBaseUrl()),
+    );
+    if (edgeProtected) {
+      xhr.setRequestHeader(AJAX_REQUEST_HEADER, AJAX_REQUEST_HEADER_VALUE);
+    }
     xhr.withCredentials = true;
 
     xhr.upload.onprogress = (event) => {
@@ -3760,6 +3817,18 @@ function uploadFormData<TResponse>(
     xhr.onload = () => {
       const responseText =
         typeof xhr.response === "string" ? xhr.response : xhr.responseText;
+
+      if (
+        edgeProtected &&
+        xhr.status === 401 &&
+        !isBestarErrorEnvelope(
+          xhr.getResponseHeader("content-type") ?? "",
+          responseText,
+        )
+      ) {
+        reject(publicEdgeAuthError(xhr.status, path));
+        return;
+      }
 
       if (xhr.status < 200 || xhr.status >= 300) {
         reject(

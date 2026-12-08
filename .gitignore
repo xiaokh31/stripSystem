@@ -55,6 +55,7 @@ docs/runbooks/*
 !docs/runbooks/production-startup-troubleshooting.md
 !docs/runbooks/cloud-host-operations.md
 !docs/runbooks/cloud-migration-cutover.md
+!docs/runbooks/cloud-oci-deployment.md
 !docs/reports/
 docs/reports/*
 !docs/reports/unload-report-03-print-margin-destination-preservation-verification.md
@@ -69,6 +70,8 @@ docs/reports/*
 !docs/reports/public-deploy-06-arm64-artifact-parity.md
 !docs/reports/public-deploy-07-cloud-operations-verification.md
 !docs/reports/public-deploy-08-migration-verification.md
+!docs/reports/public-deploy-09-web-mobile-access-verification.md
+!docs/reports/public-deploy-10-cloud-cutover-verification.md
 !docs/reports/docker-cache-verification-2026-07-13.md
 !docs/reports/web-ops-04-operational-clock-performance.md
 !docs/reports/business-agent-execution-time-analysis-2026-07-15.html

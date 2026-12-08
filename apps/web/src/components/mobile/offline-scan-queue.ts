@@ -5,6 +5,7 @@ import {
 } from "../../lib/i18n/catalog";
 import { offlineQueueStatusLabel } from "../../lib/i18n/status-labels";
 import { createTranslator } from "../../lib/i18n/translator";
+import { PUBLIC_EDGE_AUTH_REQUIRED } from "../../lib/public-edge-auth";
 
 export type OfflineScanSyncStatus = "failed" | "pending" | "synced";
 
@@ -106,6 +107,22 @@ export function markOfflineScanFailed(
   );
 }
 
+/**
+ * The public edge identity check expired while this item was being synced.
+ * The request never reached the API, so the item stays pending (not failed)
+ * and is replayed after the user signs in again.
+ */
+export function markOfflineScanAwaitingEdgeAuth(
+  items: OfflineScanQueueItem[],
+  localId: string,
+): OfflineScanQueueItem[] {
+  return items.map((item) =>
+    item.localId === localId
+      ? { ...item, lastError: PUBLIC_EDGE_AUTH_REQUIRED, syncStatus: "pending" }
+      : item,
+  );
+}
+
 export function syncableOfflineScans(
   items: OfflineScanQueueItem[],
 ): OfflineScanQueueItem[] {
@@ -148,6 +165,12 @@ export function offlineScanErrorMessage(
   const { t } = createTranslator(locale);
   const code = offlineScanErrorCode(error);
 
+  if (code === PUBLIC_EDGE_AUTH_REQUIRED) {
+    return t(
+      "Identity check expired. Sign in again before syncing; pending scans remain on this device and inventory was not changed.",
+    );
+  }
+
   if (isOfflineScanAuthError(error) || isOfflineScanAuthCode(code)) {
     return t(
       "Sign in again before syncing queued scans. Pending scans remain local and inventory was not changed.",
@@ -161,13 +184,26 @@ export function offlineScanErrorMessage(
   return t(messages[code] ?? "Offline scan sync failed.");
 }
 
+/**
+ * Queue locally only when the request did not reach the API: a real network
+ * failure, or the public edge (Cloudflare Access) asking for sign-in.
+ */
 export function shouldQueueOfflineScan(error: unknown): boolean {
-  return isApiClientError(error) && error.code === "API_NETWORK_ERROR";
+  return (
+    isApiClientError(error) &&
+    (error.code === "API_NETWORK_ERROR" ||
+      error.code === PUBLIC_EDGE_AUTH_REQUIRED)
+  );
+}
+
+export function isPublicEdgeAuthError(error: unknown): boolean {
+  return isApiClientError(error) && error.code === PUBLIC_EDGE_AUTH_REQUIRED;
 }
 
 export function isOfflineScanAuthError(error: unknown): boolean {
   return (
     isApiClientError(error) &&
+    error.code !== PUBLIC_EDGE_AUTH_REQUIRED &&
     (error.status === 401 ||
       error.code === "UNAUTHENTICATED" ||
       error.code === "AUTH_TOKEN_EXPIRED" ||
@@ -194,6 +230,43 @@ export function offlineQueuedNotice(
     title: t("Scan queued offline"),
     tone: "amber",
   };
+}
+
+/**
+ * Notice for a scan or sync stopped by the public edge identity check. It has
+ * no visible code and carries the "sign in again" action.
+ */
+export function publicEdgeAuthNotice(
+  context: "scan" | "sync",
+  locale: Locale = DEFAULT_LOCALE,
+): {
+  action: "edge-sign-in";
+  code: null;
+  message: string;
+  title: string;
+  tone: "amber";
+} {
+  const { t } = createTranslator(locale);
+
+  return context === "scan"
+    ? {
+        action: "edge-sign-in",
+        code: null,
+        message: t(
+          "Identity check expired. This scan was saved on this device and inventory was not changed. Sign in again, then sync the queue.",
+        ),
+        title: t("Scan saved: identity check required"),
+        tone: "amber",
+      }
+    : {
+        action: "edge-sign-in",
+        code: null,
+        message: t(
+          "Identity check expired. Unsynced scans remain on this device and inventory was not changed for them. Sign in again, then sync the queue.",
+        ),
+        title: t("Sync paused: identity check required"),
+        tone: "amber",
+      };
 }
 
 function assertOfflineScanQueueItem(value: unknown): OfflineScanQueueItem {

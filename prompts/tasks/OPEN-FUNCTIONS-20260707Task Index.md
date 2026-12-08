@@ -57,6 +57,18 @@
   Windows 包装 `scripts/cloud-migration.cmd`；同一恢复点校验、一次性接收密钥（VM 上不放备份私钥）、fail-closed
   stable code、两条回退路径（有云端写入时绝不回到旧快照）。`scripts/test-cloud-migration-contract.sh` PASS。
   证据见 `docs/reports/public-deploy-08-migration-verification.md`。下一个开发 Task 是 `PUBLIC-DEPLOY-09`。
+- 2026-12-08 `PUBLIC-DEPLOY-09` 已 `DONE`：Web API client 把 Cloudflare Access 身份过期（同源请求带
+  `X-Requested-With`、`redirect: "manual"`；非 Bestar 的 401 或跨域 302）归类为 `PUBLIC_EDGE_AUTH_REQUIRED`，
+  全局横幅提示"身份验证已过期 / 重新登录"；移动扫码遇到过期时入离线队列、不改库存，同步中途过期则保留未同步条目；
+  公网 `Permissions-Policy` 改为 `camera=(self)`（原来会禁用摄像头）。Access 模拟 runner
+  `scripts/run-public-deploy-09-access-emulator.sh` Chromium 8/8 PASS。证据见
+  `docs/reports/public-deploy-09-web-mobile-access-verification.md`。下一个开发 Task 是 `PUBLIC-DEPLOY-10`。
+- 2026-12-08 `PUBLIC-DEPLOY-10` 为 `CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING`：第一部分仓库工作完成——中文运维 runbook
+  `docs/runbooks/cloud-oci-deployment.md`（OCI 开通清单、账号持有与交接、VM 初始化、云端启动失败排查、Access 允许名单与
+  会话时长、单独演练 Tunnel 与演练盘、演练矩阵 R1–R15、72 小时与 7 天观察、切换前一日的配置切换、08 双人清单、回退、
+  30 天回退期、日常运维、退回 Windows），Route B / `deploy-linux.md` / 启动排查 runbook 指向，外部门禁记录表
+  `docs/reports/public-deploy-10-cloud-cutover-verification.md`；05–09 合同脚本复跑结果见该报告。第二部分 1–9 项外部门禁
+  全部未执行，由授权运维按 runbook 执行。切换完成前 Windows 主机仍是唯一 writer。
 - 2026-07-18 新增并确认 PARSER-PROFILE-01 至 08：失败导入正式关联手工结果，建立 deterministic workbook
   fingerprint/mapping profile；首版必须由授权人员明确批准，批准后仍逐单复核，只有连续 3 个不同 SHA 且无实质
   parser 修正的导入才进入 TRUSTED 自动解析。任何实质修正会清零当前连续证据；可信结果后续被实质修正会降回
@@ -415,9 +427,9 @@ PUBLIC-DEPLOY-02/04 项继续按各自新 gate 处理。
 8. `PUBLIC-DEPLOY-08Single-Writer Migration and Cutover Tooling.md` — `DONE`（2026-12-08；真实 Windows dry-run 与正式切换属于 10）
    - 默认 dry-run 的迁移工具（Windows 侧经 Git Bash）、离线队列清零、先停 Windows `cloudflared` 的双人核对清单、
      fail-closed 负向用例和两条回退路径。
-9. `PUBLIC-DEPLOY-09Web Mobile Scan Through Cloudflare Access.md` — `OPEN`（下一个开发 Task）
+9. `PUBLIC-DEPLOY-09Web Mobile Scan Through Cloudflare Access.md` — `DONE`（2026-12-08；真机与真实 Access 验证属于 10）
    - 区分 Access 身份过期与网络不可用；过期时扫码入离线队列、不改库存、提示重新登录；strict en/zh-CN。
-10. `PUBLIC-DEPLOY-10OCI Provisioning Rehearsal and Cutover Exit Gate.md` — `OPEN`
+10. `PUBLIC-DEPLOY-10OCI Provisioning Rehearsal and Cutover Exit Gate.md` — `CODE COMPLETE / EXTERNAL VERIFICATION PENDING`（2026-12-08；仓库部分完成，外部门禁 1–9 由运维执行）
    - 中文云端运维 runbook、OCI 开通、VM 原生工件比对、异地备份、演练、观察期（含 7 天内存占比记录）、正式切换和 30 天回退期；
      外部门禁未全部关闭前只能返回 `CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING`。
 
@@ -577,7 +589,9 @@ Deferred，按现场反馈再执行：
   regression 已全部完成。
 
 给业务开发 agent 的建议执行顺序：
-1. 下一个开发 Task 是 `PUBLIC-DEPLOY-09Web Mobile Scan Through Cloudflare Access.md`（OCI 线路，05 至 08 已 DONE，见第 9 条）。
+1. OCI 线路的仓库工作已全部完成（05 至 09 `DONE`，10 `CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING`，见第 9 条）。
+   下一步是外部操作：授权运维按 `docs/runbooks/cloud-oci-deployment.md` 执行 PUBLIC-DEPLOY-10 第二部分，结果写入
+   `docs/reports/public-deploy-10-cloud-cutover-verification.md`；Agent 只在运维提供脱敏证据后更新记录，不重跑开发。
    云端报告模板已由 07 解决（`compose.cloud.yml` 使用 Git 跟踪的模板）。
    以下时区说明是 06 之前的背景：
    开始 06 前先做一次全局时区诊断：新 `node:22-bookworm-slim`（Node 22.23.5，tzdata 2026e）把 `America/Edmonton`
@@ -616,9 +630,9 @@ Deferred，按现场反馈再执行：
 8. `PUBLIC-DEPLOY-01` 已达到 `DONE`；`PUBLIC-DEPLOY-02` 旧仓库实现不得重启，但其
    “public mode 下 LAN login healthy”验收已被现场回归推翻，必须由 PUBLIC-DEPLOY-04
    关闭后再继续 02 的剩余外部安全验收。不得以恢复/删除 Access 代替 04。
-9. `PUBLIC-DEPLOY-03` 已于 2026-12-04 解除归档并由 `PUBLIC-DEPLOY-05` 至 `10` 取代。`PUBLIC-DEPLOY-05`、`06`、`07`、`08` 已 `DONE`，
-   下一个开发 Task 是 `PUBLIC-DEPLOY-09Web Mobile Scan Through Cloudflare Access.md`；之后执行 10，
-   每项一个 fresh Session。不得直接执行 03，不得在切换前让云端接受真实业务写入。
+9. `PUBLIC-DEPLOY-03` 已于 2026-12-04 解除归档并由 `PUBLIC-DEPLOY-05` 至 `10` 取代。`PUBLIC-DEPLOY-05`、`06`、`07`、`08`、`09` 已 `DONE`，
+   `PUBLIC-DEPLOY-10` 为 `CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING`（2026-12-08），只剩外部门禁（隐私审批、开通、VM 原生验证、
+   异地备份、演练、观察期、切换、切换后验收、30 天回退期）。不得直接执行 03，不得在切换前让云端接受真实业务写入。
 10. `WAGE-HOURS-01/02/03/04/05/06/07/08/09` 已关闭，不得重跑。最终 workbook visual gate 的 BIFF/LibreOffice/Chromium
    证据保存在 gitignored `test-results/wage-hours-05/`，办公室文件可见性证据保存在
    gitignored `test-results/wage-hours-06/`，整次导入删除证据保存在 gitignored

@@ -9,7 +9,8 @@
 本文是现场速查版，两者冲突时以那份 runbook 为准。
 
 Linux 云主机（`bestar_*_cloud` 容器）不在本文范围：云端只用 `scripts/cloud-production.sh`，
-失败 code 对照和排查见 [cloud-host-operations.md](cloud-host-operations.md)。
+失败 code 对照和排查见 [cloud-host-operations.md](cloud-host-operations.md)；与本文同样结构的云端速查
+（唯一启动命令、日志关键字、`P1000`、退出门禁）见 [cloud-oci-deployment.md](cloud-oci-deployment.md) 第 4 节。
 
 ## 0. 三条铁律
 

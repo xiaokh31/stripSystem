@@ -4,6 +4,7 @@
 > （Ubuntu 24.04 arm64，Docker Compose，Cloudflare Named Tunnel）。办公室 Windows 主机继续使用
 > `scripts\update-production.cmd`，见 `production-startup-troubleshooting.md`。
 > 本文不含任何真实域名、IP、账号或密钥；真实值只存在于 VM 的 `.env`、secret 文件和运维的密码管理器中。
+> OCI 开通、VM 初始化、演练、切换和回退的完整路线见 [cloud-oci-deployment.md](cloud-oci-deployment.md)（PUBLIC-DEPLOY-10）。
 
 ## 0. 铁律
 

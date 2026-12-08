@@ -118,9 +118,11 @@ function applySecurityHeaders(
   security: SecurityPolicy,
 ): NextResponse {
   response.headers.set("Content-Security-Policy", security.csp);
+  // The mobile scan page reads pallet QR codes with the camera; only this
+  // origin may use it. Geolocation and microphone stay disabled.
   response.headers.set(
     "Permissions-Policy",
-    "camera=(), geolocation=(), microphone=()",
+    "camera=(self), geolocation=(), microphone=()",
   );
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   response.headers.set("X-Content-Type-Options", "nosniff");

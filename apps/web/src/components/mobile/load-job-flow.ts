@@ -14,6 +14,7 @@ import { createTranslator } from "../../lib/i18n/translator";
 export type ScanNoticeTone = "amber" | "emerald" | "red" | "zinc";
 
 export interface ScanNotice {
+  action?: "edge-sign-in";
   code: string | null;
   message: string;
   title: string;
@@ -151,6 +152,17 @@ export function scanErrorNotice(
 ): ScanNotice {
   const { t } = createTranslator(locale);
 
+  if (isApiClientError(error) && error.code === "PUBLIC_EDGE_AUTH_REQUIRED") {
+    // Edge identity notices never show the internal code.
+    return {
+      action: "edge-sign-in",
+      code: null,
+      message: scanErrorMessage(error.code, locale),
+      title: scanErrorTitle(error.code, locale),
+      tone: scanErrorTone(error.code),
+    };
+  }
+
   if (isApiClientError(error)) {
     return {
       code: error.code,
@@ -187,6 +199,8 @@ export function scanErrorMessage(
       "This pallet is not in the current departure plan.",
     PALLET_NOT_LOADED_IN_LOAD_JOB:
       "This pallet is not currently loaded in the selected load job.",
+    PUBLIC_EDGE_AUTH_REQUIRED:
+      "Identity check expired. Sign in again to continue.",
   };
 
   return createTranslator(locale).t(messages[code] ?? "Scan failed.");
@@ -225,11 +239,17 @@ export function scanErrorTitle(
     return t("Invalid scan");
   }
 
+  if (code === "PUBLIC_EDGE_AUTH_REQUIRED") {
+    return t("Identity check expired");
+  }
+
   return t("Scan rejected");
 }
 
 export function scanErrorTone(code: string): ScanNoticeTone {
-  return code === "LOAD_JOB_NOT_OPEN" ? "amber" : "red";
+  return code === "LOAD_JOB_NOT_OPEN" || code === "PUBLIC_EDGE_AUTH_REQUIRED"
+    ? "amber"
+    : "red";
 }
 
 export function loadJobLineLabel(

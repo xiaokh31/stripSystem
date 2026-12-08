@@ -1,0 +1,53 @@
+# TEST-ONLY overlay for PUBLIC-DEPLOY-09. Use after compose.local.yml,
+# compose.public.yml and compose.cloudflare-tunnel.yml. It puts an emulated
+# Cloudflare Access edge (infra/nginx/public-access-emulator.conf) in front of
+# the nginx public listener so Chromium can exercise Access session expiry and
+# the cross-origin login round trip. It publishes no host port.
+services:
+  nginx:
+    networks:
+      default: {}
+
+  public-access-emulator:
+    image: nginx:1.27-alpine
+    depends_on:
+      nginx:
+        condition: service_healthy
+    networks:
+      default:
+        aliases:
+          - access-login-emulator
+    volumes:
+      - ../nginx/public-access-emulator.conf:/etc/nginx/nginx.conf:ro
+      - ${PUBLIC_DEPLOY_09_TLS_DIR:?PUBLIC_DEPLOY_09_TLS_DIR is required}:/etc/nginx/test-tls:ro
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx:size=8m,mode=0777
+      - /var/run:size=1m,mode=0777
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - NET_BIND_SERVICE
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      # No session cookie: the emulated edge must answer with the login redirect.
+      test: ["CMD-SHELL", "wget --no-check-certificate -S --spider https://127.0.0.1/api/health 2>&1 | grep -q ' 302 '"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+    profiles: ["public-deploy-09-test"]
+
+  e2e-web:
+    depends_on:
+      public-access-emulator:
+        condition: service_healthy
+    environment:
+      PUBLIC_DEPLOY_09_PUBLIC_URL: https://public-access-emulator
+    extra_hosts:
+      - "public-access-emulator:${PUBLIC_DEPLOY_09_EDGE_IP:-127.0.0.1}"
+      - "access-login-emulator:${PUBLIC_DEPLOY_09_EDGE_IP:-127.0.0.1}"
