@@ -43,4 +43,10 @@ while IFS= read -r keep; do
   [[ -e "$directory/.gitkeep" ]] || : >"$directory/.gitkeep"
 done < <(git -C "$repo_root" ls-files 'storage/.gitkeep' 'storage/**/.gitkeep')
 
-echo "cloud data root ready: postgres/ storage/"
+# Volume marker (PUBLIC-DEPLOY-07): written onto the mounted block volume.
+# If the volume is not mounted at boot, the mount point is an empty directory
+# on the boot disk without this file, and scripts/cloud-production.sh refuses
+# to start (CLOUD_DATA_ROOT_NOT_MOUNTED).
+[[ -e "$data_root/.bestar-data-root" ]] || printf 'bestar-data-root v1\n' >"$data_root/.bestar-data-root"
+
+echo "cloud data root ready: postgres/ storage/ .bestar-data-root"

@@ -213,7 +213,7 @@
   <body>
     <main>
       <header>
-        <p class="small">Generated: 2026-08-01 · Updated: 2026-12-04（OCI 云端线路拆分为 PUBLIC-DEPLOY-05 至 10；05、06 Done）</p>
+        <p class="small">Generated: 2026-08-01 · Updated: 2026-12-08（OCI 云端线路拆分为 PUBLIC-DEPLOY-05 至 10；05、06、07 Done）</p>
         <h1>Bestar Warehouse Unloading System 项目完成度报告</h1>
         <p>
           依据 AGENTS.md、docs/product/00-business-context.md、系统架构文档、
@@ -234,7 +234,7 @@
           Cloudflare named-tunnel 仓库实现与当前环境自动化已完成；真实 Tunnel/
           Access 尚未激活。PUBLIC-DEPLOY-03 OCI 路线曾于 2026-07-22 归档且中断修改已还原；
           2026-12-04 产品重新批准 OCI Always Free A1 云端 canonical 路线，03 解除归档并拆分为
-          PUBLIC-DEPLOY-05 至 10；05、06 已于 2026-12-04 Done，07 至 10 为 Open，切换完成前 Windows 主机仍是唯一 writer。
+          PUBLIC-DEPLOY-05 至 10；05、06 已于 2026-12-04 Done，07 已于 2026-12-08 Done，08 至 10 为 Open，切换完成前 Windows 主机仍是唯一 writer。
           不得公开 PostgreSQL/Redis，当前公网交付状态为 Code Complete / External
           Activation Pending，而不是已上线。
           2026-08-01 现场新增三项 P0 回归：中文上传文件名发生 mojibake；7 月考勤
@@ -1742,21 +1742,21 @@
             </tr>
             <tr>
               <td>PUBLIC-DEPLOY-07 Linux Cloud Host Operations and Off-Provider Backup</td>
-              <td><span class="badge deferred">Open</span></td>
-              <td>Linux 启动/更新脚本、systemd 自启动、同一恢复点加密异地备份、隔离恢复演练、监控告警。</td>
-              <td>06 Done 后执行；真实异地目标属于 10。</td>
+              <td><span class="badge done">Done</span></td>
+              <td>scripts/cloud-production.sh（start/stop/status/update --validate-only/--business-paused，对齐 update-production.ps1，失败输出 CLOUD_OPS_FAILED:&lt;CODE&gt;）；systemd 模板（RequiresMountsFor 数据盘，未挂载拒绝启动）、每日备份与 15 分钟监控 timer；暂停写入方取得同一恢复点（dump + storage 归档 + manifest：UTC/Edmonton 时间、commit、迁移、每表行数、逐文件 SHA-256），在容器内 age 加密，VM 只有公钥；办公室拉取（默认）与 S3 两种异地模式，保留策略不会删除唯一异地副本；备份检查（完整性、新鲜度、异地确认、体积/文件数骤降）；隔离 project 的恢复演练与 Windows 回退解密；监控（健康、public listener、内存/CPU、数据盘/启动盘、增长、队列、生成失败、7 天闲置证据）经 ALERT_WEBHOOK_URL 发送不含密钥/域名/IP 的告警。云端 API 改用 Git 跟踪的拆柜报告模板。合同脚本完整模式 PASS（pull 与本地 S3 模拟两条正向链路 + 全部负向用例），05 合同与运行时复跑 PASS。证据：docs/reports/public-deploy-07-cloud-operations-verification.md。</td>
+              <td>真实异地目标、首次真实加密备份与恢复演练、真实告警送达、VM 原生 systemd/挂载、以 Windows 主机为目标的演练属于 10。</td>
             </tr>
             <tr>
               <td>PUBLIC-DEPLOY-08 Single-Writer Migration and Cutover Tooling</td>
-              <td><span class="badge deferred">Open</span></td>
-              <td>默认 dry-run 的迁移工具、离线队列清零、先停 Windows cloudflared 的双人核对清单、fail-closed 负向用例和两条回退路径。</td>
-              <td>07 Done 后执行；真实切换属于 10。</td>
+              <td><span class="badge done">Done</span></td>
+              <td>scripts/cloud-migration.sh（默认 dry-run，--apply 才有副作用）与 Windows 包装 scripts/cloud-migration.cmd（Git Bash）：source-preflight（生产实例身份、BullMQ 为 0、行数/migration/storage 清单/最近写入）、source-freeze（先停 cloudflared，只留 postgres，冻结后复核）、source-export（07 格式同一恢复点加密集合）、target-preflight（空数据盘、磁盘、cloudflared 未运行、镜像 commit 标签）、target-import/verify（逐文件 SHA-256、行数、migration、prisma migrate deploy、不启动 cloudflared、只读冒烟）、10 项双人切换清单（角色+时间，不记姓名）、rollback-assess（行数、写入计数、最近业务/扫码/审计时间）及两条回退路径（有云端写入时导出新恢复点，拒绝旧快照）。VM 只用一次性接收密钥，备份私钥不上 VM。合同 scripts/test-cloud-migration-contract.sh PASS（108 项：正向、Task 第 4 节全部负向、回退 A/B、Windows 静态与模拟 Git Bash）。证据：docs/reports/public-deploy-08-migration-verification.md。</td>
+              <td>真实 Windows 主机上经 cloud-migration.cmd 的 dry-run、Docker Desktop for Windows 目录 bind mount 的导出/恢复、真实数据量的演练耗时与正式切换属于 10。</td>
             </tr>
             <tr>
               <td>PUBLIC-DEPLOY-09 Web Mobile Scan Through Cloudflare Access</td>
               <td><span class="badge deferred">Open</span></td>
               <td>区分 Access 身份过期与网络不可用；过期时扫码入离线队列、不改库存、提示重新登录；strict en/zh-CN。</td>
-              <td>08 Done 后执行；真机与真实 Access 验证属于 10。</td>
+              <td>下一个开发 Task；真机与真实 Access 验证属于 10。</td>
             </tr>
             <tr>
               <td>PUBLIC-DEPLOY-10 OCI Provisioning, Rehearsal and Cutover Exit Gate</td>
@@ -2287,7 +2287,7 @@
           <li>WEB-DASHBOARD-09 已 Done：2099 E2E 日期污染、未来完成时间写入、默认月份和页眉时钟完整性均已关闭。WEB-DASHBOARD-00 至 09 不得重跑；后续工资 E2E 使用失败安全 runner，不得直接运行旧 spec 绕过 cleanup supervisor。</li>
           <li>WAGE-HOURS-01 至 09 已关闭且不得重跑。07 的整次导入删除必须继续保留为软删除，不能物理删除原始考勤文件或审计工件。</li>
           <li>PUBLIC-DEPLOY-01 已 Done，PUBLIC-DEPLOY-02 旧代码 Task 不重跑；PUBLIC-DEPLOY-04 已完成公网 HTTPS/LAN HTTP 并存仓库回归，只等待真实公网域名和真实 LAN IP 外部矩阵。LAN listener 仍不得端口转发到 Internet，公网 Secure Cookie 不得降级。</li>
-          <li>PUBLIC-DEPLOY-03 OCI canonical migration 已于 2026-12-04 重新批准并由 05 至 10 取代；PUBLIC-DEPLOY-05、06 已 Done，下一个开发 Task 是 PUBLIC-DEPLOY-07。切换前云端不得接受真实业务写入，任何时刻不得形成第二个 writer；隐私书面批准前只用测试或脱敏数据。</li>
+          <li>PUBLIC-DEPLOY-03 OCI canonical migration 已于 2026-12-04 重新批准并由 05 至 10 取代；PUBLIC-DEPLOY-05、06、07、08 已 Done，下一个开发 Task 是 PUBLIC-DEPLOY-09。切换前云端不得接受真实业务写入，任何时刻不得形成第二个 writer；隐私书面批准前只用测试或脱敏数据。</li>
           <li>公网部署前必须完成 HTTPS、Access/MFA、应用 RBAC、可撤销 HttpOnly session、CSRF、Redis rate limit、trusted proxy、backup/restore、privacy review 和 strict en/zh-CN；免费额度不作为 SLA。</li>
           <li>固定使用 `docs/runbooks/local-deployment.md` 的 Docker/nginx full-stack 模式做本地开发测试和生产演练。</li>
           <li>DOCKER-DEV-01 已完成：不要运行宿主 `pnpm`、Jest、Prisma 或 `uv` 开发命令；源码变更后用 Docker Compose rebuild，保持 host root/API/Web `node_modules` 为空。</li>

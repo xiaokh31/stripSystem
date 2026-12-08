@@ -19,7 +19,9 @@
 # - PostgreSQL data and storage/ live under ${BESTAR_DATA_ROOT} (the durable
 #   block-volume mount point) and are never created implicitly;
 # - every long-running service has resource limits, log rotation, a restart
-#   policy and health-ordered dependencies.
+#   policy and health-ordered dependencies;
+# - the unloading report template is the Git-tracked copy, so a clean checkout
+#   can generate reports (PUBLIC-DEPLOY-07).
 name: bestar-cloud
 
 x-cloud-logging: &cloud-logging
@@ -64,6 +66,11 @@ services:
 
   api:
     image: bestar_api_cloud:latest
+    build:
+      labels:
+        # Set by scripts/cloud-ops/lib.sh (commit, "-dirty" for a changed
+        # worktree); PUBLIC-DEPLOY-08 target-preflight compares it.
+        org.opencontainers.image.revision: ${BESTAR_BUILD_REVISION:-unknown}
     container_name: bestar_api_cloud
     environment:
       DATABASE_URL: *cloud-database-url
@@ -78,6 +85,10 @@ services:
       TRUSTED_PROXY_MODE: ${TRUSTED_PROXY_MODE:?TRUSTED_PROXY_MODE is required}
       TRUSTED_PROXY_CIDRS: ${TRUSTED_PROXY_CIDRS:?TRUSTED_PROXY_CIDRS is required}
       AUTH_RATE_LIMIT_FAIL_CLOSED: "true"
+      # A clean cloud checkout has no samples/templates/ (git-ignored). Use the
+      # Git-tracked, de-identified copy of the business template (PUBLIC-DEPLOY-06
+      # decision; identical except blank author metadata). PUBLIC-DEPLOY-07.
+      REPORT_TEMPLATE_PATH: /workspace/apps/worker-python/templates/report/unloading-report-en-v1.xlsx
     volumes: !override
       - *cloud-storage-mount
     mem_limit: 2g
@@ -87,6 +98,11 @@ services:
 
   web:
     image: bestar_web_cloud:latest
+    build:
+      labels:
+        # Set by scripts/cloud-ops/lib.sh (commit, "-dirty" for a changed
+        # worktree); PUBLIC-DEPLOY-08 target-preflight compares it.
+        org.opencontainers.image.revision: ${BESTAR_BUILD_REVISION:-unknown}
     container_name: bestar_web_cloud
     environment:
       PUBLIC_DEPLOYMENT_ENABLED: "true"
@@ -97,6 +113,11 @@ services:
 
   worker-python:
     image: bestar_worker_python_cloud:latest
+    build:
+      labels:
+        # Set by scripts/cloud-ops/lib.sh (commit, "-dirty" for a changed
+        # worktree); PUBLIC-DEPLOY-08 target-preflight compares it.
+        org.opencontainers.image.revision: ${BESTAR_BUILD_REVISION:-unknown}
     container_name: bestar_worker_python_cloud
     environment:
       DATABASE_URL: *cloud-database-url

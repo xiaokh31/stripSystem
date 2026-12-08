@@ -1,0 +1,48 @@
+# Test-only overlay for scripts/test-cloud-migration-contract.sh (PUBLIC-DEPLOY-08).
+#
+# Appended by scripts/cloud-migration.sh to the Windows production file list
+# (compose.local.yml + compose.public.yml + compose.cloudflare-tunnel.yml)
+# only when BESTAR_CLOUD_OPS_TEST_MODE=1, which every command announces with
+# CLOUD_OPS_TEST_MODE:ACTIVE. It turns a throw-away git copy on the development
+# machine into a simulated office Windows host that can run next to the
+# development stack:
+# - its own project, container, image and network names (never bestar_*_local
+#   or the `docker` project, never the development volume or storage/);
+# - no host ports (the development stack already uses 80);
+# - an offline cloudflared stub with the same container role.
+# Never use this file on a real host.
+name: bestar-migration-source
+
+services:
+  postgres:
+    container_name: bestar_postgres_migsrc
+  redis:
+    container_name: bestar_redis_migsrc
+  api:
+    image: bestar_api_migsrc:latest
+    container_name: bestar_api_migsrc
+  web:
+    image: bestar_web_migsrc:latest
+    container_name: bestar_web_migsrc
+  worker-python:
+    image: bestar_worker_python_migsrc:latest
+    container_name: bestar_worker_python_migsrc
+  nginx:
+    container_name: bestar_nginx_migsrc
+    ports: !reset []
+  cloudflared:
+    image: nginx:1.27-alpine
+    container_name: bestar_cloudflared_migsrc
+    entrypoint: !override ["/bin/sh", "-c", "while :; do sleep 3600; done"]
+    command: !reset []
+    secrets: !reset []
+    healthcheck:
+      test: ["CMD", "true"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+      start_period: 1s
+
+networks:
+  public_tunnel:
+    name: bestar-migration-source_bestar_public_tunnel

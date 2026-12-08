@@ -14,6 +14,18 @@ For reversible legacy upload-filename metadata repair, use
 `docs/runbooks/upload-filename-repair.md`. Its apply mode also requires a
 matched PostgreSQL and `storage/` manifest and does not move original files.
 
+## Cloud Host (PUBLIC-DEPLOY-07)
+
+On the Linux cloud host use `scripts/cloud-backup.sh` instead of the scripts
+below: one quiesced recovery point (PostgreSQL dump, `storage/` archive and a
+manifest with migrations, row counts and per-file SHA-256), encrypted with
+`age` public keys before it leaves the VM, pulled by the office machine or
+uploaded to S3-compatible storage, with retention that never deletes the only
+off-site copy. `scripts/cloud-backup-decrypt.sh` turns a set back into the
+plain `postgres-*.sql` / `storage-*.tar.gz` inputs used by
+`restore-postgres.sh` and `restore-storage.sh` (for example on the Windows
+fallback host). See [cloud-host-operations.md](cloud-host-operations.md).
+
 ## What To Back Up
 
 - PostgreSQL database.

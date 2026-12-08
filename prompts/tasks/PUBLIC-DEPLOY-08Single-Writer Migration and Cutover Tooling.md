@@ -3,7 +3,7 @@
 ## 优先级与执行状态
 
 - 优先级：P1。
-- Task-Status: OPEN
+- Task-Status: DONE
 - 前置任务：`PUBLIC-DEPLOY-07` 已 `DONE`（备份格式、manifest 和恢复演练以 07 为准）。
 - 只执行本 Task。达到终态后更新本文件、任务索引、完成度报告、专项验证报告和 `HANDOFF.md`。
 
@@ -138,3 +138,14 @@ scripts/healthcheck.sh
 
 - 仓库实现和全部自动化通过后返回 `DONE`。真实 Windows 主机上的 dry-run 和正式切换属于 10 的外部门禁。
 - 下一个 Task：`PUBLIC-DEPLOY-09Web Mobile Scan Through Cloudflare Access.md`（不在本 Session 启动）。
+
+## 执行结果（2026-12-08）
+
+- 终态：`DONE`。真实 Windows 主机上的 dry-run 与正式切换是 `PUBLIC-DEPLOY-10` 的外部门禁。
+- 实现：`scripts/cloud-migration.sh`（14 个子命令，默认 dry-run）、`scripts/cloud-migration.cmd`（Windows 包装）、
+  容器脚本 `migration-state.sh` / `migration-data.sh`、测试 overlay `compose.migration-source-test.yml`、
+  合同 `scripts/test-cloud-migration-contract.sh`、runbook `docs/runbooks/cloud-migration-cutover.md`。
+  另：云端镜像带 commit 标签、`*.sh` 强制 LF、Windows 导出不 chown、新数据目录 PostgreSQL 初始化重启竞态修复（07 恢复演练同步修复）。
+- 验证：`CLOUD_MIGRATION_CONTRACT:PASS`（108 项，正向迁移、第 4 节全部负向、回退 A/B、Windows 静态与模拟 Git Bash）；
+  05/07 合同与 healthcheck 复跑结果见专项报告。
+- 证据：`docs/reports/public-deploy-08-migration-verification.md`。

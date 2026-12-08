@@ -12,6 +12,16 @@ Scheduler, Splunk forwarders, Filebeat, Graylog, or another SIEM collector.
 - Backup freshness alert for PostgreSQL and storage backups.
 - Disk usage warning and critical alerts.
 
+## Cloud Host Monitoring (PUBLIC-DEPLOY-07)
+
+The Linux cloud host runs `scripts/cloud-monitor.sh` from a systemd timer:
+container health, the public listener as seen from the tunnel network, memory,
+CPU, data and boot disks separately, PostgreSQL and `storage/` growth, queue
+backlog, failed generation jobs, backup freshness and off-site copy, and the
+7-day memory p95 used to judge the Always Free idle-reclaim risk. Alerts use
+the same `ALERT_WEBHOOK_URL` and carry only stable codes and numbers. See
+[cloud-host-operations.md](cloud-host-operations.md) sections 7 and 8.
+
 ## Public Named-Tunnel Pilot Signals
 
 When PUBLIC-DEPLOY-02 is activated, add site-owned checks for:

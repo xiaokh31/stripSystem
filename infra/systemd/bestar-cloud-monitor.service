@@ -1,0 +1,15 @@
+# PUBLIC-DEPLOY-07: one monitoring pass (health, resources, growth, queue,
+# failed jobs, backup freshness). Alerts go to ALERT_WEBHOOK_URL from .env.
+# A non-zero exit only marks the pass as alerting; it never touches the stack.
+[Unit]
+Description=Bestar cloud monitoring pass
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+User=@OPS_USER@
+WorkingDirectory=@REPO_ROOT@
+ExecStart=@REPO_ROOT@/scripts/cloud-monitor.sh run
+SuccessExitStatus=1 2
+TimeoutStartSec=300

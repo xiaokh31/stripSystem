@@ -1,0 +1,20 @@
+# Test-only overlay for scripts/test-cloud-operations-contract.sh (PUBLIC-DEPLOY-07).
+# Appended by scripts/cloud-ops/lib.sh only when BESTAR_CLOUD_OPS_TEST_MODE=1,
+# which every command announces with CLOUD_OPS_TEST_MODE:ACTIVE.
+#
+# A development machine has no real Cloudflare tunnel token, so cloudflared is
+# replaced by an offline stub that keeps the same container name, network and
+# hardening and reports healthy. Everything else is the unchanged cloud profile.
+# Never use this file on a cloud host.
+services:
+  cloudflared:
+    image: nginx:1.27-alpine
+    entrypoint: !override ["/bin/sh", "-c", "while :; do sleep 3600; done"]
+    command: !reset []
+    secrets: !reset []
+    healthcheck:
+      test: ["CMD", "true"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+      start_period: 1s

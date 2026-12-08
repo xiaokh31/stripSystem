@@ -1,0 +1,11 @@
+[Unit]
+Description=Bestar cloud monitoring every 15 minutes
+
+[Timer]
+OnBootSec=5min
+OnCalendar=*:0/15
+Persistent=true
+Unit=bestar-cloud-monitor.service
+
+[Install]
+WantedBy=timers.target

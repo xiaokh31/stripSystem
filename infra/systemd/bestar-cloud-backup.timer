@@ -1,0 +1,12 @@
+# Daily at 08:15 UTC = 02:15 in Edmonton (Alberta stays on UTC-6 all year).
+# UTC is used so the schedule never depends on the host's tz data.
+[Unit]
+Description=Daily Bestar cloud encrypted backup
+
+[Timer]
+OnCalendar=*-*-* 08:15:00 UTC
+Persistent=true
+Unit=bestar-cloud-backup.service
+
+[Install]
+WantedBy=timers.target

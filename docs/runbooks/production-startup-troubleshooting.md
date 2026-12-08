@@ -8,6 +8,9 @@
 详细的事故复盘见 [cloudflare-named-tunnel-deployment.md](cloudflare-named-tunnel-deployment.md) 第 13.1 节；
 本文是现场速查版，两者冲突时以那份 runbook 为准。
 
+Linux 云主机（`bestar_*_cloud` 容器）不在本文范围：云端只用 `scripts/cloud-production.sh`，
+失败 code 对照和排查见 [cloud-host-operations.md](cloud-host-operations.md)。
+
 ## 0. 三条铁律
 
 1. 生产主机只用第 1 节的那一套命令，不要用 `AGENTS.md` 或本地开发文档里的开发命令。

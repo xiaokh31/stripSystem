@@ -17,6 +17,12 @@ The full local stack is:
 
 Use `infra/docker/compose.local.yml` for this deployment.
 
+For the cloud single-host profile (OCI ARM VM, Cloudflare Tunnel only, data on
+a block volume) do not use this runbook: start, stop, update, encrypted
+off-provider backups, restore drills and monitoring are driven only by
+`scripts/cloud-production.sh` and its companions, see
+[cloud-host-operations.md](cloud-host-operations.md).
+
 ## Safety Rules
 
 - Preserve `storage/`; it contains original uploaded Excel files, parsed JSON,

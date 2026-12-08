@@ -1,0 +1,37 @@
+# Restore-drill overlay (PUBLIC-DEPLOY-07, scripts/cloud-restore-drill.sh).
+#
+# Use after compose.local.yml + compose.cloudflare-tunnel.yml + compose.cloud.yml.
+# It turns the cloud profile into an isolated, throw-away project so a backup
+# can be restored and verified next to (never into) the running production
+# project: different project name, container names, networks, subnet and
+# data root (BESTAR_DATA_ROOT comes from the drill's own temporary env file).
+# cloudflared is never started by the drill. Images are the same
+# bestar_*_cloud images, used with --no-build.
+name: bestar-cloud-restore-drill
+
+services:
+  postgres:
+    container_name: bestar_postgres_drill
+  redis:
+    container_name: bestar_redis_drill
+  api:
+    container_name: bestar_api_drill
+  web:
+    container_name: bestar_web_drill
+  worker-python:
+    container_name: bestar_worker_python_drill
+  nginx:
+    container_name: bestar_nginx_drill
+    networks:
+      default:
+        ipv4_address: 10.250.51.10
+  cloudflared:
+    container_name: bestar_cloudflared_drill
+
+networks:
+  default:
+    ipam: !override
+      config:
+        - subnet: 10.250.51.0/24
+  public_tunnel:
+    name: bestar-cloud-restore-drill_bestar_public_tunnel

@@ -47,6 +47,16 @@
   `scripts/verify-arm64-artifact-parity.sh` 在 QEMU arm64 上对报告、面单、二维码、工资表、HTML 任务报告和托盘结果
   全部零差异，负向自检通过；拆柜报告模板脱敏副本已跟踪（`apps/worker-python/templates/report/`），云主机如何取得模板
   留给 07/10。证据见 `docs/reports/public-deploy-06-arm64-artifact-parity.md`。下一个开发 Task 是 `PUBLIC-DEPLOY-07`。
+- 2026-12-08 `PUBLIC-DEPLOY-07` 已 `DONE`：Linux 版 `scripts/cloud-production.sh`（对齐 `update-production.ps1`，
+  stable failure code）、systemd 模板（数据盘未挂载拒绝启动）、同一恢复点（暂停写入方）的 age 加密备份、
+  办公室拉取（默认）与 S3 两种异地模式、不会删掉唯一异地副本的保留策略、隔离恢复演练、监控与 webhook 告警；
+  云端 API 改用 Git 跟踪的拆柜报告模板。`scripts/test-cloud-operations-contract.sh` 完整模式 PASS。
+  证据见 `docs/reports/public-deploy-07-cloud-operations-verification.md`。下一个开发 Task 是 `PUBLIC-DEPLOY-08`。
+- 2026-12-08 `PUBLIC-DEPLOY-08` 已 `DONE`：`scripts/cloud-migration.sh`（默认 dry-run；源 preflight/freeze/export、
+  目标 build/preflight/import/verify、双人切换清单、rollback-assess、云端 freeze/export、Windows 回退导入与启动）和
+  Windows 包装 `scripts/cloud-migration.cmd`；同一恢复点校验、一次性接收密钥（VM 上不放备份私钥）、fail-closed
+  stable code、两条回退路径（有云端写入时绝不回到旧快照）。`scripts/test-cloud-migration-contract.sh` PASS。
+  证据见 `docs/reports/public-deploy-08-migration-verification.md`。下一个开发 Task 是 `PUBLIC-DEPLOY-09`。
 - 2026-07-18 新增并确认 PARSER-PROFILE-01 至 08：失败导入正式关联手工结果，建立 deterministic workbook
   fingerprint/mapping profile；首版必须由授权人员明确批准，批准后仍逐单复核，只有连续 3 个不同 SHA 且无实质
   parser 修正的导入才进入 TRUSTED 自动解析。任何实质修正会清零当前连续证据；可信结果后续被实质修正会降回
@@ -399,13 +409,13 @@ PUBLIC-DEPLOY-02/04 项继续按各自新 gate 处理。
 6. `PUBLIC-DEPLOY-06ARM64 Image and Document Artifact Parity.md` — `DONE`（2026-12-04；VM 原生复跑属于 10）
    - 同一 Dockerfile 支持 `linux/arm64`；报告、面单（150×100 mm、二维码 25 mm）、工资表、HTML 任务报告、托盘结果的
      amd64/arm64 比对脚本，只依赖 Git 跟踪的输入，可在 VM 上原样复跑。
-7. `PUBLIC-DEPLOY-07Linux Cloud Host Operations and Off-Provider Backup.md` — `OPEN`（下一个开发 Task）
+7. `PUBLIC-DEPLOY-07Linux Cloud Host Operations and Off-Provider Backup.md` — `DONE`（2026-12-08；真实异地目标与首次真实备份属于 10）
    - Linux 版启动/更新脚本（对齐 `update-production.ps1`）、systemd 自启动、同一恢复点的加密异地备份、
      隔离恢复演练、监控告警；不制造负载规避闲置回收。
-8. `PUBLIC-DEPLOY-08Single-Writer Migration and Cutover Tooling.md` — `OPEN`
+8. `PUBLIC-DEPLOY-08Single-Writer Migration and Cutover Tooling.md` — `DONE`（2026-12-08；真实 Windows dry-run 与正式切换属于 10）
    - 默认 dry-run 的迁移工具（Windows 侧经 Git Bash）、离线队列清零、先停 Windows `cloudflared` 的双人核对清单、
      fail-closed 负向用例和两条回退路径。
-9. `PUBLIC-DEPLOY-09Web Mobile Scan Through Cloudflare Access.md` — `OPEN`
+9. `PUBLIC-DEPLOY-09Web Mobile Scan Through Cloudflare Access.md` — `OPEN`（下一个开发 Task）
    - 区分 Access 身份过期与网络不可用；过期时扫码入离线队列、不改库存、提示重新登录；strict en/zh-CN。
 10. `PUBLIC-DEPLOY-10OCI Provisioning Rehearsal and Cutover Exit Gate.md` — `OPEN`
    - 中文云端运维 runbook、OCI 开通、VM 原生工件比对、异地备份、演练、观察期（含 7 天内存占比记录）、正式切换和 30 天回退期；
@@ -567,8 +577,8 @@ Deferred，按现场反馈再执行：
   regression 已全部完成。
 
 给业务开发 agent 的建议执行顺序：
-1. 下一个开发 Task 是 `PUBLIC-DEPLOY-07Linux Cloud Host Operations and Off-Provider Backup.md`（OCI 线路，05、06 已 DONE，见第 9 条）。
-   07 需要一并解决云主机获取拆柜报告模板的问题（全新 checkout 没有 `samples/templates/`，见 06 报告 §2）。
+1. 下一个开发 Task 是 `PUBLIC-DEPLOY-09Web Mobile Scan Through Cloudflare Access.md`（OCI 线路，05 至 08 已 DONE，见第 9 条）。
+   云端报告模板已由 07 解决（`compose.cloud.yml` 使用 Git 跟踪的模板）。
    以下时区说明是 06 之前的背景：
    开始 06 前先做一次全局时区诊断：新 `node:22-bookworm-slim`（Node 22.23.5，tzdata 2026e）把 `America/Edmonton`
    冬季算作 UTC-6，已使 API 月边界单测失败、Web 出现 hydration #418（证据见 PUBLIC-DEPLOY-05 报告 §7）。
@@ -606,8 +616,8 @@ Deferred，按现场反馈再执行：
 8. `PUBLIC-DEPLOY-01` 已达到 `DONE`；`PUBLIC-DEPLOY-02` 旧仓库实现不得重启，但其
    “public mode 下 LAN login healthy”验收已被现场回归推翻，必须由 PUBLIC-DEPLOY-04
    关闭后再继续 02 的剩余外部安全验收。不得以恢复/删除 Access 代替 04。
-9. `PUBLIC-DEPLOY-03` 已于 2026-12-04 解除归档并由 `PUBLIC-DEPLOY-05` 至 `10` 取代。`PUBLIC-DEPLOY-05`、`06` 已 `DONE`，
-   下一个开发 Task 是 `PUBLIC-DEPLOY-07Linux Cloud Host Operations and Off-Provider Backup.md`；之后严格按 08 → 09 → 10 执行，
+9. `PUBLIC-DEPLOY-03` 已于 2026-12-04 解除归档并由 `PUBLIC-DEPLOY-05` 至 `10` 取代。`PUBLIC-DEPLOY-05`、`06`、`07`、`08` 已 `DONE`，
+   下一个开发 Task 是 `PUBLIC-DEPLOY-09Web Mobile Scan Through Cloudflare Access.md`；之后执行 10，
    每项一个 fresh Session。不得直接执行 03，不得在切换前让云端接受真实业务写入。
 10. `WAGE-HOURS-01/02/03/04/05/06/07/08/09` 已关闭，不得重跑。最终 workbook visual gate 的 BIFF/LibreOffice/Chromium
    证据保存在 gitignored `test-results/wage-hours-05/`，办公室文件可见性证据保存在

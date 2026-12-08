@@ -154,6 +154,14 @@ verify() (
   jq -e --arg ip "$nginx_ip" '.services.api.environment.TRUSTED_PROXY_CIDRS == ($ip + "/32")' \
     "$rendered" >/dev/null || fail "TRUSTED_PROXY_NOT_NGINX_ONLY"
 
+  # --- Report template: Git-tracked copy (a clean checkout has no samples/) ----
+  local report_template
+  report_template="$(jq -r '.services.api.environment.REPORT_TEMPLATE_PATH // ""' "$rendered")"
+  [[ "$report_template" == /workspace/apps/worker-python/templates/report/*.xlsx ]] \
+    || fail "REPORT_TEMPLATE_UNTRACKED"
+  git -C "$repo_root" ls-files --error-unmatch -- "${report_template#/workspace/}" >/dev/null 2>&1 \
+    || fail "REPORT_TEMPLATE_UNTRACKED"
+
   # --- nginx: cloud config, public listener only -----------------------------
   local nginx_conf shared_dir
   nginx_conf="$(jq -r '.services.nginx.volumes[] | select(.target == "/etc/nginx/nginx.conf") | .source' "$rendered")"
@@ -406,6 +414,14 @@ services:
   worker-python:
     environment:
       DATABASE_URL: postgresql://bestar:bestar_dev_password@postgres:5432/bestar_unloading?schema=public
+YAML
+)"
+
+expect_failure 'CLOUD_COMPOSE_CONTRACT_FAILED:REPORT_TEMPLATE_UNTRACKED' verify "$base_env" "$(mutation untracked-template <<'YAML'
+services:
+  api:
+    environment:
+      REPORT_TEMPLATE_PATH: /workspace/samples/templates/report.xlsx
 YAML
 )"
 

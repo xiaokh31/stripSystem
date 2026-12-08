@@ -1,0 +1,14 @@
+# PUBLIC-DEPLOY-07: daily encrypted backup (create, S3 upload when enabled,
+# local retention, freshness/off-site check). Triggered by the timer.
+[Unit]
+Description=Bestar cloud encrypted backup
+Requires=docker.service
+After=docker.service bestar-cloud.service
+RequiresMountsFor=@DATA_ROOT@
+
+[Service]
+Type=oneshot
+User=@OPS_USER@
+WorkingDirectory=@REPO_ROOT@
+ExecStart=@REPO_ROOT@/scripts/cloud-backup.sh scheduled
+TimeoutStartSec=3600

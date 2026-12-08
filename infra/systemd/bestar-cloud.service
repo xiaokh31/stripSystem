@@ -1,0 +1,26 @@
+# PUBLIC-DEPLOY-07: start the Bestar cloud stack after a VM reboot.
+# Rendered by scripts/cloud-install-systemd.sh (placeholders @...@).
+#
+# RequiresMountsFor= keeps this unit from starting until the data block volume
+# is mounted; scripts/cloud-production.sh start additionally refuses a data
+# root without the volume marker (CLOUD_DATA_ROOT_NOT_MOUNTED), so PostgreSQL
+# is never started on an empty directory on the boot disk.
+[Unit]
+Description=Bestar cloud stack (Docker Compose, project bestar-cloud)
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+RequiresMountsFor=@DATA_ROOT@
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=@OPS_USER@
+WorkingDirectory=@REPO_ROOT@
+ExecStart=@REPO_ROOT@/scripts/cloud-production.sh start
+ExecStop=@REPO_ROOT@/scripts/cloud-production.sh stop
+TimeoutStartSec=1200
+TimeoutStopSec=300
+
+[Install]
+WantedBy=multi-user.target

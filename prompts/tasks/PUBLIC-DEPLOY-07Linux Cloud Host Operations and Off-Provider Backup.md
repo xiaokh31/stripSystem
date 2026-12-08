@@ -3,7 +3,14 @@
 ## 优先级与执行状态
 
 - 优先级：P1。
-- Task-Status: OPEN
+- Task-Status: DONE（2026-12-08，Claude Code 交互执行）
+- 完成记录：`scripts/cloud-production.sh`（start/stop/status/update --validate-only/--business-paused/backup）、
+  `scripts/cloud-backup.sh`、`cloud-backup-pull.sh`、`cloud-restore-drill.sh`、`cloud-backup-decrypt.sh`、
+  `check-cloud-backups.sh`、`cloud-monitor.sh`、`infra/systemd/` 模板与 `cloud-install-systemd.sh`、工具镜像
+  `infra/docker/cloud-ops-tools.Dockerfile`。云端 API 改用 Git 跟踪的拆柜报告模板（解决 06 移交的问题）。
+  `scripts/test-cloud-operations-contract.sh` 完整模式 PASS（pull 与本地 S3 模拟两条正向链路 + 全部负向用例），
+  05 合同与 05 运行时复跑 PASS。证据：`docs/reports/public-deploy-07-cloud-operations-verification.md`。
+  真实异地目标、首次真实备份、真实告警送达、VM 原生 systemd 与 Windows 目标演练属于 10。
 - 前置任务：`PUBLIC-DEPLOY-05` 已 `DONE`（容器名、project name、数据目录以 05 的报告为准）；
   `PUBLIC-DEPLOY-06` 已 `DONE`。
 - 只执行本 Task。达到终态后更新本文件、任务索引、完成度报告、专项验证报告和 `HANDOFF.md`。
