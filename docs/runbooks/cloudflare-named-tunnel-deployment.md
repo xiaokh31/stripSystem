@@ -381,8 +381,8 @@ New-NetFirewallRule -DisplayName "Bestar approved LAN browser" `
 
 ### 9.0 浏览器扫码的 Access 会话时长和允许名单（PUBLIC-DEPLOY-09）
 
-切换到云端后，仓库扫码使用手机/PDA 浏览器打开 `/mobile`，每台设备都要先通过
-Access。
+OCI 云端线路已于 2026-12-09 挂起，生产仍在 Windows 主机上，仓库内照常经局域网扫码。
+经公网域名用手机/PDA 浏览器打开 `/mobile` 时，每台设备都要先通过 Access，以下设置同样适用。
 
 - **会话时长**：Application session（以及 policy session，如有单独设置）至少覆盖
   一个完整班次再加交接余量，避免扫码中途过期。按 Cloudflare 文档，可选值从立即
@@ -1210,8 +1210,10 @@ replace Bestar user attribution, roles or audit history.
 
 ### 9.0 Access Session Length and Allow List for Browser Scanning (PUBLIC-DEPLOY-09)
 
-After the cloud cutover, warehouse scanning uses the phone or PDA browser at
-`/mobile`, so every scanning device passes Access first.
+The OCI cloud route was suspended on 2026-12-09, so production stays on the
+Windows host and warehouse scanning continues over the LAN. When a phone or PDA
+browser opens `/mobile` through the public hostname, every scanning device
+passes Access first and the settings below apply.
 
 - **Session length**: set the application session (and any policy session) to
   cover at least one full shift plus handover, so Access does not expire in the

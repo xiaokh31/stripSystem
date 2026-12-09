@@ -23,7 +23,8 @@ off-provider backups, restore drills and monitoring are driven only by
 `scripts/cloud-production.sh` and its companions, see
 [cloud-host-operations.md](cloud-host-operations.md). OCI provisioning, VM
 initialization, rehearsal, cutover and rollback are in
-[cloud-oci-deployment.md](cloud-oci-deployment.md).
+[cloud-oci-deployment.md](cloud-oci-deployment.md). The OCI route is suspended
+(2026-12-09); production stays on the office Windows host.
 
 ## Safety Rules
 

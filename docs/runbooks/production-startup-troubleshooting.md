@@ -8,7 +8,7 @@
 详细的事故复盘见 [cloudflare-named-tunnel-deployment.md](cloudflare-named-tunnel-deployment.md) 第 13.1 节；
 本文是现场速查版，两者冲突时以那份 runbook 为准。
 
-Linux 云主机（`bestar_*_cloud` 容器）不在本文范围：云端只用 `scripts/cloud-production.sh`，
+Linux 云主机（`bestar_*_cloud` 容器）不在本文范围（OCI 线路已于 2026-12-09 挂起，生产仍是本文的 Windows 主机）：云端只用 `scripts/cloud-production.sh`，
 失败 code 对照和排查见 [cloud-host-operations.md](cloud-host-operations.md)；与本文同样结构的云端速查
 （唯一启动命令、日志关键字、`P1000`、退出门禁）见 [cloud-oci-deployment.md](cloud-oci-deployment.md) 第 4 节。
 

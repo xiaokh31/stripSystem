@@ -4,7 +4,7 @@
 
 This guide answers whether the Bestar Warehouse Unloading System can be used
 from the public Internet without depending on a stable company IP address. It
-records the approved current route, the approved OCI migration target, free-tier limits,
+records the current route, the OCI migration target (suspended 2026-12-09), free-tier limits,
 security gates, cutover rules and rollback path.
 
 > **Operator shortcut / 操作入口:** follow the standalone
@@ -27,7 +27,9 @@ Yes, with important limits:
    router port is required. The application and data remain at the warehouse.
    Remote access is unavailable when the warehouse host, power or Internet is
    unavailable.
-2. **Approved migration target: OCI Always Free Ampere A1.** Product withdrew
+2. **Suspended migration target: OCI Always Free Ampere A1.** The product owner's
+   personal OCI signup failed three times, so on 2026-12-09 product suspended this
+   route. Route A on the Windows host is the production route. Product withdrew
    this cloud-canonical route on 2026-07-22 and re-approved it on 2026-12-04
    (`docs/product/07-free-cloud-deployment-plan.md`). `PUBLIC-DEPLOY-03` is no
    longer archived; it is the route contract and is implemented by
@@ -61,7 +63,7 @@ that the current pilot is small; they are not future capacity guarantees.
 | Option | Free-tier fit | Decision | Main reason |
 | --- | --- | --- | --- |
 | Cloudflare named tunnel | Good for public ingress only | Recommended first pilot | Keeps the existing full stack intact and does not depend on a stable IP |
-| OCI Always Free A1 VM | Plausible for the whole pilot stack | Approved 2026-12-04; implemented by PUBLIC-DEPLOY-05 to 10 | Runs the same Compose stack behind the existing named tunnel; sized at 2 OCPU/8 GB within the 2 OCPU/12 GB allowance; Always Free only with no SLA, so the office Windows host stays the fallback |
+| OCI Always Free A1 VM | Plausible for the whole pilot stack | Approved 2026-12-04, suspended 2026-12-09 (no OCI account); PUBLIC-DEPLOY-05 to 09 done, 10 on hold | Runs the same Compose stack behind the existing named tunnel; sized at 2 OCPU/8 GB within the 2 OCPU/12 GB allowance; Always Free only with no SLA, so the office Windows host stays the fallback |
 | Render free services | Poor | Reject | Services sleep, local files are ephemeral, no free persistent disk, and free PostgreSQL expires after 30 days |
 | Koyeb free instance | Poor | Reject | 0.1 vCPU/512 MB, sleeps when unused, and the free instance does not support volumes or Worker Services |
 | Vercel Hobby | Not eligible | Reject | Hobby is for personal/non-commercial use and cannot host this stateful multi-container company system |
@@ -439,7 +441,14 @@ Disable the Cloudflare Access application and named tunnel/DNS route. Keep the
 existing LAN nginx endpoint and canonical local database/storage unchanged.
 No data migration is required, so rollback must not restore or replace data.
 
-## Route B: OCI Always Free as the Canonical Host (Approved, Not Yet Cut Over)
+## Route B: OCI Always Free as the Canonical Host (Suspended 2026-12-09)
+
+**Suspended.** The product owner's personal OCI signup failed three times on
+2026-12-08, and on 2026-12-09 product suspended this route. Production stays on
+Route A (the office Windows host and the named tunnel). `PUBLIC-DEPLOY-05` to
+`09` remain done and their tooling is kept; `PUBLIC-DEPLOY-10` is `ON_HOLD`.
+Do not provision, rehearse or cut over until product resumes the route and a
+working OCI account exists. The rest of this section is kept for that case.
 
 This route was archived on 2026-07-22 and re-approved by product on
 2026-12-04. The approved decisions are recorded in

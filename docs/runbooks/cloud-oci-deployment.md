@@ -1,5 +1,10 @@
 # OCI 云端部署、演练与切换（运维 runbook）
 
+> **已挂起（2026-12-09）：不要按本文开通或切换。** OCI 个人账号注册失败，项目负责人决定挂起 OCI 线路，
+> 生产继续使用办公室 Windows 主机 + Cloudflare Named Tunnel，操作见
+> [cloudflare-named-tunnel-deployment.md](cloudflare-named-tunnel-deployment.md) 和
+> [production-startup-troubleshooting.md](production-startup-troubleshooting.md)。本文保留，恢复 OCI 线路时再使用。
+
 > 对应 Task：`prompts/tasks/PUBLIC-DEPLOY-10OCI Provisioning Rehearsal and Cutover Exit Gate.md`。
 > 产品决定见 `docs/product/07-free-cloud-deployment-plan.md` 第 5 节，架构约束见
 > `docs/adr/0005-single-writer-public-access-and-cloud-hosting.md`。

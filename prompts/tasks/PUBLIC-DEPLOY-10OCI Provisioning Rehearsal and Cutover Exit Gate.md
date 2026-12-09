@@ -3,7 +3,11 @@
 ## 优先级与执行状态
 
 - 优先级：P1。OCI 云端 canonical 线路的最后一个 Task。
-- Task-Status: CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING
+- Task-Status: ON_HOLD
+- 2026-12-09 挂起：项目负责人的个人 OCI 账号注册三次失败（2026-12-08），产品决定挂起 OCI 线路，生产回到
+  办公室 Windows 主机 + Cloudflare Named Tunnel（`PUBLIC-DEPLOY-02`、`04`）。挂起前的状态是
+  `CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING`（第一部分仓库工作已完成）。挂起期间不得执行本 Task，也不得开通、
+  演练或切换；恢复需要项目负责人重新决定并取得可用的 OCI 账号，同时同步任务索引、完成度报告、ADR 0005 和 `HANDOFF.md`。
 - 2026-12-08（Claude Code `/bestar-task`）：第一部分 1–4 项完成。runbook `docs/runbooks/cloud-oci-deployment.md`，
   外部门禁记录表 `docs/reports/public-deploy-10-cloud-cutover-verification.md`（含 05–09 合同脚本复跑结果）。
   第二部分 1–9 项全部未执行，由授权运维按 runbook 执行后把脱敏结果写入记录表；"状态同步要求"中 02/04/P5-PILOT-01 的

@@ -213,7 +213,7 @@
   <body>
     <main>
       <header>
-        <p class="small">Generated: 2026-08-01 · Updated: 2026-12-08（OCI 云端线路拆分为 PUBLIC-DEPLOY-05 至 10；05 至 09 Done，10 Code Complete / External Verification Pending）</p>
+        <p class="small">Generated: 2026-08-01 · Updated: 2026-12-09（OCI 云端线路挂起：个人账号注册失败；05 至 09 Done，10 On Hold；生产回到 Windows 主机 + Named Tunnel）</p>
         <h1>Bestar Warehouse Unloading System 项目完成度报告</h1>
         <p>
           依据 AGENTS.md、docs/product/00-business-context.md、系统架构文档、
@@ -234,7 +234,7 @@
           Cloudflare named-tunnel 仓库实现与当前环境自动化已完成；真实 Tunnel/
           Access 尚未激活。PUBLIC-DEPLOY-03 OCI 路线曾于 2026-07-22 归档且中断修改已还原；
           2026-12-04 产品重新批准 OCI Always Free A1 云端 canonical 路线，03 解除归档并拆分为
-          PUBLIC-DEPLOY-05 至 10；05、06 已于 2026-12-04 Done，07、08、09 已于 2026-12-08 Done，10 于 2026-12-08 仓库部分完成（Code Complete / External Verification Pending），切换完成前 Windows 主机仍是唯一 writer。
+          PUBLIC-DEPLOY-05 至 10；05、06 已于 2026-12-04 Done，07、08、09 已于 2026-12-08 Done，10 于 2026-12-08 仓库部分完成。2026-12-09 个人 OCI 账号注册失败，产品挂起 OCI 线路（10 改为 On Hold），生产回到本地部署 + 外网访问：Windows 主机 + Named Tunnel，Windows 主机继续是唯一 writer。
           不得公开 PostgreSQL/Redis，当前公网交付状态为 Code Complete / External
           Activation Pending，而不是已上线。
           2026-08-01 现场新增三项 P0 回归：中文上传文件名发生 mojibake；7 月考勤
@@ -455,7 +455,7 @@
           HttpOnly browser session、CSRF、Redis rate limit、trusted proxy、安全 headers 与严格双语门禁。02 的
           Cloudflare named-tunnel local-canonical 仓库实现和当前环境自动化也已完成，仅等待真实 Cloudflare
           domain/account、Access MFA、非公司网络与 token rotate/revoke 外部激活证据。产品短暂选择后撤回 03 的
-          OCI ARM64 canonical migration；03 曾归档且中断实现已还原，2026-12-04 重新批准并拆为 05 至 10。local/cloud 不得形成两个 writer，免费平台也不被记录为 SLA。
+          OCI ARM64 canonical migration；03 曾归档且中断实现已还原，2026-12-04 重新批准并拆为 05 至 10，2026-12-09 因 OCI 账号注册失败挂起。local/cloud 不得形成两个 writer，免费平台也不被记录为 SLA。
           此前 WEB-OPS-06 至 09 均已达到
           supervisor DONE；NATIVE-AUTH-01 的仓库实现、Docker 自动化、真实
           PostgreSQL/HTTP 和 iOS 非破坏性已认证矩阵已完成，连续三次运行都只剩
@@ -1684,6 +1684,8 @@
           中断 Session 的修改已还原。2026-12-04 产品批准 <code>docs/product/07-free-cloud-deployment-plan.md</code>：
           生产迁到 OCI A1 ARM VM（项目负责人的个人账号，只用 Always Free、不付费，加拿大 home region，退路是回到 Windows 主机），沿用现有 Named Tunnel 和公网域名，云端不启用 LAN listener，
           扫码先用网页 /mobile 经 Cloudflare Access。03 由 05 至 10 拆分执行。尚未创建任何真实云资源。
+          <strong>2026-12-09 OCI 线路挂起</strong>：项目负责人的个人 OCI 账号注册三次失败，产品决定回到本地部署 + 外网访问
+          （Windows 主机 + Cloudflare Named Tunnel，PUBLIC-DEPLOY-02/04）。05 至 09 的成果保留，10 为 On Hold，不得开通、演练或切换。
           当前栈包含 Next.js、NestJS、PostgreSQL、Redis、Python
           文档生成和持久化文件，不适合拆到会休眠、无持久盘或仅限个人用途的普通免费
           PaaS。免费平台额度按 2026-07-22 官方资料记录，执行前必须重新核对。
@@ -1708,7 +1710,7 @@
               <td>PUBLIC-DEPLOY-01 Public Internet Security Baseline</td>
               <td><span class="badge done">Done</span></td>
               <td>已交付 public-mode fail-closed、短 access + 最长 400 天 opaque refresh 的可撤销 HttpOnly browser session、rotation/reuse detection、CSRF/Origin、Redis rate limit、trusted proxy、安全 headers、health/error 脱敏、audit、strict en/zh-CN、provider-neutral Compose/network contract 和 Prisma migration。API 350 unit/125 E2E、Web 266 unit/build、Worker 183 tests、Chromium 业务矩阵、35 个迁移以及公网运行时和三项危险配置拒绝均通过。</td>
-              <td>未创建 domain、Tunnel、Access 或 OCI 资源；下一步关闭 02 的真实外部门禁；03 已于 2026-12-04 重新批准并拆为 05 至 10。</td>
+              <td>未创建 domain、Tunnel、Access 或 OCI 资源；下一步关闭 02 的真实外部门禁；03 已于 2026-12-04 重新批准并拆为 05 至 10，2026-12-09 挂起。</td>
             </tr>
             <tr>
               <td>PUBLIC-DEPLOY-02 Cloudflare Tunnel Local Canonical Pilot</td>
@@ -1760,9 +1762,9 @@
             </tr>
             <tr>
               <td>PUBLIC-DEPLOY-10 OCI Provisioning, Rehearsal and Cutover Exit Gate</td>
-              <td><span class="badge partial">Code Complete / External Verification Pending</span></td>
-              <td>2026-12-08 第一部分完成：中文运维 runbook docs/runbooks/cloud-oci-deployment.md（OCI 开通清单：个人账号 MFA 与恢复方式、加拿大 home region、Always Free 标签、A1 2 OCPU/8 GB、Ubuntu 24.04 arm64、boot 50 GB + 数据盘约 100 GB、入站全部关闭、Bastion；账号持有与交接；VM 初始化与 systemd；云端启动失败排查；Access 允许名单/MFA/会话时长；单独演练 Tunnel 与演练盘、演练矩阵 R1–R15；72 小时与 7 天内存观察；切换前一日配置切换与 08 双人清单；回退、30 天回退期、日常运维与退回 Windows），Route B、deploy-linux、启动排查 runbook 指向，外部门禁记录表 docs/reports/public-deploy-10-cloud-cutover-verification.md。05–09 合同脚本复跑结果见该报告第 3 节。</td>
-              <td>第二部分 1–9 项全部未执行：隐私书面批准、OCI 开通、VM 原生 ARM64 比对与资源实测、真实异地备份与恢复演练、演练矩阵（打印、真机扫码经 Access、断网/过期、热点、重启、Windows dry-run、耗时）、72 小时/7 天观察、正式切换、切换后验收、30 天回退期。切换前 Windows 主机仍是唯一 writer。</td>
+              <td><span class="badge deferred">On Hold</span></td>
+              <td>2026-12-09 挂起：个人 OCI 账号注册三次失败，产品挂起 OCI 线路，生产留在 Windows 主机。挂起前状态为 Code Complete / External Verification Pending。2026-12-08 第一部分完成：中文运维 runbook docs/runbooks/cloud-oci-deployment.md（OCI 开通清单：个人账号 MFA 与恢复方式、加拿大 home region、Always Free 标签、A1 2 OCPU/8 GB、Ubuntu 24.04 arm64、boot 50 GB + 数据盘约 100 GB、入站全部关闭、Bastion；账号持有与交接；VM 初始化与 systemd；云端启动失败排查；Access 允许名单/MFA/会话时长；单独演练 Tunnel 与演练盘、演练矩阵 R1–R15；72 小时与 7 天内存观察；切换前一日配置切换与 08 双人清单；回退、30 天回退期、日常运维与退回 Windows），Route B、deploy-linux、启动排查 runbook 指向，外部门禁记录表 docs/reports/public-deploy-10-cloud-cutover-verification.md。05–09 合同脚本复跑结果见该报告第 3 节。</td>
+              <td>挂起期间不执行。第二部分 1–9 项全部未执行：隐私书面批准、OCI 开通、VM 原生 ARM64 比对与资源实测、真实异地备份与恢复演练、演练矩阵（打印、真机扫码经 Access、断网/过期、热点、重启、Windows dry-run、耗时）、72 小时/7 天观察、正式切换、切换后验收、30 天回退期。切换前 Windows 主机仍是唯一 writer。</td>
             </tr>
           </tbody>
         </table>
@@ -2003,8 +2005,8 @@
           主机完成 Docker Desktop full stack 启动、数据库 migration、
           RBAC seed、首个 ADMIN 登录、OFFICE/WAREHOUSE 登录、权限拒绝、备份恢复 dry-run、
           真实打印机和真实 PDA/手机扫码验证后，再正式切换给仓库使用。
-          PUBLIC-DEPLOY-03 OCI 路线已于 2026-12-04 重新批准并拆为 05 至 10；切换完成前本节仍以当前
-          Windows canonical host 为准。PUBLIC-DEPLOY-10 完成切换后，P5 目标主机改为云端 VM，两者不能同时接受业务写入。
+          PUBLIC-DEPLOY-03 OCI 路线已于 2026-12-04 重新批准并拆为 05 至 10，2026-12-09 挂起；本节以当前
+          Windows canonical host 为准。只有 OCI 线路恢复并完成切换后，P5 目标主机才改为云端 VM，两者不能同时接受业务写入。
         </p>
         <table>
           <thead>
@@ -2287,7 +2289,7 @@
           <li>WEB-DASHBOARD-09 已 Done：2099 E2E 日期污染、未来完成时间写入、默认月份和页眉时钟完整性均已关闭。WEB-DASHBOARD-00 至 09 不得重跑；后续工资 E2E 使用失败安全 runner，不得直接运行旧 spec 绕过 cleanup supervisor。</li>
           <li>WAGE-HOURS-01 至 09 已关闭且不得重跑。07 的整次导入删除必须继续保留为软删除，不能物理删除原始考勤文件或审计工件。</li>
           <li>PUBLIC-DEPLOY-01 已 Done，PUBLIC-DEPLOY-02 旧代码 Task 不重跑；PUBLIC-DEPLOY-04 已完成公网 HTTPS/LAN HTTP 并存仓库回归，只等待真实公网域名和真实 LAN IP 外部矩阵。LAN listener 仍不得端口转发到 Internet，公网 Secure Cookie 不得降级。</li>
-          <li>PUBLIC-DEPLOY-03 OCI canonical migration 已于 2026-12-04 重新批准并由 05 至 10 取代；PUBLIC-DEPLOY-05、06、07、08、09 已 Done，PUBLIC-DEPLOY-10 为 Code Complete / External Verification Pending（2026-12-08），只剩由运维执行的外部门禁。切换前云端不得接受真实业务写入，任何时刻不得形成第二个 writer；隐私书面批准前只用测试或脱敏数据。</li>
+          <li>PUBLIC-DEPLOY-03 OCI canonical migration 已于 2026-12-04 重新批准并由 05 至 10 取代；PUBLIC-DEPLOY-05、06、07、08、09 已 Done；2026-12-09 OCI 账号注册失败，整条线路挂起，PUBLIC-DEPLOY-10 为 On Hold。生产使用 Windows 主机 + Named Tunnel。切换前云端不得接受真实业务写入，任何时刻不得形成第二个 writer；隐私书面批准前只用测试或脱敏数据。</li>
           <li>公网部署前必须完成 HTTPS、Access/MFA、应用 RBAC、可撤销 HttpOnly session、CSRF、Redis rate limit、trusted proxy、backup/restore、privacy review 和 strict en/zh-CN；免费额度不作为 SLA。</li>
           <li>固定使用 `docs/runbooks/local-deployment.md` 的 Docker/nginx full-stack 模式做本地开发测试和生产演练。</li>
           <li>DOCKER-DEV-01 已完成：不要运行宿主 `pnpm`、Jest、Prisma 或 `uv` 开发命令；源码变更后用 Docker Compose rebuild，保持 host root/API/Web `node_modules` 为空。</li>

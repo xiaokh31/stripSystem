@@ -10,6 +10,8 @@
   加拿大 home region，退路是回到 Windows 主机（下文的 paid VM fallback 不再适用）；
   隐私书面批准前不得导入真实数据；切换安排在非营业时段。
 - 已移除归档标记，任务索引、完成度报告、ADR 0005 和公网 runbook 已同步。
+- **2026-12-09 整条 OCI 线路挂起**：个人 OCI 账号注册失败，生产回到 Windows 主机 + Cloudflare Named Tunnel。
+  05 至 09 已 `DONE` 并保留；`PUBLIC-DEPLOY-10` 为 `ON_HOLD`。
 - 本文件下文保留为整条线路的需求合同。实现按以下 Task 顺序执行，每个 Task 使用一个新的 Session：
   1. `PUBLIC-DEPLOY-05Cloud Single-Host Compose Profile.md`
   2. `PUBLIC-DEPLOY-06ARM64 Image and Document Artifact Parity.md`

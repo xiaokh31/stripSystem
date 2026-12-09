@@ -149,9 +149,10 @@ Expected scan outcomes:
 
 ## Browser Scanning Through the Public Address
 
-After the move to the cloud host (`PUBLIC-DEPLOY-09`), loading staff scan with
-the phone or PDA browser. The native scan app is not used for production
-scanning on the public address.
+The move to the cloud host is suspended (2026-12-09). Inside the warehouse,
+keep scanning over the LAN as before. Use this section only when scanning
+through the public address with the phone or PDA browser (`PUBLIC-DEPLOY-09`).
+The native scan app is not used for production scanning on the public address.
 
 1. Ask the office for the company public address (it is not written in this
    manual). Open `https://<public-hostname>/mobile/load-jobs` in Chrome

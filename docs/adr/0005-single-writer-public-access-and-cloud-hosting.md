@@ -73,3 +73,16 @@ The Windows host is still the only writer. The date on which the cloud VM
 becomes the only writer, and the end of the 30-day rollback window, will be
 added here after the `PUBLIC-DEPLOY-10` cutover; they are recorded in
 `docs/reports/public-deploy-10-cloud-cutover-verification.md`.
+
+## Amendment 2026-12-09: OCI route suspended
+
+The product owner's personal OCI signup failed three times on 2026-12-08, so no
+OCI account exists. On 2026-12-09 product suspended the OCI route and returned
+to the local deployment with public access: the office Windows host behind the
+Cloudflare named tunnel (`PUBLIC-DEPLOY-02` and `04`). The Windows host remains
+the only writer with no planned cutover date.
+
+`PUBLIC-DEPLOY-05` to `09` stay done and their tooling stays in the repository.
+`PUBLIC-DEPLOY-10` is `ON_HOLD`; no provisioning, rehearsal or cutover may
+start until product resumes the route and a working OCI account exists. The
+single-writer rules above still apply if the route resumes.

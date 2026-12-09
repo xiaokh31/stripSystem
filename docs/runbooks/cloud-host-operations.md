@@ -1,5 +1,7 @@
 # 云主机运维（Linux / OCI ARM VM）
 
+> **OCI 线路已于 2026-12-09 挂起**（个人账号注册失败），生产继续使用办公室 Windows 主机。本文保留，恢复 OCI 线路时再使用。
+>
 > PUBLIC-DEPLOY-07 交付。适用于 `docs/product/07-free-cloud-deployment-plan.md` 中的云端单机部署
 > （Ubuntu 24.04 arm64，Docker Compose，Cloudflare Named Tunnel）。办公室 Windows 主机继续使用
 > `scripts\update-production.cmd`，见 `production-startup-troubleshooting.md`。
