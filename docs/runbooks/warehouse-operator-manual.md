@@ -1,5 +1,14 @@
 # Warehouse Operator Manual
 
+> **Compose command rule:** every `docker compose` command here includes
+> `--env-file .env`; without it the root `.env` is not read and the API falls
+> back to the development database password (Prisma `P1000`). On a host
+> published through Cloudflare Tunnel (the current production host) also add
+> `-f infra/docker/compose.public.yml -f infra/docker/compose.cloudflare-tunnel.yml --profile public-tunnel`,
+> exactly as in
+> [production-startup-troubleshooting.md](production-startup-troubleshooting.md)
+> section 1; otherwise `up`, `run` or `restart` drops the public overlay.
+
 ## Scope
 
 This manual is for office staff, loading staff, supervisors, and local IT. It
@@ -56,7 +65,7 @@ scripts/healthcheck.sh
 PowerShell quick check:
 
 ```powershell
-docker compose -f infra/docker/compose.local.yml ps
+docker compose --env-file .env -f infra/docker/compose.local.yml ps
 curl.exe http://localhost/api/health
 ```
 
@@ -282,10 +291,10 @@ label, and inventory page.
 If local IT asks for logs:
 
 ```bash
-docker compose -f infra/docker/compose.local.yml logs --tail=200
-docker compose -f infra/docker/compose.local.yml logs --tail=200 api
-docker compose -f infra/docker/compose.local.yml logs --tail=200 web
-docker compose -f infra/docker/compose.local.yml logs --tail=200 nginx
+docker compose --env-file .env -f infra/docker/compose.local.yml logs --tail=200
+docker compose --env-file .env -f infra/docker/compose.local.yml logs --tail=200 api
+docker compose --env-file .env -f infra/docker/compose.local.yml logs --tail=200 web
+docker compose --env-file .env -f infra/docker/compose.local.yml logs --tail=200 nginx
 ```
 
 Do not delete logs, backups, `storage/`, or Docker volumes while an incident is

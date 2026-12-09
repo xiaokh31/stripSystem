@@ -1,5 +1,14 @@
 # Upload Filename Metadata Repair
 
+> **Compose command rule:** every `docker compose` command here includes
+> `--env-file .env`; without it the root `.env` is not read and the API falls
+> back to the development database password (Prisma `P1000`). On a host
+> published through Cloudflare Tunnel (the current production host) also add
+> `-f infra/docker/compose.public.yml -f infra/docker/compose.cloudflare-tunnel.yml --profile public-tunnel`,
+> exactly as in
+> [production-startup-troubleshooting.md](production-startup-troubleshooting.md)
+> section 1; otherwise `up`, `run` or `restart` drops the public overlay.
+
 ## Purpose
 
 Use this procedure only for historical `ImportFile` and `AttendanceImport`
@@ -33,7 +42,7 @@ deletion events, attendance rows, and all immutable audit history.
 Run from the repository root against the healthy canonical stack:
 
 ```bash
-docker compose -f infra/docker/compose.local.yml exec -T api \
+docker compose --env-file .env -f infra/docker/compose.local.yml exec -T api \
   node /workspace/apps/api/dist/src/upload-filenames/repair-upload-filenames.js \
   > filename-repair-dry-run.json
 ```
@@ -77,7 +86,7 @@ an advisory transaction lock:
 
 ```bash
 BACKUP_DIR=/approved/outside-repository/backup
-docker compose -f infra/docker/compose.local.yml run --rm --no-deps \
+docker compose --env-file .env -f infra/docker/compose.local.yml run --rm --no-deps \
   -v "$BACKUP_DIR:/repair-backup:ro" \
   --entrypoint node api \
   /workspace/apps/api/dist/src/upload-filenames/repair-upload-filenames.js \

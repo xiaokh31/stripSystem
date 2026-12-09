@@ -15,6 +15,22 @@ Use `infra/docker/compose.local.yml` for the full local stack:
 - PostgreSQL
 - Redis
 
+
+> **Start command rule:** every `docker compose` command in this runbook
+> includes `--env-file .env`. Without it, Compose uses `infra/docker/` as the
+> project directory and does not read the root `.env`; a first start then
+> initializes PostgreSQL with the development default password and later
+> starts fail with Prisma `P1000` (see
+> [production-startup-troubleshooting.md](production-startup-troubleshooting.md)).
+>
+> The commands below are for a **LAN-only** host. The current production host
+> also publishes through Cloudflare Tunnel: on such a host use the production
+> command with the public and tunnel overlays from
+> [production-startup-troubleshooting.md](production-startup-troubleshooting.md)
+> section 1, and update with `scripts\update-production.cmd`. To build a new
+> Windows production host from scratch, follow
+> [fresh-windows-production-host.md](fresh-windows-production-host.md).
+
 ## Safety Rules
 
 - Preserve `storage/`; it contains original uploaded Excel files, parsed JSON,
@@ -44,8 +60,10 @@ docker run --rm hello-world
 
 Install one shell that can run `.sh` scripts:
 
-- Recommended: WSL 2 Ubuntu.
-- Acceptable for local pilot: Git Bash from Git for Windows.
+- Recommended: Git Bash from Git for Windows.
+- Also possible: an explicitly installed WSL 2 Ubuntu distribution. Do not call
+  `C:\Windows\System32\bash.exe` directly; it may target an unconfigured WSL
+  installation.
 
 Use PowerShell for Docker status commands if preferred. Use WSL or Git Bash for
 `scripts/*.sh` backup, restore, and healthcheck commands.
@@ -61,8 +79,8 @@ mkdir C:\bestar-unloading
 cd C:\bestar-unloading
 ```
 
-Place the repository contents in `C:\bestar-unloading`. The directory must
-contain:
+Clone the repository into `C:\bestar-unloading` with Git (do not copy a
+developer working directory). The directory must contain:
 
 ```text
 infra\docker\compose.local.yml
@@ -74,6 +92,15 @@ scripts\restore-postgres.sh
 scripts\restore-storage.sh
 .env.example
 storage\
+```
+
+The report templates are not in Git. Copy them from the approved release
+bundle or the development machine **before the first build** (the API image
+copies `samples/` at build time; adding them later requires rebuilding `api`):
+
+```text
+samples/templates/卸柜报告-En.xlsx
+samples/templates/卸柜报告-Zh.xlsx
 ```
 
 Create runtime directories:
@@ -111,8 +138,8 @@ HTTP_PORT=80
 POSTGRES_USER=bestar
 POSTGRES_PASSWORD=replace-with-strong-password
 POSTGRES_DB=bestar_unloading
-POSTGRES_PORT=15432
-REDIS_PORT=16379
+POSTGRES_PORT=127.0.0.1:15432
+REDIS_PORT=127.0.0.1:16379
 CORS_ORIGINS=http://localhost,http://127.0.0.1,http://<windows-lan-ip>
 TZ=America/Edmonton
 OPERATIONAL_TIME_ZONE=America/Edmonton
@@ -140,8 +167,14 @@ Notes:
 - Keep `NEXT_PUBLIC_API_BASE_URL=/api` for LAN phones and PDA devices.
 - Do not set container URLs to `localhost`; containers use service names such
   as `api`, `postgres`, and `redis`.
-- Keep timezone values as IANA names. `America/Edmonton` covers Calgary and
-  automatically switches between MDT and MST.
+- Keep timezone values as IANA names (`America/Edmonton`). Business time is
+  computed in code as MDT (UTC-6) all year from November 2026 and does not
+  depend on host or container tz data. Do not change it to a fixed offset or
+  to MST.
+- `POSTGRES_PASSWORD` takes effect only when the PostgreSQL volume is first
+  initialized. Decide it before the first start and do not change it later.
+- `POSTGRES_PORT` and `REDIS_PORT` are bound to `127.0.0.1` so the database and
+  Redis are not reachable from the LAN.
 - Browser access cookies are short lived; the rotating opaque server-side
   session uses the separate idle/absolute values and is capped at 400 days.
   Browsers may still cap persistent cookie lifetimes.
@@ -157,13 +190,13 @@ Notes:
 PowerShell:
 
 ```powershell
-docker compose -f infra/docker/compose.local.yml up -d --build
+docker compose --env-file .env -f infra/docker/compose.local.yml up -d --build
 ```
 
 Later restarts:
 
 ```powershell
-docker compose -f infra/docker/compose.local.yml up -d
+docker compose --env-file .env -f infra/docker/compose.local.yml up -d
 ```
 
 Expected containers:
@@ -189,14 +222,14 @@ and roles.
 PowerShell:
 
 ```powershell
-docker compose -f infra/docker/compose.local.yml exec -T api pnpm --filter api prisma db seed
+docker compose --env-file .env -f infra/docker/compose.local.yml exec -T api pnpm --filter api prisma db seed
 ```
 
 For an empty database, create the first administrator with one-time seed
 variables. Replace the email and password before running the command:
 
 ```powershell
-docker compose -f infra/docker/compose.local.yml exec -T `
+docker compose --env-file .env -f infra/docker/compose.local.yml exec -T `
   -e SEED_ADMIN_EMAIL="<admin-email>" `
   -e SEED_ADMIN_PASSWORD="<unique-strong-admin-password>" `
   -e SEED_ADMIN_NAME="Initial Administrator" `
@@ -216,7 +249,7 @@ user management API. For production pilot roster and password handoff, follow
 PowerShell:
 
 ```powershell
-docker compose -f infra/docker/compose.local.yml ps
+docker compose --env-file .env -f infra/docker/compose.local.yml ps
 curl.exe http://localhost/api/health
 curl.exe -I http://localhost/
 ```
@@ -255,8 +288,8 @@ into reports. Record only the vault/reference owner and the command result.
 Minimum command evidence:
 
 ```bash
-docker compose -f infra/docker/compose.local.yml up -d --build
-docker compose -f infra/docker/compose.local.yml ps
+docker compose --env-file .env -f infra/docker/compose.local.yml up -d --build
+docker compose --env-file .env -f infra/docker/compose.local.yml ps
 scripts/healthcheck.sh
 
 export BACKUP_DIR=/mnt/d/bestar-backups
@@ -322,13 +355,13 @@ host.
 PowerShell:
 
 ```powershell
-docker compose -f infra/docker/compose.local.yml logs --tail=200
-docker compose -f infra/docker/compose.local.yml logs -f nginx
-docker compose -f infra/docker/compose.local.yml logs -f api
-docker compose -f infra/docker/compose.local.yml logs -f web
-docker compose -f infra/docker/compose.local.yml logs -f worker-python
-docker compose -f infra/docker/compose.local.yml logs -f postgres
-docker compose -f infra/docker/compose.local.yml logs -f redis
+docker compose --env-file .env -f infra/docker/compose.local.yml logs --tail=200
+docker compose --env-file .env -f infra/docker/compose.local.yml logs -f nginx
+docker compose --env-file .env -f infra/docker/compose.local.yml logs -f api
+docker compose --env-file .env -f infra/docker/compose.local.yml logs -f web
+docker compose --env-file .env -f infra/docker/compose.local.yml logs -f worker-python
+docker compose --env-file .env -f infra/docker/compose.local.yml logs -f postgres
+docker compose --env-file .env -f infra/docker/compose.local.yml logs -f redis
 ```
 
 ## Stop And Restart
@@ -336,13 +369,13 @@ docker compose -f infra/docker/compose.local.yml logs -f redis
 Stop application containers while keeping database and files:
 
 ```powershell
-docker compose -f infra/docker/compose.local.yml down
+docker compose --env-file .env -f infra/docker/compose.local.yml down
 ```
 
 Start again:
 
 ```powershell
-docker compose -f infra/docker/compose.local.yml up -d
+docker compose --env-file .env -f infra/docker/compose.local.yml up -d
 ```
 
 Then verify from WSL or Git Bash:
@@ -354,7 +387,7 @@ scripts/healthcheck.sh
 Restart one service:
 
 ```powershell
-docker compose -f infra/docker/compose.local.yml restart api
+docker compose --env-file .env -f infra/docker/compose.local.yml restart api
 ```
 
 ## Backup
@@ -422,7 +455,8 @@ current `storage/` directory aside before extracting the archive.
 | nginx returns 502 | `api` or `web` is unhealthy; inspect `docker compose ... ps` and logs. |
 | Startup fails, `dependency api failed to start`, Prisma `P1000` | The stack was started without `--env-file .env` and the public/tunnel overlays. Follow [production-startup-troubleshooting.md](production-startup-troubleshooting.md); never delete the PostgreSQL volume. |
 | Upload succeeds but file missing | `storage\` exists, is shared with Docker Desktop, and is writable. |
-| Backup script cannot run | Use WSL or Git Bash, not plain PowerShell, for `scripts/*.sh`. |
+| Backup script cannot run | Use Git Bash (or an installed WSL Ubuntu), not plain PowerShell or `C:\Windows\System32\bash.exe`, for `scripts/*.sh`. |
+| Report generation fails | `samples\templates\卸柜报告-En.xlsx` is missing; copy it and rebuild `api`. |
 | QR scans but API rejects | Confirm labels came from this environment and the pallet exists in the database. |
 | Printed label is scaled | Disable "Fit to page" or automatic scaling in print dialog. |
 
@@ -431,7 +465,7 @@ current `storage/` directory aside before extracting the archive.
 PowerShell:
 
 ```powershell
-docker compose -f infra/docker/compose.local.yml ps
+docker compose --env-file .env -f infra/docker/compose.local.yml ps
 curl.exe http://localhost/api/health
 ```
 

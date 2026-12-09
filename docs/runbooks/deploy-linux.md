@@ -17,6 +17,17 @@ The full local stack is:
 
 Use `infra/docker/compose.local.yml` for this deployment.
 
+
+> **Start command rule:** every `docker compose` command in this runbook
+> includes `--env-file .env`. Without it, Compose uses `infra/docker/` as the
+> project directory and does not read the root `.env`; a first start then
+> initializes PostgreSQL with the development default password and later
+> starts fail with Prisma `P1000` (see
+> [production-startup-troubleshooting.md](production-startup-troubleshooting.md)).
+> A host that also publishes through Cloudflare Tunnel must add the public and
+> tunnel overlays (`scripts/cloudflare-tunnel-local.sh`, see
+> [cloudflare-named-tunnel-deployment.md](cloudflare-named-tunnel-deployment.md)).
+
 For the cloud single-host profile (OCI ARM VM, Cloudflare Tunnel only, data on
 a block volume) do not use this runbook: start, stop, update, encrypted
 off-provider backups, restore drills and monitoring are driven only by
@@ -84,8 +95,8 @@ sudo chown "$USER":"$USER" /opt/bestar-unloading
 cd /opt/bestar-unloading
 ```
 
-Place the repository contents in `/opt/bestar-unloading`. The directory must
-contain:
+Clone the repository into `/opt/bestar-unloading` with Git (do not copy a
+developer working directory). The directory must contain:
 
 ```text
 infra/docker/compose.local.yml
@@ -97,6 +108,15 @@ scripts/restore-postgres.sh
 scripts/restore-storage.sh
 .env.example
 storage/
+```
+
+The report templates are not in Git. Copy them from the approved release
+bundle or the development machine **before the first build** (the API image
+copies `samples/` at build time; adding them later requires rebuilding `api`):
+
+```text
+samples/templates/卸柜报告-En.xlsx
+samples/templates/卸柜报告-Zh.xlsx
 ```
 
 Create required runtime directories:
@@ -122,8 +142,8 @@ HTTP_PORT=80
 POSTGRES_USER=bestar
 POSTGRES_PASSWORD=replace-with-strong-password
 POSTGRES_DB=bestar_unloading
-POSTGRES_PORT=15432
-REDIS_PORT=16379
+POSTGRES_PORT=127.0.0.1:15432
+REDIS_PORT=127.0.0.1:16379
 CORS_ORIGINS=http://localhost,http://127.0.0.1,http://<server-lan-ip>
 TZ=America/Edmonton
 OPERATIONAL_TIME_ZONE=America/Edmonton
@@ -153,8 +173,14 @@ Notes:
 - Keep `NEXT_PUBLIC_API_BASE_URL=/api` for LAN phones and PDA devices.
 - Keep `WEB_SERVER_API_BASE_URL=http://api:4000/api` and
   `WEB_API_PROXY_BASE_URL=http://api:4000/api` for Docker network routing.
-- Keep timezone values as IANA names. `America/Edmonton` covers Calgary and
-  automatically switches between MDT and MST.
+- Keep timezone values as IANA names (`America/Edmonton`). Business time is
+  computed in code as MDT (UTC-6) all year from November 2026 and does not
+  depend on host or container tz data. Do not change it to a fixed offset or
+  to MST.
+- `POSTGRES_PASSWORD` takes effect only when the PostgreSQL volume is first
+  initialized. Decide it before the first start and do not change it later.
+- `POSTGRES_PORT` and `REDIS_PORT` are bound to `127.0.0.1` so the database and
+  Redis are not reachable from the LAN.
 - Browser access cookies are short lived; the rotating opaque server-side
   session uses the separate idle/absolute values and is capped at 400 days.
   Browsers may still cap persistent cookie lifetimes.
@@ -170,13 +196,13 @@ Notes:
 First start:
 
 ```bash
-docker compose -f infra/docker/compose.local.yml up -d --build
+docker compose --env-file .env -f infra/docker/compose.local.yml up -d --build
 ```
 
 Later restarts:
 
 ```bash
-docker compose -f infra/docker/compose.local.yml up -d
+docker compose --env-file .env -f infra/docker/compose.local.yml up -d
 ```
 
 Expected containers:
@@ -200,7 +226,7 @@ warehouse users automatically. After the first start, seed default permissions
 and roles:
 
 ```bash
-docker compose -f infra/docker/compose.local.yml exec -T api \
+docker compose --env-file .env -f infra/docker/compose.local.yml exec -T api \
   pnpm --filter api prisma db seed
 ```
 
@@ -208,7 +234,7 @@ For an empty database, create the first administrator with one-time seed
 variables. Replace the email and password before running the command:
 
 ```bash
-docker compose -f infra/docker/compose.local.yml exec -T \
+docker compose --env-file .env -f infra/docker/compose.local.yml exec -T \
   -e SEED_ADMIN_EMAIL='<admin-email>' \
   -e SEED_ADMIN_PASSWORD='<unique-strong-admin-password>' \
   -e SEED_ADMIN_NAME='Initial Administrator' \
@@ -228,7 +254,7 @@ user management API. For production pilot roster and password handoff, follow
 Check service state:
 
 ```bash
-docker compose -f infra/docker/compose.local.yml ps
+docker compose --env-file .env -f infra/docker/compose.local.yml ps
 ```
 
 Run the scripted check:
@@ -295,18 +321,18 @@ Phones and PDA devices must be on the same LAN or Wi-Fi network as the server.
 All services:
 
 ```bash
-docker compose -f infra/docker/compose.local.yml logs --tail=200
+docker compose --env-file .env -f infra/docker/compose.local.yml logs --tail=200
 ```
 
 Follow one service:
 
 ```bash
-docker compose -f infra/docker/compose.local.yml logs -f nginx
-docker compose -f infra/docker/compose.local.yml logs -f api
-docker compose -f infra/docker/compose.local.yml logs -f web
-docker compose -f infra/docker/compose.local.yml logs -f worker-python
-docker compose -f infra/docker/compose.local.yml logs -f postgres
-docker compose -f infra/docker/compose.local.yml logs -f redis
+docker compose --env-file .env -f infra/docker/compose.local.yml logs -f nginx
+docker compose --env-file .env -f infra/docker/compose.local.yml logs -f api
+docker compose --env-file .env -f infra/docker/compose.local.yml logs -f web
+docker compose --env-file .env -f infra/docker/compose.local.yml logs -f worker-python
+docker compose --env-file .env -f infra/docker/compose.local.yml logs -f postgres
+docker compose --env-file .env -f infra/docker/compose.local.yml logs -f redis
 ```
 
 ## Stop And Restart
@@ -314,20 +340,20 @@ docker compose -f infra/docker/compose.local.yml logs -f redis
 Stop application containers while keeping database and files:
 
 ```bash
-docker compose -f infra/docker/compose.local.yml down
+docker compose --env-file .env -f infra/docker/compose.local.yml down
 ```
 
 Start again:
 
 ```bash
-docker compose -f infra/docker/compose.local.yml up -d
+docker compose --env-file .env -f infra/docker/compose.local.yml up -d
 scripts/healthcheck.sh
 ```
 
 Restart one service:
 
 ```bash
-docker compose -f infra/docker/compose.local.yml restart api
+docker compose --env-file .env -f infra/docker/compose.local.yml restart api
 ```
 
 ## Backup

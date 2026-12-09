@@ -1,5 +1,14 @@
 # Warehouse Pilot Run Checklist
 
+> **Compose command rule:** every `docker compose` command here includes
+> `--env-file .env`; without it the root `.env` is not read and the API falls
+> back to the development database password (Prisma `P1000`). On a host
+> published through Cloudflare Tunnel (the current production host) also add
+> `-f infra/docker/compose.public.yml -f infra/docker/compose.cloudflare-tunnel.yml --profile public-tunnel`,
+> exactly as in
+> [production-startup-troubleshooting.md](production-startup-troubleshooting.md)
+> section 1; otherwise `up`, `run` or `restart` drops the public overlay.
+
 ## How To Use
 
 Run this checklist during warehouse pilot testing before Go-Live. Use real
@@ -56,8 +65,8 @@ name, timestamp, and screenshot path.
 | Target host is Windows 11 and Docker Desktop is running Linux containers. | | | |
 | Repository is deployed in a short non-synced local path, not OneDrive. | | | |
 | `.env` uses non-sample `POSTGRES_PASSWORD` and `JWT_SECRET`; values are stored in the company password manager. | | | |
-| `docker compose -f infra/docker/compose.local.yml up -d --build` succeeds. | | | |
-| `docker compose -f infra/docker/compose.local.yml ps` shows nginx, web, api, worker-python, postgres, and redis healthy. | | | |
+| `docker compose --env-file .env -f infra/docker/compose.local.yml up -d --build` succeeds. | | | |
+| `docker compose --env-file .env -f infra/docker/compose.local.yml ps` shows nginx, web, api, worker-python, postgres, and redis healthy. | | | |
 | `scripts/healthcheck.sh` passes from WSL or Git Bash. | | | |
 | `http://127.0.0.1/` opens through nginx on the target host. | | | |
 | `http://127.0.0.1/api/health` returns API and database status OK. | | | |
@@ -81,7 +90,7 @@ name, timestamp, and screenshot path.
 | --- | --- | --- |
 | Linux or Windows deployment runbook has been followed. | | |
 | `.env` has non-default `POSTGRES_PASSWORD` and `JWT_SECRET`. | | |
-| `docker compose -f infra/docker/compose.local.yml ps` shows all services healthy. | | |
+| `docker compose --env-file .env -f infra/docker/compose.local.yml ps` shows all services healthy. | | |
 | `scripts/healthcheck.sh` passes. | | |
 | Office computer can open `http://<server-lan-ip>/`. | | |
 | Phone/PDA can open `http://<server-lan-ip>/mobile/load-jobs`. | | |
@@ -287,8 +296,8 @@ Use a real split such as `part1` and `part2`.
 | Item | Pass / Fail / N/A | Remarks |
 | --- | --- | --- |
 | Run backup before restart test. | | |
-| Stop services with `docker compose -f infra/docker/compose.local.yml down`. | | |
-| Start services with `docker compose -f infra/docker/compose.local.yml up -d`. | | |
+| Stop services with `docker compose --env-file .env -f infra/docker/compose.local.yml down`. | | |
+| Start services with `docker compose --env-file .env -f infra/docker/compose.local.yml up -d`. | | |
 | `scripts/healthcheck.sh` passes after restart. | | |
 | Uploaded original files remain. | | |
 | Generated reports and label PDFs remain. | | |

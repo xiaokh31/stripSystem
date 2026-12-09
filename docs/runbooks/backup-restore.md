@@ -1,5 +1,14 @@
 # Backup And Restore Runbook
 
+> **Compose command rule:** every `docker compose` command here includes
+> `--env-file .env`; without it the root `.env` is not read and the API falls
+> back to the development database password (Prisma `P1000`). On a host
+> published through Cloudflare Tunnel (the current production host) also add
+> `-f infra/docker/compose.public.yml -f infra/docker/compose.cloudflare-tunnel.yml --profile public-tunnel`,
+> exactly as in
+> [production-startup-troubleshooting.md](production-startup-troubleshooting.md)
+> section 1; otherwise `up`, `run` or `restart` drops the public overlay.
+
 ## Scope
 
 Back up and restore PostgreSQL data and `storage/` artifacts. Both are required
@@ -117,7 +126,7 @@ Manual fallback:
 
 ```bash
 mkdir -p "$BACKUP_DIR"
-docker compose -f infra/docker/compose.local.yml exec -T postgres \
+docker compose --env-file .env -f infra/docker/compose.local.yml exec -T postgres \
   pg_dump --no-owner --no-privileges -U bestar bestar_unloading \
   > "$BACKUP_DIR/postgres-$(date +%Y%m%d-%H%M%S).sql"
 ```
@@ -188,7 +197,7 @@ CONFIRM_RESTORE=yes scripts/restore-postgres.sh "$BACKUP_DIR/postgres-bestar_unl
 Manual fallback:
 
 ```bash
-docker compose -f infra/docker/compose.local.yml exec -T postgres \
+docker compose --env-file .env -f infra/docker/compose.local.yml exec -T postgres \
   psql --single-transaction -v ON_ERROR_STOP=1 -U bestar -d bestar_unloading \
   < backup.sql
 ```

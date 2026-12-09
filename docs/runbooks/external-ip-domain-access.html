@@ -268,8 +268,8 @@ JWT_SECRET=replace-with-long-random-secret</code></pre>
   <h3>4.4 启动或重启 Docker 全栈</h3>
   <p>确保 Docker Desktop 已启动，并且使用 Linux containers。然后在 PowerShell 中运行：</p>
   <pre><code>cd C:\bestar-unloading
-docker compose -f infra/docker/compose.local.yml up -d --build
-docker compose -f infra/docker/compose.local.yml ps
+docker compose --env-file .env -f infra/docker/compose.local.yml up -d --build
+docker compose --env-file .env -f infra/docker/compose.local.yml ps
 curl.exe http://127.0.0.1:8080/api/health
 curl.exe -I http://127.0.0.1:8080/</code></pre>
 
@@ -429,7 +429,7 @@ curl.exe -I https://unloading.company.com/</code></pre>
   <h2>9. 临时公网 IP 直连测试</h2>
   <p>如果只是临时测试，不配置域名和 HTTPS，可以把路由器 TCP <code>80</code> 转发到部署主机 TCP <code>80</code>，并让项目 <code>.env</code> 保持 <code>HTTP_PORT=80</code>。</p>
   <pre><code>cd C:\bestar-unloading
-docker compose -f infra/docker/compose.local.yml up -d --build
+docker compose --env-file .env -f infra/docker/compose.local.yml up -d --build
 curl.exe http://127.0.0.1/api/health</code></pre>
   <p>外部访问：</p>
   <pre><code>http://公司公网IP/</code></pre>
@@ -443,7 +443,7 @@ curl.exe http://127.0.0.1/api/health</code></pre>
     <li>Caddy 使用上面的 Windows Service 安装方式，随系统启动。</li>
     <li>Docker Desktop 设置为开机启动。</li>
     <li>Docker Compose 中服务已配置 <code>restart: unless-stopped</code>，Docker Desktop 启动后容器会自动恢复。</li>
-    <li>重启 Windows 后运行 <code>docker compose -f infra/docker/compose.local.yml ps</code> 和 <code>curl.exe https://unloading.company.com/api/health</code> 检查。</li>
+    <li>重启 Windows 后运行 <code>docker compose --env-file .env -f infra/docker/compose.local.yml ps</code> 和 <code>curl.exe https://unloading.company.com/api/health</code> 检查。</li>
   </ol>
 
   <h2>10. 常见问题</h2>

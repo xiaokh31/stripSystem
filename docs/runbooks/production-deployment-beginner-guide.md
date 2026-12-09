@@ -10,8 +10,29 @@ Use this guide when setting up a Windows 11 or Linux warehouse computer for
 office users, warehouse mobile scanning, report generation, label generation,
 and local data storage.
 
+> **New Windows production host with public access (current production
+> route):** follow the step-by-step
+> [新 Windows 生产主机从零部署](fresh-windows-production-host.md) runbook. It
+> covers this guide's Windows steps plus the Cloudflare Named Tunnel cutover in
+> one order. This guide remains the reference for the LAN-only baseline, Linux
+> and the acceptance checklist.
+
+> **Start command rule (applies to every section below):** every
+> `docker compose` command on a production or pilot host must include
+> `--env-file .env`. With only `-f infra/docker/compose.local.yml`, Compose uses
+> `infra/docker/` as the project directory and does **not** read the root
+> `.env`. The first start then initializes PostgreSQL with the development
+> default password, and every later correct start fails with Prisma `P1000`
+> (see [production-startup-troubleshooting.md](production-startup-troubleshooting.md)).
+> A host that publishes through Cloudflare Tunnel must additionally use the
+> public and tunnel overlays shown in that runbook.
+
 For platform-specific details, also keep these runbooks nearby:
 
+- New Windows production host, end to end:
+  [fresh-windows-production-host.md](fresh-windows-production-host.md)
+- Production startup failures (`P1000`, `dependency api failed to start`):
+  [production-startup-troubleshooting.md](production-startup-troubleshooting.md)
 - Windows: [deploy-windows.md](deploy-windows.md)
 - Linux: [deploy-linux.md](deploy-linux.md)
 - Cloudflare Named Tunnel 中英双语操作手册:
@@ -55,12 +76,9 @@ git clone <your-git-repository-url> bestar-unloading
 cd bestar-unloading
 ```
 
-For updates:
-
-```bash
-git pull
-docker compose -f infra/docker/compose.local.yml up -d --build
-```
+For updates, follow "Updating An Existing Production Host" below. Do not use a
+bare `docker compose -f infra/docker/compose.local.yml up -d --build` on a
+production host.
 
 ## Important Git Ignore Notice
 
@@ -98,8 +116,15 @@ This matters because the Docker API service expects the report template at:
 samples/templates/卸柜报告-En.xlsx
 ```
 
+The path is fixed in `infra/docker/compose.local.yml`
+(`REPORT_TEMPLATE_PATH=/workspace/samples/templates/卸柜报告-En.xlsx`), and the
+API image copies `samples/` at **build** time. Put the templates in place before
+the first `up --build`; if they are added later, rebuild `api`. The tracked
+`apps/worker-python/templates/report/unloading-report-en-v1.xlsx` is used only by
+the suspended cloud profile and is not a drop-in replacement for this path.
+
 Before production testing, copy the required template files from the approved
-release bundle or the current pilot machine:
+release bundle, the development machine, or the current pilot machine:
 
 ```text
 samples/templates/卸柜报告-En.xlsx
@@ -140,14 +165,19 @@ docker compose -f infra/docker/compose.local.yml down -v
 
 Install:
 
+- WSL 2 (`wsl --install` in an administrator PowerShell, then reboot). Docker
+  Desktop needs it as its engine; no Linux distribution setup is required.
 - Docker Desktop for Windows
-- Git for Windows
-- WSL 2 Ubuntu, recommended for running `.sh` scripts
+- Git for Windows, which provides Git Bash for running `scripts/*.sh`
+- `jq` (`winget install jqlang.jq`), required by the Cloudflare Tunnel preflight
 
 In Docker Desktop:
 
-- enable WSL 2 backend
+- choose the WSL 2 backend ("Use WSL 2 instead of Hyper-V"). Docker VMM is a
+  macOS-only option.
 - use Linux containers
+- enable "Start Docker Desktop when you sign in to your computer". Docker
+  Desktop runs only while the deployment user is signed in.
 - start Docker Desktop before running commands
 
 Verify in PowerShell:
@@ -158,6 +188,9 @@ docker compose version
 docker run --rm hello-world
 git --version
 ```
+
+Run repository `.sh` scripts from Git Bash. Do not call
+`C:\Windows\System32\bash.exe`; it may target an unconfigured WSL distribution.
 
 ### 2. Download The Project
 
@@ -206,6 +239,15 @@ copy .env.example .env
 notepad .env
 ```
 
+Generate `POSTGRES_PASSWORD` and `JWT_SECRET` as separate random hex strings
+(hex avoids characters that would break the database connection URL):
+
+```powershell
+$bytes = New-Object byte[] 32
+[System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+-join ($bytes | ForEach-Object { $_.ToString('x2') })
+```
+
 Minimum production values:
 
 ```dotenv
@@ -213,8 +255,8 @@ HTTP_PORT=80
 POSTGRES_USER=bestar
 POSTGRES_PASSWORD=<strong-production-password>
 POSTGRES_DB=bestar_unloading
-POSTGRES_PORT=15432
-REDIS_PORT=16379
+POSTGRES_PORT=127.0.0.1:15432
+REDIS_PORT=127.0.0.1:16379
 CORS_ORIGINS=http://localhost,http://127.0.0.1,http://<windows-lan-ip>
 TZ=America/Edmonton
 OPERATIONAL_TIME_ZONE=America/Edmonton
@@ -247,8 +289,16 @@ Rules:
   API startup checks SHA/version, OLE/BIFF structure/privacy, and read-only mode
   before migrations; never work around a preflight failure by copying into a
   running container.
-- Keep timezone values as IANA names. `America/Edmonton` covers Calgary and
-  automatically switches between MDT and MST.
+- `POSTGRES_PASSWORD` takes effect only when the PostgreSQL data volume is
+  initialized for the first time. Decide it before the first start and do not
+  change it afterwards; changing `.env` later does not change the database
+  password and causes `P1000`.
+- `POSTGRES_PORT` and `REDIS_PORT` are bound to `127.0.0.1` so the database and
+  Redis are not reachable from the LAN. Only nginx port 80 is for LAN users.
+- Keep timezone values as IANA names (`America/Edmonton`). Business time is
+  computed in code as MDT (UTC-6) all year from November 2026; it does not
+  depend on the Windows or container tz data. Do not change it to a fixed
+  offset or to MST.
 - Browser access cookies are short lived; the rotating opaque server-side
   session uses the separate idle/absolute values and is capped at 400 days.
   Browsers may still cap persistent cookie lifetimes.
@@ -258,19 +308,29 @@ Rules:
 PowerShell:
 
 ```powershell
-mkdir storage
-mkdir backups
+mkdir storage -Force
+mkdir C:\bestar-backups -Force
 ```
 
 ### 6. Start The Full Stack
 
-PowerShell:
+PowerShell. Define the command arguments once per window; `--env-file .env` is
+mandatory (see the start command rule at the top of this guide):
 
 ```powershell
-docker compose -f infra/docker/compose.local.yml up -d --build
+Set-Location C:\bestar-unloading
+$lanCompose = @('--env-file', '.env', '-f', 'infra/docker/compose.local.yml')
+docker compose @lanCompose up -d --build
 ```
 
-First startup can take several minutes.
+First startup can take several minutes. If Windows Firewall asks about Docker
+Desktop, allow private networks only.
+
+This is the LAN-only command. When the host will also publish through
+Cloudflare Tunnel, follow
+[fresh-windows-production-host.md](fresh-windows-production-host.md): after the
+LAN baseline it switches to the production command with the public and tunnel
+overlays, and `$lanCompose` is no longer used.
 
 Expected containers:
 
@@ -288,17 +348,23 @@ bestar_nginx_local
 Seed roles and permissions:
 
 ```powershell
-docker compose -f infra/docker/compose.local.yml exec -T api pnpm --filter api prisma db seed
+docker compose @lanCompose exec -T api pnpm --filter api prisma db seed
 ```
 
-Create the first administrator. Replace the email and password:
+Create the first administrator. The prompts keep the password out of the
+PowerShell history:
 
 ```powershell
-docker compose -f infra/docker/compose.local.yml exec -T `
-  -e SEED_ADMIN_EMAIL="<admin-email>" `
-  -e SEED_ADMIN_PASSWORD="<unique-strong-admin-password>" `
-  -e SEED_ADMIN_NAME="Initial Administrator" `
+$adminEmail = Read-Host 'Admin email'
+$secure = Read-Host 'Admin password' -AsSecureString
+$adminPassword = [Runtime.InteropServices.Marshal]::PtrToStringAuto(
+  [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure))
+docker compose @lanCompose exec -T `
+  -e "SEED_ADMIN_EMAIL=$adminEmail" `
+  -e "SEED_ADMIN_PASSWORD=$adminPassword" `
+  -e "SEED_ADMIN_NAME=Initial Administrator" `
   api pnpm --filter api prisma db seed
+Remove-Variable adminPassword, secure
 ```
 
 After the administrator logs in, create office, warehouse, HR manager, and
@@ -312,12 +378,12 @@ password hashes in PostgreSQL.
 PowerShell:
 
 ```powershell
-docker compose -f infra/docker/compose.local.yml ps
+docker compose @lanCompose ps
 curl.exe http://localhost/api/health
 curl.exe -I http://localhost/
 ```
 
-WSL Ubuntu or Git Bash:
+Git Bash (from `/c/bestar-unloading`):
 
 ```bash
 scripts/healthcheck.sh
@@ -341,21 +407,31 @@ Mobile scan URL:
 http://<windows-lan-ip>/mobile/load-jobs
 ```
 
-Allow inbound TCP port 80 in Windows Firewall.
+Allow inbound TCP port 80 in Windows Firewall from the approved LAN range only
+(administrator PowerShell):
+
+```powershell
+New-NetFirewallRule -DisplayName "Bestar approved LAN browser" `
+  -Direction Inbound -Action Allow -Protocol TCP `
+  -LocalPort 80 -RemoteAddress <approved-lan-cidr> -Profile Private
+```
+
+Do not create inbound rules for PostgreSQL, Redis or API ports, and do not add
+router port forwarding.
 
 ### 9. Windows Backup
 
-Use WSL or Git Bash for backup scripts.
-
-WSL example:
+Use Git Bash for backup scripts:
 
 ```bash
-export BACKUP_DIR=/mnt/d/bestar-backups
-mkdir -p "$BACKUP_DIR"
-BACKUP_DIR="$BACKUP_DIR" scripts/backup-postgres.sh
-BACKUP_DIR="$BACKUP_DIR" scripts/backup-storage.sh
-ls -lh "$BACKUP_DIR"
+cd /c/bestar-unloading
+BACKUP_DIR=/c/bestar-backups scripts/backup-postgres.sh
+BACKUP_DIR=/c/bestar-backups scripts/backup-storage.sh
+ls -lh /c/bestar-backups
 ```
+
+Copy the backup folder to a second disk or another approved location
+regularly; a backup on the same single disk does not survive a disk failure.
 
 Back up both PostgreSQL and `storage/`. A database dump alone is not enough.
 
@@ -446,8 +522,8 @@ HTTP_PORT=80
 POSTGRES_USER=bestar
 POSTGRES_PASSWORD=<strong-production-password>
 POSTGRES_DB=bestar_unloading
-POSTGRES_PORT=15432
-REDIS_PORT=16379
+POSTGRES_PORT=127.0.0.1:15432
+REDIS_PORT=127.0.0.1:16379
 CORS_ORIGINS=http://localhost,http://127.0.0.1,http://<server-lan-ip>
 TZ=America/Edmonton
 OPERATIONAL_TIME_ZONE=America/Edmonton
@@ -479,8 +555,11 @@ test -w storage
 
 ### 6. Start The Full Stack
 
+`--env-file .env` is mandatory (see the start command rule at the top of this
+guide):
+
 ```bash
-docker compose -f infra/docker/compose.local.yml up -d --build
+docker compose --env-file .env -f infra/docker/compose.local.yml up -d --build
 ```
 
 First startup can take several minutes.
@@ -490,24 +569,27 @@ First startup can take several minutes.
 Seed roles and permissions:
 
 ```bash
-docker compose -f infra/docker/compose.local.yml exec -T api \
+docker compose --env-file .env -f infra/docker/compose.local.yml exec -T api \
   pnpm --filter api prisma db seed
 ```
 
 Create the first administrator:
 
 ```bash
-docker compose -f infra/docker/compose.local.yml exec -T \
-  -e SEED_ADMIN_EMAIL='<admin-email>' \
-  -e SEED_ADMIN_PASSWORD='<unique-strong-admin-password>' \
+read -r -p 'Admin email: ' SEED_ADMIN_EMAIL
+read -r -s -p 'Admin password: ' SEED_ADMIN_PASSWORD; printf '\n'
+docker compose --env-file .env -f infra/docker/compose.local.yml exec -T \
+  -e "SEED_ADMIN_EMAIL=$SEED_ADMIN_EMAIL" \
+  -e "SEED_ADMIN_PASSWORD=$SEED_ADMIN_PASSWORD" \
   -e SEED_ADMIN_NAME='Initial Administrator' \
   api pnpm --filter api prisma db seed
+unset SEED_ADMIN_EMAIL SEED_ADMIN_PASSWORD
 ```
 
 ### 8. Verify Linux Deployment
 
 ```bash
-docker compose -f infra/docker/compose.local.yml ps
+docker compose --env-file .env -f infra/docker/compose.local.yml ps
 scripts/healthcheck.sh
 curl http://localhost/api/health
 curl -I http://localhost/
@@ -563,13 +645,28 @@ BACKUP_DIR=<backup-directory> scripts/backup-postgres.sh
 BACKUP_DIR=<backup-directory> scripts/backup-storage.sh
 ```
 
-Then update code and containers:
+Windows production host published through Cloudflare Tunnel (current
+production route): do not run Compose by hand. Use the gated update script,
+which pauses on dirty worktrees, backs up PostgreSQL and `storage/`, builds
+before stopping anything and verifies health afterwards:
+
+```powershell
+git pull --ff-only
+scripts\update-production.cmd -ValidateOnly
+# pause business writes (imports, generation, scanning)
+scripts\update-production.cmd -BusinessPaused
+```
+
+See [cloudflare-named-tunnel-deployment.md](cloudflare-named-tunnel-deployment.md)
+section 13.2 for its gates and failure codes.
+
+LAN-only host (no public overlay), after the backups above:
 
 ```bash
-git pull
-docker compose -f infra/docker/compose.local.yml up -d --build
-docker compose -f infra/docker/compose.local.yml exec -T api pnpm --filter api prisma migrate status
-docker compose -f infra/docker/compose.local.yml exec -T api pnpm --filter api prisma db seed
+git pull --ff-only
+docker compose --env-file .env -f infra/docker/compose.local.yml up -d --build
+docker compose --env-file .env -f infra/docker/compose.local.yml exec -T api pnpm --filter api prisma migrate status
+docker compose --env-file .env -f infra/docker/compose.local.yml exec -T api pnpm --filter api prisma db seed
 scripts/healthcheck.sh
 ```
 
@@ -580,11 +677,19 @@ change exists, verify migration status before business testing.
 
 Fresh install:
 
-- clone the repository
-- copy required template files
-- create `.env`
-- start Docker Compose
-- seed roles and the first administrator
+- new Windows production host with public access: follow
+  [fresh-windows-production-host.md](fresh-windows-production-host.md) step by
+  step
+- otherwise:
+  - clone the repository
+  - copy required template files before the first build
+  - create `.env` with new secrets
+  - start Docker Compose with `--env-file .env`
+  - seed roles and the first administrator
+
+When a new host replaces an existing public host, stop the old host's stack
+and refresh the Cloudflare Tunnel token before the new host connects; two
+connectors on one tunnel would split traffic between two writers.
 
 Migration from another host:
 
@@ -601,7 +706,8 @@ Do not rely on Git to move production data.
 
 Before warehouse users start real work, verify:
 
-- `docker compose -f infra/docker/compose.local.yml ps` shows services healthy
+- `docker compose --env-file .env -f infra/docker/compose.local.yml ps` (or the
+  production command with the public and tunnel overlays) shows services healthy
 - `GET /api/health` returns API status `ok` and database status `up`
 - administrator login works
 - office user login works
@@ -624,10 +730,11 @@ Before warehouse users start real work, verify:
 | API health is degraded | PostgreSQL is unhealthy, migrations failed, or `.env` database values are wrong. |
 | Database status is down | Check `bestar_postgres_local` logs and `POSTGRES_PASSWORD` consistency. |
 | Startup fails with `dependency api failed to start` or Prisma `P1000` | Usually the wrong start command. Follow [production-startup-troubleshooting.md](production-startup-troubleshooting.md). |
-| Report generation fails | Confirm `samples/templates/卸柜报告-En.xlsx` exists on the host. |
+| Report generation fails | Confirm `samples/templates/卸柜报告-En.xlsx` exists on the host, then rebuild `api` (the template is copied into the image at build time). |
 | Web opens but API calls fail | Use Docker/nginx routing consistently. Browser API calls should go through `/api`. |
 | Phone cannot open the site | Check LAN IP, same Wi-Fi/LAN, firewall port 80, and `HTTP_PORT`. |
-| Backup scripts fail on Windows | Run scripts from WSL Ubuntu or Git Bash, not plain PowerShell. |
+| Backup scripts fail on Windows | Run scripts from Git Bash, not plain PowerShell or `C:\Windows\System32\bash.exe`. |
+| Tunnel preflight fails with `JQ_REQUIRED` | Install `jq` (`winget install jqlang.jq`) and reopen Git Bash. |
 | Printed labels are wrong size | Use 150mm x 100mm paper and disable automatic print scaling. |
 | Permission errors after login | Seed roles and permissions, then assign the correct role to the user. |
 

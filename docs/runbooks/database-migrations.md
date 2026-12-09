@@ -1,5 +1,14 @@
 # Database Migration Runbook
 
+> **Compose command rule:** every `docker compose` command here includes
+> `--env-file .env`; without it the root `.env` is not read and the API falls
+> back to the development database password (Prisma `P1000`). On a host
+> published through Cloudflare Tunnel (the current production host) also add
+> `-f infra/docker/compose.public.yml -f infra/docker/compose.cloudflare-tunnel.yml --profile public-tunnel`,
+> exactly as in
+> [production-startup-troubleshooting.md](production-startup-troubleshooting.md)
+> section 1; otherwise `up`, `run` or `restart` drops the public overlay.
+
 ## Scope
 
 This runbook explains how to inspect, create, apply, and verify PostgreSQL
@@ -25,7 +34,7 @@ Do not manually edit generated Prisma client files under
 The local full stack runs PostgreSQL inside Docker:
 
 ```bash
-docker compose -f infra/docker/compose.local.yml ps
+docker compose --env-file .env -f infra/docker/compose.local.yml ps
 ```
 
 The API container connects with the internal Docker hostname:
@@ -59,8 +68,8 @@ Expected result:
 If the API health is degraded, inspect logs:
 
 ```bash
-docker compose -f infra/docker/compose.local.yml logs --tail=200 api
-docker compose -f infra/docker/compose.local.yml logs --tail=200 postgres
+docker compose --env-file .env -f infra/docker/compose.local.yml logs --tail=200 api
+docker compose --env-file .env -f infra/docker/compose.local.yml logs --tail=200 postgres
 ```
 
 ## Account Data In The Database
@@ -84,7 +93,7 @@ system defaults and the user management API for staff accounts.
 Run Prisma status from inside the API container:
 
 ```bash
-docker compose -f infra/docker/compose.local.yml exec -T api \
+docker compose --env-file .env -f infra/docker/compose.local.yml exec -T api \
   pnpm --filter api prisma migrate status
 ```
 
@@ -97,7 +106,7 @@ Database schema is up to date!
 Inspect applied migrations directly:
 
 ```bash
-docker compose -f infra/docker/compose.local.yml exec -T postgres \
+docker compose --env-file .env -f infra/docker/compose.local.yml exec -T postgres \
   psql -U bestar -d bestar_unloading \
   -c "select migration_name, finished_at from _prisma_migrations order by finished_at;"
 ```
@@ -107,7 +116,7 @@ docker compose -f infra/docker/compose.local.yml exec -T postgres \
 Use Prisma diff inside the API container:
 
 ```bash
-docker compose -f infra/docker/compose.local.yml exec -T api \
+docker compose --env-file .env -f infra/docker/compose.local.yml exec -T api \
   pnpm --filter api prisma migrate diff \
   --from-schema prisma/schema.prisma \
   --to-config-datasource \
@@ -175,23 +184,23 @@ pnpm --filter api prisma migrate deploy
 To apply a committed migration to the running local stack:
 
 ```bash
-docker compose -f infra/docker/compose.local.yml up -d --build api web nginx
+docker compose --env-file .env -f infra/docker/compose.local.yml up -d --build api web nginx
 ```
 
 Or run deploy directly inside the API container:
 
 ```bash
-docker compose -f infra/docker/compose.local.yml exec -T api \
+docker compose --env-file .env -f infra/docker/compose.local.yml exec -T api \
   pnpm --filter api prisma migrate deploy
 ```
 
 Then verify:
 
 ```bash
-docker compose -f infra/docker/compose.local.yml exec -T api \
+docker compose --env-file .env -f infra/docker/compose.local.yml exec -T api \
   pnpm --filter api prisma migrate status
 
-docker compose -f infra/docker/compose.local.yml exec -T api \
+docker compose --env-file .env -f infra/docker/compose.local.yml exec -T api \
   pnpm --filter api prisma db seed
 
 curl http://localhost/api/health
@@ -208,7 +217,7 @@ Do not use these commands on a pilot or production database:
 ```bash
 pnpm --filter api prisma db push
 pnpm --filter api prisma migrate reset
-docker compose -f infra/docker/compose.local.yml down -v
+docker compose --env-file .env -f infra/docker/compose.local.yml down -v
 ```
 
 `db push` can bypass migration history. `migrate reset` and `down -v` can
@@ -231,14 +240,14 @@ Restore instructions are in `docs/runbooks/backup-restore.md`.
 List tables:
 
 ```bash
-docker compose -f infra/docker/compose.local.yml exec -T postgres \
+docker compose --env-file .env -f infra/docker/compose.local.yml exec -T postgres \
   psql -U bestar -d bestar_unloading -c "\dt"
 ```
 
 Inspect one table:
 
 ```bash
-docker compose -f infra/docker/compose.local.yml exec -T postgres \
+docker compose --env-file .env -f infra/docker/compose.local.yml exec -T postgres \
   psql -U bestar -d bestar_unloading \
   -c "select column_name, data_type from information_schema.columns where table_schema = 'public' and table_name = 'load_jobs' order by ordinal_position;"
 ```

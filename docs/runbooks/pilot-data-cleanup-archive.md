@@ -1,5 +1,14 @@
 # Pilot Data Cleanup And Archive Runbook
 
+> **Compose command rule:** every `docker compose` command here includes
+> `--env-file .env`; without it the root `.env` is not read and the API falls
+> back to the development database password (Prisma `P1000`). On a host
+> published through Cloudflare Tunnel (the current production host) also add
+> `-f infra/docker/compose.public.yml -f infra/docker/compose.cloudflare-tunnel.yml --profile public-tunnel`,
+> exactly as in
+> [production-startup-troubleshooting.md](production-startup-troubleshooting.md)
+> section 1; otherwise `up`, `run` or `restart` drops the public overlay.
+
 ## Scope
 
 Use this runbook before a production pilot or go-live rehearsal when the local
@@ -66,7 +75,7 @@ Record these values before starting:
 Check service state:
 
 ```bash
-docker compose -f infra/docker/compose.local.yml ps
+docker compose --env-file .env -f infra/docker/compose.local.yml ps
 scripts/healthcheck.sh
 ```
 
@@ -161,7 +170,7 @@ Use only with supervisor and local IT approval.
 2. Stop the stack:
 
    ```bash
-   docker compose -f infra/docker/compose.local.yml down
+   docker compose --env-file .env -f infra/docker/compose.local.yml down
    ```
 
 3. Move current storage aside:
@@ -177,7 +186,7 @@ Use only with supervisor and local IT approval.
 5. Start the stack:
 
    ```bash
-   docker compose -f infra/docker/compose.local.yml up -d --build
+   docker compose --env-file .env -f infra/docker/compose.local.yml up -d --build
    ```
 
 6. Seed roles and create real pilot accounts.
@@ -209,21 +218,21 @@ that exact case. Do not improvise cleanup on the production pilot database.
 After cleanup, verify the baseline:
 
 ```bash
-docker compose -f infra/docker/compose.local.yml ps
+docker compose --env-file .env -f infra/docker/compose.local.yml ps
 scripts/healthcheck.sh
 ```
 
 Seed roles and permissions:
 
 ```bash
-docker compose -f infra/docker/compose.local.yml exec -T api \
+docker compose --env-file .env -f infra/docker/compose.local.yml exec -T api \
   pnpm --filter api prisma db seed
 ```
 
 Create or recover the first administrator with unique production credentials:
 
 ```bash
-docker compose -f infra/docker/compose.local.yml exec -T \
+docker compose --env-file .env -f infra/docker/compose.local.yml exec -T \
   -e SEED_ADMIN_EMAIL='<admin-email>' \
   -e SEED_ADMIN_PASSWORD='<unique-strong-admin-password>' \
   -e SEED_ADMIN_NAME='Initial Administrator' \

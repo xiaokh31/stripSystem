@@ -1,5 +1,14 @@
 # Monitoring, Alerting, and SIEM Runbook
 
+> **Compose command rule:** every `docker compose` command here includes
+> `--env-file .env`; without it the root `.env` is not read and the API falls
+> back to the development database password (Prisma `P1000`). On a host
+> published through Cloudflare Tunnel (the current production host) also add
+> `-f infra/docker/compose.public.yml -f infra/docker/compose.cloudflare-tunnel.yml --profile public-tunnel`,
+> exactly as in
+> [production-startup-troubleshooting.md](production-startup-troubleshooting.md)
+> section 1; otherwise `up`, `run` or `restart` drops the public overlay.
+
 This runbook covers the local Docker full-stack deployment used for Bestar
 pilot and production rehearsal. It does not add a hosted monitoring product.
 Local IT can connect these scripts to cron, systemd timers, Windows Task
@@ -69,13 +78,13 @@ Sensitive keys containing `authorization`, `cookie`, `jwt`, `password`,
 View recent API logs:
 
 ```bash
-docker compose -f infra/docker/compose.local.yml logs --tail=200 api
+docker compose --env-file .env -f infra/docker/compose.local.yml logs --tail=200 api
 ```
 
 Follow API logs:
 
 ```bash
-docker compose -f infra/docker/compose.local.yml logs -f api
+docker compose --env-file .env -f infra/docker/compose.local.yml logs -f api
 ```
 
 ## Backup Freshness Alert

@@ -1,5 +1,14 @@
 # Account, Role, and Permission Management Runbook
 
+> **Compose command rule:** every `docker compose` command here includes
+> `--env-file .env`; without it the root `.env` is not read and the API falls
+> back to the development database password (Prisma `P1000`). On a host
+> published through Cloudflare Tunnel (the current production host) also add
+> `-f infra/docker/compose.public.yml -f infra/docker/compose.cloudflare-tunnel.yml --profile public-tunnel`,
+> exactly as in
+> [production-startup-troubleshooting.md](production-startup-troubleshooting.md)
+> section 1; otherwise `up`, `run` or `restart` drops the public overlay.
+
 ## Current State
 
 The API stores users in the `users` table with:
@@ -139,7 +148,7 @@ Start the Docker full stack first. The API container runs committed migrations
 during startup. Then seed roles and permissions inside the API container:
 
 ```bash
-docker compose -f infra/docker/compose.local.yml exec -T api \
+docker compose --env-file .env -f infra/docker/compose.local.yml exec -T api \
   pnpm --filter api prisma db seed
 ```
 
@@ -156,7 +165,7 @@ Create or recover an administrator through one-time seed variables. Replace the
 email and password before running the command:
 
 ```bash
-docker compose -f infra/docker/compose.local.yml exec -T \
+docker compose --env-file .env -f infra/docker/compose.local.yml exec -T \
   -e SEED_ADMIN_EMAIL='<admin-email>' \
   -e SEED_ADMIN_PASSWORD='<unique-strong-admin-password>' \
   -e SEED_ADMIN_NAME='Initial Admin' \

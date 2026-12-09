@@ -1,5 +1,11 @@
 # Current Generated Artifact Production Repair
 
+> **Compose 命令规则：** 本文每条 `docker compose` 命令都带 `--env-file .env`；缺少它时不会读取根目录
+> `.env`，API 改用开发默认数据库密码并报 Prisma `P1000`。在经 Cloudflare Tunnel 对外发布的主机（当前生产主机）上，
+> 还必须加上 `-f infra/docker/compose.public.yml -f infra/docker/compose.cloudflare-tunnel.yml --profile public-tunnel`，
+> 与 [production-startup-troubleshooting.md](production-startup-troubleshooting.md) 第 1 节一致；否则 `up`、`run`
+> 或 `restart` 会丢掉 public overlay。备份脚本请用 Git Bash 执行，不要调用 `C:\Windows\System32\bash.exe`。
+
 ## 中文操作指南
 
 ### 适用场景
@@ -70,7 +76,7 @@ winner。此时停止操作，另立开发任务增加按柜号和 generated-fil
 只构建镜像不会修改数据库：
 
 ```bash
-docker compose -f infra/docker/compose.local.yml build api web worker-python
+docker compose --env-file .env -f infra/docker/compose.local.yml build api web worker-python
 ```
 
 ### 2. 进入维护窗口并停止写入
@@ -78,7 +84,7 @@ docker compose -f infra/docker/compose.local.yml build api web worker-python
 保持 PostgreSQL 和 Redis 运行，停止可能接受请求或处理生成任务的服务：
 
 ```bash
-docker compose -f infra/docker/compose.local.yml stop nginx web api worker-python
+docker compose --env-file .env -f infra/docker/compose.local.yml stop nginx web api worker-python
 ```
 
 确认 API 已停止后再继续。维护期间不要从其他主机访问办公室系统。
@@ -97,7 +103,7 @@ scripts/backup-storage.sh
 ### 4. 运行只读 dry-run
 
 ```bash
-docker compose -f infra/docker/compose.local.yml run --rm --no-deps api \
+docker compose --env-file .env -f infra/docker/compose.local.yml run --rm --no-deps api \
   pnpm --filter api repair:current-generated-files \
   | tee "$BACKUP_DIR/current-generated-files-dry-run.json"
 ```
@@ -118,7 +124,7 @@ docker compose -f infra/docker/compose.local.yml run --rm --no-deps api \
 此查询只显示重复组的柜号、文件类型、记录 ID、生成时间和 SHA，不修改数据库：
 
 ```bash
-docker compose -f infra/docker/compose.local.yml exec -T postgres sh -lc '
+docker compose --env-file .env -f infra/docker/compose.local.yml exec -T postgres sh -lc '
 psql -X -v ON_ERROR_STOP=1 -P pager=off \
   -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "
 WITH duplicate_groups AS (
@@ -154,7 +160,7 @@ ORDER BY c.container_no, gf.file_type, gf.created_at DESC, gf.id DESC;
 只有前述检查全部通过后执行：
 
 ```bash
-docker compose -f infra/docker/compose.local.yml run --rm --no-deps api \
+docker compose --env-file .env -f infra/docker/compose.local.yml run --rm --no-deps api \
   pnpm --filter api repair:current-generated-files -- --apply \
   | tee "$BACKUP_DIR/current-generated-files-apply.json"
 ```
@@ -183,7 +189,7 @@ docker compose -f infra/docker/compose.local.yml run --rm --no-deps api \
 已回滚：
 
 ```bash
-docker compose -f infra/docker/compose.local.yml run --rm --no-deps api \
+docker compose --env-file .env -f infra/docker/compose.local.yml run --rm --no-deps api \
   pnpm --filter api prisma migrate resolve \
   --rolled-back 20260730010000_current_generated_artifact
 ```
@@ -196,7 +202,7 @@ docker compose -f infra/docker/compose.local.yml run --rm --no-deps api \
 随后执行：
 
 ```bash
-docker compose -f infra/docker/compose.local.yml run --rm --no-deps api \
+docker compose --env-file .env -f infra/docker/compose.local.yml run --rm --no-deps api \
   pnpm --filter api prisma migrate deploy
 ```
 
@@ -215,7 +221,7 @@ Migration 会建立 replacement audit 和“每柜每类型最多一个 current�
 再次运行 dry-run：
 
 ```bash
-docker compose -f infra/docker/compose.local.yml run --rm --no-deps api \
+docker compose --env-file .env -f infra/docker/compose.local.yml run --rm --no-deps api \
   pnpm --filter api repair:current-generated-files \
   | tee "$BACKUP_DIR/current-generated-files-after.json"
 ```
@@ -233,7 +239,7 @@ docker compose -f infra/docker/compose.local.yml run --rm --no-deps api \
 ### 9. 启动系统并验证
 
 ```bash
-docker compose -f infra/docker/compose.local.yml up -d
+docker compose --env-file .env -f infra/docker/compose.local.yml up -d
 scripts/healthcheck.sh
 ```
 
