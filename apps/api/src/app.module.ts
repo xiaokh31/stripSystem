@@ -9,6 +9,7 @@ import { appConfig } from './config/app.config';
 import { CorrectionsModule } from './corrections/corrections.module';
 import { ContainerSuggestionsModule } from './container-suggestions/container-suggestions.module';
 import { DashboardModule } from './dashboard/dashboard.module';
+import { FulfillmentCentersModule } from './fulfillment-centers/fulfillment-centers.module';
 import { HealthModule } from './health/health.module';
 import { ImportsModule } from './imports/imports.module';
 import { InventoryAdjustmentsModule } from './inventory-adjustments/inventory-adjustments.module';
@@ -42,6 +43,7 @@ import { BusinessTimeModule } from './common/business-time.module';
     HealthModule,
     ContainerSuggestionsModule,
     DashboardModule,
+    FulfillmentCentersModule,
     ImportsModule,
     InventoryAdjustmentsModule,
     CorrectionsModule,

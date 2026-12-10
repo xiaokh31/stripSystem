@@ -174,6 +174,16 @@ export const DEFAULT_PERMISSIONS: DefaultPermission[] = [
     'parser_profiles',
     'Approve and govern parser profiles.',
   ),
+  permission(
+    PERMISSIONS.podWarehouse.read,
+    'pod',
+    'Read the POD Fulfillment Center Warehouse List.',
+  ),
+  permission(
+    PERMISSIONS.podWarehouse.manage,
+    'pod',
+    'Create, edit, deactivate, delete and import Fulfillment Centers.',
+  ),
 ];
 
 export const DEFAULT_ROLES: DefaultRole[] = [
@@ -233,6 +243,8 @@ export const DEFAULT_ROLE_PERMISSION_CODES: Record<RoleCode, PermissionCode[]> =
       PERMISSIONS.parserProfiles.read,
       PERMISSIONS.parserProfiles.train,
       PERMISSIONS.parserProfiles.review,
+      PERMISSIONS.podWarehouse.read,
+      PERMISSIONS.podWarehouse.manage,
     ],
     [ROLE_CODES.hrManager]: [
       PERMISSIONS.settings.read,
@@ -262,6 +274,7 @@ export const DEFAULT_ROLE_PERMISSION_CODES: Record<RoleCode, PermissionCode[]> =
       PERMISSIONS.unloadingWage.settle,
       PERMISSIONS.unloadingSummary.read,
       PERMISSIONS.unloadingSummary.export,
+      PERMISSIONS.podWarehouse.read,
     ],
     [ROLE_CODES.system]: [
       PERMISSIONS.imports.parse,

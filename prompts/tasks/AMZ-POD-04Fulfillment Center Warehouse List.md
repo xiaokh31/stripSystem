@@ -3,7 +3,7 @@
 ## 优先级与执行状态
 
 - 优先级：P1。
-- Task-Status: OPEN
+- Task-Status: DONE
 - 前置任务：`AMZ-POD-03` DONE。
 - 后续任务：`AMZ-POD-05`。
 - 本 Task 是一个纵向切片：API、Web、RBAC 与审计，供 POD 选择 Fulfillment Center 使用。
@@ -98,3 +98,22 @@ $C --profile e2e run --rm -T e2e-web <新增的 warehouse-list spec> --project=c
 ## 终态规则
 
 全部验收标准通过后可写为 `DONE`。Playwright 用例必须使用唯一前缀并精确清理数据。
+
+## 完成记录（2026-12-10）
+
+- 终态：`DONE`。外部待办：新生产主机代码更新后，办公室按报告"Operator step"在 `POD → Warehouse List` 一次性导入模板，
+  并手工补录 1 条 `FC_POSTAL_CODE_INVALID` 记录。
+- 迁移：`apps/api/prisma/migrations/20261211090000_fulfillment_center_warehouse_list/migration.sql`（3 张表、3 个 enum，
+  增量授予 `pod.warehouse.read/manage`；不含任何仓库数据）。种子 `default-rbac.ts` 同步：ADMIN/OFFICE read+manage，
+  WAREHOUSE_MANAGER read。
+- API：`apps/api/src/fulfillment-centers/*`。规则集中在 `fulfillment-center-rules.ts`；删除被引用记录由数据库 RESTRICT 拒绝并返回
+  `FC_IN_USE`（AMZ-POD-05 的外键必须用 `ON DELETE RESTRICT`）；审计表 `fulfillment_center_audit_events`（操作人、时间、前后值）。
+- 导入：worker CLI `fc-warehouse-list-read` 只读取原始 `Warehouse#`/`Address`；API 负责规范化与分类（NEW/SAME/CONFLICT/INVALID），
+  确认时在单事务内写入 NEW 行；同一 SHA 重复确认不新增。原始文件存 `storage/fulfillment-center-imports/<sha256>.xlsx`。
+- Web：`POD` 菜单 → `/pod/warehouses`（列表、搜索、状态筛选、新增、编辑、停用/启用、删除确认、导入预览/确认/结果）。
+- 真实模板预览：28 行，新增 27，`FC_POSTAL_CODE_INVALID` 1（规划记录的另一行用 NBSP 分隔邮编，按空白处理后可解析）。
+- 测试（Docker）：worker 384 passed；API unit 57 suites / 465 passed，E2E 23 suites / 139 passed（含真实 PostgreSQL 的
+  `fulfillment-centers.e2e-spec.ts`）；Web lint/typecheck 通过，test 305 passed；Playwright `pod-warehouse-list.spec.ts` 3 passed，
+  `locale-switch.spec.ts` 1 passed；`scripts/verify-amz-pod-04-migration.sh` PASS。
+- `migrate diff --exit-code` 仍为 2，是 AMZ-POD-03 已记录的 11 条旧漂移，无一涉及本 Task 对象。
+- 报告：`docs/reports/amz-pod-04-warehouse-list-verification.md`。

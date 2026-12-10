@@ -249,6 +249,25 @@ enum UnloadingWageSettlementStatus {
   NEEDS_REVIEW
 }
 
+enum FulfillmentCenterSource {
+  MANUAL
+  IMPORT
+}
+
+enum FulfillmentCenterImportStatus {
+  PREVIEWED
+  CONFIRMED
+}
+
+enum FulfillmentCenterAuditEventCode {
+  CREATED
+  UPDATED
+  DEACTIVATED
+  ACTIVATED
+  DELETED
+  IMPORT_CONFIRMED
+}
+
 enum AuthSessionClient {
   BROWSER
   NATIVE
@@ -311,6 +330,11 @@ model User {
   parserProfileEvidenceReviewed ParserProfileEvidence[]   @relation("ParserProfileEvidenceReviewedBy")
   parserProfileReviewsReviewed  ParserProfileReview[]     @relation("ParserProfileReviewReviewedBy")
   parserProfileAuditEvents      ParserProfileAuditEvent[] @relation("ParserProfileAuditActor")
+  fulfillmentCentersCreated     FulfillmentCenter[]       @relation("FulfillmentCenterCreatedBy")
+  fulfillmentCentersUpdated     FulfillmentCenter[]       @relation("FulfillmentCenterUpdatedBy")
+  fulfillmentCenterImportsUploaded FulfillmentCenterImport[] @relation("FulfillmentCenterImportUploadedBy")
+  fulfillmentCenterImportsConfirmed FulfillmentCenterImport[] @relation("FulfillmentCenterImportConfirmedBy")
+  fulfillmentCenterAuditEvents  FulfillmentCenterAuditEvent[] @relation("FulfillmentCenterAuditActor")
   createdAt                     DateTime                  @default(now()) @map("created_at")
   updatedAt                     DateTime                  @updatedAt @map("updated_at")
 
@@ -1451,4 +1475,82 @@ model UnloadingWageSettlementLine {
   @@index([workerCode])
   @@index([payContainerNo])
   @@map("unloading_wage_settlement_lines")
+}
+
+/// AMZ-POD-04 Warehouse List: Amazon Fulfillment Centers selectable on a POD.
+/// Code is unique across active and inactive rows. Rows referenced by a POD
+/// (AMZ-POD-05 foreign keys use ON DELETE RESTRICT) can only be deactivated.
+model FulfillmentCenter {
+  id          String                  @id @default(cuid())
+  code        String                  @unique
+  address     String
+  postalCode  String                  @map("postal_code")
+  active      Boolean                 @default(true)
+  source      FulfillmentCenterSource @default(MANUAL)
+  importId    String?                 @map("import_id")
+  import      FulfillmentCenterImport? @relation(fields: [importId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  createdById String?                 @map("created_by_id")
+  createdBy   User?                   @relation("FulfillmentCenterCreatedBy", fields: [createdById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  updatedById String?                 @map("updated_by_id")
+  updatedBy   User?                   @relation("FulfillmentCenterUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  createdAt   DateTime                @default(now()) @map("created_at")
+  updatedAt   DateTime                @updatedAt @map("updated_at")
+
+  @@index([active, code])
+  @@index([importId])
+  @@map("fulfillment_centers")
+}
+
+/// One uploaded Warehouse List workbook. The original bytes are preserved under
+/// storage by SHA-256; confirmation inserts only the rows classified NEW.
+model FulfillmentCenterImport {
+  id                String                        @id @default(cuid())
+  originalFilename  String                        @map("original_filename")
+  storedPath        String                        @map("stored_path")
+  fileSha256        String                        @map("file_sha256")
+  fileSizeBytes     BigInt                        @map("file_size_bytes")
+  status            FulfillmentCenterImportStatus @default(PREVIEWED)
+  sourceRows        Json                          @map("source_rows")
+  rowCount          Int                           @default(0) @map("row_count")
+  newCount          Int                           @default(0) @map("new_count")
+  sameCount         Int                           @default(0) @map("same_count")
+  conflictCount     Int                           @default(0) @map("conflict_count")
+  invalidCount      Int                           @default(0) @map("invalid_count")
+  createdCount      Int                           @default(0) @map("created_count")
+  uploadedById      String?                       @map("uploaded_by_id")
+  uploadedBy        User?                         @relation("FulfillmentCenterImportUploadedBy", fields: [uploadedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  confirmedById     String?                       @map("confirmed_by_id")
+  confirmedBy       User?                         @relation("FulfillmentCenterImportConfirmedBy", fields: [confirmedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  confirmedAt       DateTime?                     @map("confirmed_at")
+  fulfillmentCenters FulfillmentCenter[]
+  auditEvents       FulfillmentCenterAuditEvent[]
+  createdAt         DateTime                      @default(now()) @map("created_at")
+  updatedAt         DateTime                      @updatedAt @map("updated_at")
+
+  @@index([fileSha256, status])
+  @@index([createdAt])
+  @@map("fulfillment_center_imports")
+}
+
+/// Append-only audit of Warehouse List changes. fulfillmentCenterId has no
+/// foreign key so the history of a deleted row stays readable.
+model FulfillmentCenterAuditEvent {
+  id                   String                          @id @default(cuid())
+  eventCode            FulfillmentCenterAuditEventCode @map("event_code")
+  fulfillmentCenterId  String?                         @map("fulfillment_center_id")
+  codeSnapshot         String?                         @map("code_snapshot")
+  importId             String?                         @map("import_id")
+  import               FulfillmentCenterImport?        @relation(fields: [importId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  before               Json?
+  after                Json?
+  actorUserId          String?                         @map("actor_user_id")
+  actorUser            User?                           @relation("FulfillmentCenterAuditActor", fields: [actorUserId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  actorDisplaySnapshot String                          @map("actor_display_snapshot")
+  occurredAt           DateTime                        @default(now()) @map("occurred_at")
+
+  @@index([fulfillmentCenterId, occurredAt])
+  @@index([importId])
+  @@index([actorUserId, occurredAt])
+  @@index([occurredAt])
+  @@map("fulfillment_center_audit_events")
 }

@@ -111,4 +111,8 @@ export const ROUTE_PERMISSIONS = {
     train: [PERMISSIONS.parserProfiles.train],
     approve: [PERMISSIONS.parserProfiles.approve],
   },
+  fulfillmentCenters: {
+    read: [PERMISSIONS.podWarehouse.read],
+    manage: [PERMISSIONS.podWarehouse.manage],
+  },
 } as const;

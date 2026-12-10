@@ -15,6 +15,7 @@ import { createTranslator, type Translator } from "@/lib/i18n/translator";
 import {
   ATTENDANCE_READ_PERMISSION,
   INVENTORY_READ_PERMISSION,
+  POD_WAREHOUSE_READ_PERMISSION,
   UNLOADING_SUMMARY_READ_PERMISSION,
   UNLOADING_WAGE_READ_PERMISSION,
   canManageAccounts,
@@ -72,6 +73,11 @@ const navItems: PermissionAwareNavItem[] = [
       UNLOADING_WAGE_READ_PERMISSION,
       UNLOADING_SUMMARY_READ_PERMISSION,
     ],
+  },
+  {
+    href: "/pod",
+    label: "POD",
+    requiredPermissions: [POD_WAREHOUSE_READ_PERMISSION],
   },
   {
     href: "/work-hours",

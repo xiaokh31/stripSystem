@@ -28,6 +28,8 @@ export const SAME_TEXT_MESSAGE_KEYS = [
   "Bestar Service CCA",
   "English",
   "P5 Pilot Ready",
+  "POD",
+  "i18n.admin.permissionResource.pod",
   "SHA-256",
   "UTC",
   "中文",

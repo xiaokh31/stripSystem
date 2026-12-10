@@ -47,6 +47,11 @@ from worker_python.pod.layout_workbook import (
     LAYOUT_WORKBOOK_PATH,
     derive_layout_workbook,
 )
+from worker_python.pod.warehouse_list import (
+    WAREHOUSE_LIST_SHEET,
+    WarehouseListError,
+    read_warehouse_list,
+)
 from worker_python.reports import write_excel_report
 from worker_python.task_reports import record_from_detection, record_from_parsed_result
 from worker_python.time_utils import operational_now
@@ -389,6 +394,34 @@ def pod_render(
                 "xlsx": {"path": str(xlsx), "sha256": rendered.xlsx_sha256, "sizeBytes": len(rendered.xlsx)},
             },
             sort_keys=True,
+        )
+    )
+
+
+FC_WAREHOUSE_LIST_EXIT_CODE = 66
+
+
+@app.command("fc-warehouse-list-read")
+def fc_warehouse_list_read(
+    file: Path = typer.Option(
+        ...,
+        "--file",
+        file_okay=True,
+        dir_okay=False,
+        help="Uploaded .xlsx workbook containing a 'Warehouse List' sheet.",
+    ),
+) -> None:
+    """Read raw Warehouse#/Address rows for the Fulfillment Center import preview."""
+    try:
+        rows = read_warehouse_list(file)
+    except WarehouseListError as exc:
+        typer.echo(json.dumps(exc.to_dict(), sort_keys=True))
+        raise typer.Exit(code=FC_WAREHOUSE_LIST_EXIT_CODE) from None
+    typer.echo(
+        json.dumps(
+            {"rows": [row.to_dict() for row in rows], "sheet": WAREHOUSE_LIST_SHEET, "status": "OK"},
+            sort_keys=True,
+            ensure_ascii=False,
         )
     )
 

@@ -2683,6 +2683,150 @@ export const enMessages = {
     "Identity check expired. Sign in again to continue.",
   "Camera permission was denied or unavailable. Use a scanner or manual input.":
     "Camera permission was denied or unavailable. Use a scanner or manual input.",
+  "POD":
+    "POD",
+  "i18n.admin.permissionResource.pod":
+    "POD",
+  "i18n.admin.permissionResource.podWarehouse":
+    "POD Warehouse List",
+  "i18n.pod.warehouseList.title":
+    "Warehouse List",
+  "i18n.pod.warehouseList.description":
+    "Amazon Fulfillment Centers offered when a POD's Fulfillment Center is chosen. Inactive entries are not offered for new PODs but stay readable for saved PODs.",
+  "i18n.pod.warehouseList.searchLabel":
+    "Search code or address",
+  "i18n.pod.warehouseList.searchAction":
+    "Search",
+  "i18n.pod.warehouseList.add":
+    "Add Fulfillment Center",
+  "i18n.pod.warehouseList.import":
+    "Import Warehouse List",
+  "i18n.pod.warehouseList.readOnly":
+    "You can view the Warehouse List. Changes need the Warehouse List manage permission.",
+  "i18n.pod.warehouseList.count":
+    "{count} Fulfillment Centers",
+  "i18n.pod.warehouseList.empty":
+    "No Fulfillment Centers yet. Add one or import the Warehouse List.",
+  "i18n.pod.warehouseList.noMatches":
+    "No Fulfillment Centers match these filters.",
+  "i18n.pod.warehouseList.tableLabel":
+    "Fulfillment Centers",
+  "i18n.pod.warehouseList.address":
+    "Address",
+  "i18n.pod.warehouseList.postalCode":
+    "Postal code",
+  "i18n.pod.warehouseList.printAddress":
+    "POD print address:",
+  "i18n.pod.warehouseList.sourceManual":
+    "Manual",
+  "i18n.pod.warehouseList.sourceImport":
+    "Imported",
+  "i18n.pod.warehouseList.deactivate":
+    "Deactivate",
+  "i18n.pod.warehouseList.activate":
+    "Activate",
+  "i18n.pod.warehouseList.confirmDelete":
+    "Delete {code}? Only Fulfillment Centers that no POD uses can be deleted. The deletion is audited.",
+  "i18n.pod.warehouseList.confirmDeactivate":
+    "Deactivate {code}? It will no longer be offered for new PODs.",
+  "i18n.pod.warehouseList.saved":
+    "{code} saved.",
+  "i18n.pod.warehouseList.deleted":
+    "{code} deleted.",
+  "i18n.pod.warehouseList.deactivated":
+    "{code} deactivated.",
+  "i18n.pod.warehouseList.activated":
+    "{code} activated.",
+  "i18n.pod.warehouseList.createTitle":
+    "New Fulfillment Center",
+  "i18n.pod.warehouseList.editTitle":
+    "Edit Fulfillment Center",
+  "i18n.pod.warehouseList.codeHint":
+    "2–10 letters or digits, saved in upper case.",
+  "i18n.pod.warehouseList.addressHint":
+    "The POD prints “CODE, address”. The postal code is added only when the address does not already end with one.",
+  "i18n.pod.warehouseList.postalCodeHint":
+    "Canadian format, for example T5J 0N3.",
+  "i18n.pod.warehouseList.loadFailed":
+    "The Warehouse List could not be loaded.",
+  "i18n.pod.warehouseList.error.addressInvalid":
+    "Address is required and can have up to 200 characters.",
+  "i18n.pod.warehouseList.error.codeDuplicate":
+    "A Fulfillment Center with this code already exists, including inactive entries.",
+  "i18n.pod.warehouseList.error.codeInvalid":
+    "Code must be 2–10 letters or digits.",
+  "i18n.pod.warehouseList.error.importFileInvalid":
+    "Only .xlsx workbooks can be imported.",
+  "i18n.pod.warehouseList.error.importFileRequired":
+    "Choose an .xlsx workbook first.",
+  "i18n.pod.warehouseList.error.importMacroRejected":
+    "Macro-enabled workbooks are rejected.",
+  "i18n.pod.warehouseList.error.importSheetInvalid":
+    "The workbook needs a “Warehouse List” sheet with the Warehouse# and Address headers.",
+  "i18n.pod.warehouseList.error.importStalePreview":
+    "The Warehouse List changed while confirming. Upload the file again to refresh the preview.",
+  "i18n.pod.warehouseList.error.importTooManyRows":
+    "The Warehouse List sheet has too many rows.",
+  "i18n.pod.warehouseList.error.inUse":
+    "A POD uses this Fulfillment Center, so it cannot be deleted. Deactivate it instead.",
+  "i18n.pod.warehouseList.error.notFound":
+    "This Fulfillment Center no longer exists. Search again to refresh the list.",
+  "i18n.pod.warehouseList.error.postalCodeInvalid":
+    "Postal code must be a valid Canadian postal code, for example T5J 0N3.",
+  "i18n.pod.warehouseList.error.requestFailed":
+    "The request failed. Try again.",
+  "i18n.pod.warehouseList.importTitle":
+    "Import Warehouse List",
+  "i18n.pod.warehouseList.importDescription":
+    "Upload the office POD workbook (.xlsx). Only the “Warehouse List” sheet is read, and nothing is saved until you confirm. The import only adds new entries; it never changes or deletes existing ones.",
+  "i18n.pod.warehouseList.importFile":
+    "Workbook (.xlsx)",
+  "i18n.pod.warehouseList.previewAction":
+    "Preview import",
+  "i18n.pod.warehouseList.previewing":
+    "Reading workbook…",
+  "i18n.pod.warehouseList.confirming":
+    "Confirming import…",
+  "i18n.pod.warehouseList.importSummary":
+    "{rows} rows: {new} new, {same} unchanged, {conflict} conflicts, {invalid} invalid.",
+  "i18n.pod.warehouseList.confirmImport":
+    "Confirm and add {count} new entries",
+  "i18n.pod.warehouseList.importNothingNew":
+    "There are no new entries to add.",
+  "i18n.pod.warehouseList.importConfirmed":
+    "Import confirmed: {count} Fulfillment Centers added.",
+  "i18n.pod.warehouseList.importAlreadyConfirmed":
+    "This import was already confirmed. No entries were added again.",
+  "i18n.pod.warehouseList.importTableLabel":
+    "Import preview rows",
+  "i18n.pod.warehouseList.row":
+    "Row",
+  "i18n.pod.warehouseList.result":
+    "Result",
+  "i18n.pod.warehouseList.rowStatus.new":
+    "New",
+  "i18n.pod.warehouseList.rowStatus.same":
+    "Unchanged, skipped",
+  "i18n.pod.warehouseList.rowStatus.conflict":
+    "Conflict, not overwritten",
+  "i18n.pod.warehouseList.rowStatus.invalid":
+    "Invalid",
+  "i18n.pod.warehouseList.rowResult.new":
+    "Will be added.",
+  "i18n.pod.warehouseList.rowResult.same":
+    "Same as the existing entry.",
+  "i18n.pod.warehouseList.rowResult.conflict":
+    "Differs from the existing entry. Fix it by hand if needed.",
+  "i18n.pod.warehouseList.rowResult.postalCodeInvalid":
+    "No valid postal code at the end of the address. Add this entry by hand.",
+  "i18n.pod.warehouseList.rowResult.codeInvalid":
+    "Code must be 2–10 letters or digits.",
+  "i18n.pod.warehouseList.rowResult.addressInvalid":
+    "Address is missing or longer than 200 characters.",
+  "i18n.pod.warehouseList.rowResult.duplicateInFile":
+    "This code appears earlier in the same file.",
+  "i18n.pod.warehouseList.rowResult.unknown":
+    "Not imported.",
 } as const;
 
 export type MessageKey = keyof typeof enMessages;

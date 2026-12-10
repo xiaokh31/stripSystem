@@ -3293,6 +3293,157 @@ export function uploadAttendanceImportFile(
   );
 }
 
+// AMZ-POD-04 Fulfillment Center Warehouse List.
+export type FulfillmentCenterStatusFilter = "active" | "all" | "inactive";
+
+export interface FulfillmentCenterResponse {
+  id: string;
+  code: string;
+  address: string;
+  postalCode: string;
+  printAddress: string;
+  active: boolean;
+  source: "IMPORT" | "MANUAL" | string;
+  importId: string | null;
+  createdById: string | null;
+  updatedById: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface FulfillmentCenterListResponse {
+  items: FulfillmentCenterResponse[];
+  total: number;
+}
+
+export interface FulfillmentCenterInput {
+  code: string;
+  address: string;
+  postalCode: string;
+}
+
+export type FulfillmentCenterImportRowStatus =
+  | "CONFLICT"
+  | "INVALID"
+  | "NEW"
+  | "SAME";
+
+export interface FulfillmentCenterImportPreviewRow {
+  rowNo: number;
+  code: string;
+  address: string;
+  postalCode: string | null;
+  status: FulfillmentCenterImportRowStatus;
+  resultCode: string;
+  existingId: string | null;
+}
+
+export interface FulfillmentCenterImportResultRow {
+  rowNo: number;
+  code: string;
+  status: FulfillmentCenterImportRowStatus;
+  resultCode: string;
+}
+
+export interface FulfillmentCenterImportResponse {
+  id: string;
+  status: "CONFIRMED" | "PREVIEWED";
+  originalFilename: string;
+  fileSha256: string;
+  fileSizeBytes: number;
+  counts: {
+    rowCount: number;
+    newCount: number;
+    sameCount: number;
+    conflictCount: number;
+    invalidCount: number;
+  };
+  createdCount: number;
+  createdCodes: string[];
+  previewRows: FulfillmentCenterImportPreviewRow[];
+  resultRows: FulfillmentCenterImportResultRow[];
+  alreadyConfirmed: boolean;
+  confirmedAt: string | null;
+  createdAt: string;
+}
+
+export function listFulfillmentCenters(
+  filters: { q?: string; status?: FulfillmentCenterStatusFilter } = {},
+  options: ApiClientOptions = {},
+): Promise<FulfillmentCenterListResponse> {
+  const params = new URLSearchParams();
+  appendQueryParam(params, "q", filters.q?.trim() || undefined);
+  appendQueryParam(params, "status", filters.status);
+  const query = params.toString();
+  return createApiClient(options).get<FulfillmentCenterListResponse>(
+    `/fulfillment-centers${query ? `?${query}` : ""}`,
+  );
+}
+
+export function createFulfillmentCenter(
+  body: FulfillmentCenterInput,
+  options: ApiClientOptions = {},
+): Promise<FulfillmentCenterResponse> {
+  return createApiClient(options).post<FulfillmentCenterResponse>(
+    "/fulfillment-centers",
+    { ...body },
+  );
+}
+
+export function updateFulfillmentCenter(
+  id: string,
+  body: Partial<FulfillmentCenterInput>,
+  options: ApiClientOptions = {},
+): Promise<FulfillmentCenterResponse> {
+  return createApiClient(options).patch<FulfillmentCenterResponse>(
+    `/fulfillment-centers/${encodeURIComponent(id)}`,
+    { ...body },
+  );
+}
+
+export function setFulfillmentCenterActive(
+  id: string,
+  active: boolean,
+  options: ApiClientOptions = {},
+): Promise<FulfillmentCenterResponse> {
+  return createApiClient(options).post<FulfillmentCenterResponse>(
+    `/fulfillment-centers/${encodeURIComponent(id)}/${active ? "activate" : "deactivate"}`,
+  );
+}
+
+export function deleteFulfillmentCenter(
+  id: string,
+  options: ApiClientOptions = {},
+): Promise<{ id: string; code: string; deleted: true }> {
+  return createApiClient(options).delete<{
+    id: string;
+    code: string;
+    deleted: true;
+  }>(`/fulfillment-centers/${encodeURIComponent(id)}`);
+}
+
+export function previewFulfillmentCenterImport(
+  file: File,
+  options: UploadImportFileOptions = {},
+): Promise<FulfillmentCenterImportResponse> {
+  const formData = new FormData();
+  formData.append("file", file);
+  return uploadFormData<FulfillmentCenterImportResponse>(
+    "/fulfillment-centers/imports",
+    formData,
+    options,
+  );
+}
+
+export function confirmFulfillmentCenterImport(
+  importId: string,
+  options: ApiClientOptions = {},
+): Promise<FulfillmentCenterImportResponse> {
+  return createApiClient(options).post<FulfillmentCenterImportResponse>(
+    `/fulfillment-centers/imports/${encodeURIComponent(importId)}/confirm`,
+  );
+}
+
 export class ApiClient {
   private readonly authToken: string | null;
   private readonly baseUrl: string;

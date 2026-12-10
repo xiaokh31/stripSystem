@@ -218,3 +218,14 @@ export function canDecideParserProfileReviews(
 export function canApproveParserProfiles(user: AuthUserResponse | null): boolean {
   return hasPermission(user, PARSER_PROFILES_APPROVE_PERMISSION);
 }
+
+export const POD_WAREHOUSE_READ_PERMISSION = "pod.warehouse.read";
+export const POD_WAREHOUSE_MANAGE_PERMISSION = "pod.warehouse.manage";
+
+export function canReadPodWarehouses(user: AuthUserResponse | null): boolean {
+  return hasPermission(user, POD_WAREHOUSE_READ_PERMISSION);
+}
+
+export function canManagePodWarehouses(user: AuthUserResponse | null): boolean {
+  return hasPermission(user, POD_WAREHOUSE_MANAGE_PERMISSION);
+}

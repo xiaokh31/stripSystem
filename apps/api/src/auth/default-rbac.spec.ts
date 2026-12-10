@@ -69,6 +69,8 @@ describe('default RBAC seed data', () => {
         PERMISSIONS.parserProfiles.read,
         PERMISSIONS.parserProfiles.train,
         PERMISSIONS.parserProfiles.review,
+        PERMISSIONS.podWarehouse.read,
+        PERMISSIONS.podWarehouse.manage,
       ]),
     );
     expect(officePermissions.has(PERMISSIONS.users.manage)).toBe(false);
@@ -138,6 +140,7 @@ describe('default RBAC seed data', () => {
         PERMISSIONS.unloadingWage.settle,
         PERMISSIONS.unloadingSummary.read,
         PERMISSIONS.unloadingSummary.export,
+        PERMISSIONS.podWarehouse.read,
       ]),
     );
     expect(hasAnyAttendancePermission(warehouseManagerPermissions)).toBe(false);
@@ -168,7 +171,30 @@ describe('default RBAC seed data', () => {
       new Set(),
     );
   });
+
+  it('grants Warehouse List permissions additively: manage to ADMIN/OFFICE, read to WAREHOUSE_MANAGER', () => {
+    const both = new Set([
+      PERMISSIONS.podWarehouse.read,
+      PERMISSIONS.podWarehouse.manage,
+    ]);
+    expect(podWarehousePermissions(ROLE_CODES.admin)).toEqual(both);
+    expect(podWarehousePermissions(ROLE_CODES.office)).toEqual(both);
+    expect(podWarehousePermissions(ROLE_CODES.warehouseManager)).toEqual(
+      new Set([PERMISSIONS.podWarehouse.read]),
+    );
+    expect(podWarehousePermissions(ROLE_CODES.warehouse)).toEqual(new Set());
+    expect(podWarehousePermissions(ROLE_CODES.hrManager)).toEqual(new Set());
+    expect(podWarehousePermissions(ROLE_CODES.system)).toEqual(new Set());
+  });
 });
+
+function podWarehousePermissions(roleCode: string): Set<string> {
+  return new Set(
+    DEFAULT_ROLE_PERMISSION_CODES[
+      roleCode as keyof typeof DEFAULT_ROLE_PERMISSION_CODES
+    ].filter((permission) => permission.startsWith('pod.warehouse.')),
+  );
+}
 
 function parserProfilePermissions(roleCode: string): Set<string> {
   return new Set(

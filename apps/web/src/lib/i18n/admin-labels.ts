@@ -10,6 +10,8 @@ const permissionResourceKeys: Record<string, MessageKey> = {
   labels: "i18n.admin.permissionResource.labels",
   load_jobs: "i18n.admin.permissionResource.loadJobs",
   parser_profiles: "i18n.admin.permissionResource.parserProfiles",
+  pod: "i18n.admin.permissionResource.pod",
+  "pod.warehouse": "i18n.admin.permissionResource.podWarehouse",
   reports: "i18n.admin.permissionResource.reports",
   roles: "i18n.admin.permissionResource.roles",
   scan: "i18n.admin.permissionResource.scan",
@@ -60,7 +62,14 @@ export function permissionDescriptionLabel(
     return t("i18n.admin.permissionScanCreate");
   }
 
-  const [resource, action] = code?.trim().split(".") ?? [];
+  const parts = code?.trim().split(".") ?? [];
+  // Three-part codes such as pod.warehouse.read name a sub-resource.
+  const resource =
+    parts.length === 3 && permissionResourceKeys[`${parts[0]}.${parts[1]}`]
+      ? `${parts[0]}.${parts[1]}`
+      : parts[0];
+  const action =
+    parts.length === 3 && (resource ?? "").includes(".") ? parts[2] : parts[1];
   const resourceKey = permissionResourceKeys[resource ?? ""];
   const actionKey = permissionActionKeys[action ?? ""];
 

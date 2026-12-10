@@ -81,6 +81,10 @@ export const PERMISSIONS = {
     review: 'parser_profiles.review',
     approve: 'parser_profiles.approve',
   },
+  podWarehouse: {
+    read: 'pod.warehouse.read',
+    manage: 'pod.warehouse.manage',
+  },
 } as const;
 
 export type PermissionCode = LeafValues<typeof PERMISSIONS>;

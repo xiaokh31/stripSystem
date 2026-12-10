@@ -332,6 +332,8 @@ test("rendered web modules import an explicit translator", () => {
     "src/app/admin/page.tsx",
     // This route is an exact alias of the localized parser-profile detail page.
     "src/app/parser-profiles/[id]/review/page.tsx",
+    // Redirect-only POD menu entry (renders nothing), like src/app/admin/page.tsx.
+    "src/app/pod/page.tsx",
     "src/app/reports/inventory/page.tsx",
   ]);
   const files = renderedSourceFiles();

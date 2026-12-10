@@ -2483,4 +2483,148 @@ export const zhMessages = {
     "身份验证已过期。请重新登录后继续。",
   "Camera permission was denied or unavailable. Use a scanner or manual input.":
     "摄像头权限被拒绝或不可用。请使用扫码枪或手工输入。",
+  "POD":
+    "POD",
+  "i18n.admin.permissionResource.pod":
+    "POD",
+  "i18n.admin.permissionResource.podWarehouse":
+    "POD 亚马逊仓库列表",
+  "i18n.pod.warehouseList.title":
+    "亚马逊仓库列表",
+  "i18n.pod.warehouseList.description":
+    "为 POD 选择亚马逊仓库时可选的仓库。停用的仓库不会出现在新 POD 的选择中，但已保存的 POD 仍可读取。",
+  "i18n.pod.warehouseList.searchLabel":
+    "搜索代码或地址",
+  "i18n.pod.warehouseList.searchAction":
+    "搜索",
+  "i18n.pod.warehouseList.add":
+    "新增亚马逊仓库",
+  "i18n.pod.warehouseList.import":
+    "导入仓库列表",
+  "i18n.pod.warehouseList.readOnly":
+    "你可以查看仓库列表。修改需要仓库列表管理权限。",
+  "i18n.pod.warehouseList.count":
+    "共 {count} 个亚马逊仓库",
+  "i18n.pod.warehouseList.empty":
+    "还没有亚马逊仓库。请新增或导入仓库列表。",
+  "i18n.pod.warehouseList.noMatches":
+    "没有符合筛选条件的亚马逊仓库。",
+  "i18n.pod.warehouseList.tableLabel":
+    "亚马逊仓库",
+  "i18n.pod.warehouseList.address":
+    "地址",
+  "i18n.pod.warehouseList.postalCode":
+    "邮编",
+  "i18n.pod.warehouseList.printAddress":
+    "POD 打印地址：",
+  "i18n.pod.warehouseList.sourceManual":
+    "手工录入",
+  "i18n.pod.warehouseList.sourceImport":
+    "导入",
+  "i18n.pod.warehouseList.deactivate":
+    "停用",
+  "i18n.pod.warehouseList.activate":
+    "启用",
+  "i18n.pod.warehouseList.confirmDelete":
+    "删除 {code}？只有没有被任何 POD 使用的仓库才能删除。删除会写入审计。",
+  "i18n.pod.warehouseList.confirmDeactivate":
+    "停用 {code}？停用后新 POD 不再提供该仓库。",
+  "i18n.pod.warehouseList.saved":
+    "{code} 已保存。",
+  "i18n.pod.warehouseList.deleted":
+    "{code} 已删除。",
+  "i18n.pod.warehouseList.deactivated":
+    "{code} 已停用。",
+  "i18n.pod.warehouseList.activated":
+    "{code} 已启用。",
+  "i18n.pod.warehouseList.createTitle":
+    "新增亚马逊仓库",
+  "i18n.pod.warehouseList.editTitle":
+    "编辑亚马逊仓库",
+  "i18n.pod.warehouseList.codeHint":
+    "2–10 位字母或数字，保存为大写。",
+  "i18n.pod.warehouseList.addressHint":
+    "POD 打印为“代码, 地址”。只有地址末尾没有邮编时才会追加邮编。",
+  "i18n.pod.warehouseList.postalCodeHint":
+    "加拿大邮编格式，例如 T5J 0N3。",
+  "i18n.pod.warehouseList.loadFailed":
+    "无法加载仓库列表。",
+  "i18n.pod.warehouseList.error.addressInvalid":
+    "地址必填，最多 200 个字符。",
+  "i18n.pod.warehouseList.error.codeDuplicate":
+    "该代码已存在（包括已停用的仓库）。",
+  "i18n.pod.warehouseList.error.codeInvalid":
+    "代码必须是 2–10 位字母或数字。",
+  "i18n.pod.warehouseList.error.importFileInvalid":
+    "只能导入 .xlsx 工作簿。",
+  "i18n.pod.warehouseList.error.importFileRequired":
+    "请先选择 .xlsx 工作簿。",
+  "i18n.pod.warehouseList.error.importMacroRejected":
+    "不接受含宏的工作簿。",
+  "i18n.pod.warehouseList.error.importSheetInvalid":
+    "工作簿需要名为“Warehouse List”的工作表，并包含 Warehouse# 和 Address 表头。",
+  "i18n.pod.warehouseList.error.importStalePreview":
+    "确认期间仓库列表已变化。请重新上传文件以刷新预览。",
+  "i18n.pod.warehouseList.error.importTooManyRows":
+    "Warehouse List 工作表的行数过多。",
+  "i18n.pod.warehouseList.error.inUse":
+    "该仓库已被 POD 使用，不能删除，请改为停用。",
+  "i18n.pod.warehouseList.error.notFound":
+    "该仓库已不存在。请重新搜索以刷新列表。",
+  "i18n.pod.warehouseList.error.postalCodeInvalid":
+    "邮编必须是有效的加拿大邮编，例如 T5J 0N3。",
+  "i18n.pod.warehouseList.error.requestFailed":
+    "请求失败，请重试。",
+  "i18n.pod.warehouseList.importTitle":
+    "导入仓库列表",
+  "i18n.pod.warehouseList.importDescription":
+    "上传办公室的 POD 工作簿（.xlsx）。系统只读取“Warehouse List”工作表，确认之前不会保存任何内容。导入只新增，不修改或删除已有记录。",
+  "i18n.pod.warehouseList.importFile":
+    "工作簿（.xlsx）",
+  "i18n.pod.warehouseList.previewAction":
+    "预览导入",
+  "i18n.pod.warehouseList.previewing":
+    "正在读取工作簿…",
+  "i18n.pod.warehouseList.confirming":
+    "正在确认导入…",
+  "i18n.pod.warehouseList.importSummary":
+    "共 {rows} 行：新增 {new}，相同 {same}，冲突 {conflict}，无效 {invalid}。",
+  "i18n.pod.warehouseList.confirmImport":
+    "确认并新增 {count} 条",
+  "i18n.pod.warehouseList.importNothingNew":
+    "没有可新增的记录。",
+  "i18n.pod.warehouseList.importConfirmed":
+    "导入已确认：新增 {count} 个亚马逊仓库。",
+  "i18n.pod.warehouseList.importAlreadyConfirmed":
+    "该导入已确认过，没有重复新增记录。",
+  "i18n.pod.warehouseList.importTableLabel":
+    "导入预览行",
+  "i18n.pod.warehouseList.row":
+    "行号",
+  "i18n.pod.warehouseList.result":
+    "结果",
+  "i18n.pod.warehouseList.rowStatus.new":
+    "新增",
+  "i18n.pod.warehouseList.rowStatus.same":
+    "相同，跳过",
+  "i18n.pod.warehouseList.rowStatus.conflict":
+    "冲突，未覆盖",
+  "i18n.pod.warehouseList.rowStatus.invalid":
+    "无效",
+  "i18n.pod.warehouseList.rowResult.new":
+    "将被新增。",
+  "i18n.pod.warehouseList.rowResult.same":
+    "与现有记录相同。",
+  "i18n.pod.warehouseList.rowResult.conflict":
+    "与现有记录不同，如需修改请手工处理。",
+  "i18n.pod.warehouseList.rowResult.postalCodeInvalid":
+    "地址末尾没有有效邮编，请导入后手工补录。",
+  "i18n.pod.warehouseList.rowResult.codeInvalid":
+    "代码必须是 2–10 位字母或数字。",
+  "i18n.pod.warehouseList.rowResult.addressInvalid":
+    "地址缺失或超过 200 个字符。",
+  "i18n.pod.warehouseList.rowResult.duplicateInFile":
+    "该代码在同一文件前面已出现。",
+  "i18n.pod.warehouseList.rowResult.unknown":
+    "未导入。",
 } satisfies Record<MessageKey, string>;
