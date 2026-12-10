@@ -22,6 +22,10 @@ HEADER_ALIASES = {
     "deliveryMethod": ("派送方式", "服务名称"),
     "note": ("备注", "特殊指令/备注", "内部备注"),
     "totalSkidCount": ("TOTAL SKID COUNT",),
+    # Shipment fields (AMZ-POD-01), same real-sample aliases as the built-in parser.
+    "fbaShipmentId": ("FBA NO.", "FBA", "扩展单号"),
+    "referenceNo": ("PO#", "PO NUMBER", "REFERENCE ID"),
+    "weightKg": ("重量", "实际重量(KG)"),
 }
 
 

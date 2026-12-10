@@ -4,172 +4,119 @@
 
 ## 交接元数据
 
-- Generated at: `2026-12-10T19:00:00Z`
-- Source: `claude-code product planning`
+- Generated at: `2026-12-10T21:30:00Z`
+- Source: `claude-code /bestar-task AMZ-POD-01`
 - Active route: **Route A** (new Windows production host, unchanged). Operators are still following
   `docs/runbooks/fresh-windows-production-host.md`; after that come the `PUBLIC-DEPLOY-04` and `PUBLIC-DEPLOY-02` field gates.
-- **Next development Task: `AMZ-POD-01`** (run it with `/bestar-task` in a fresh session). `POD-00`…`05` are ARCHIVED.
-  OCI line unchanged (`PUBLIC-DEPLOY-10` `ON_HOLD`).
+- **Task `AMZ-POD-01`: `DONE`.** **Next development Task: `AMZ-POD-02`** (fresh session, `/bestar-task AMZ-POD-02`).
+  `POD-00`…`05` are ARCHIVED. OCI line unchanged (`PUBLIC-DEPLOY-10` `ON_HOLD`).
 - Session: `not supervised`.
-- Git HEAD: `bd8d905`. The working tree was clean at the start; this session's planning edits are uncommitted.
+- Git HEAD: `6f3f197` (the 2026-12-10 planning edits are committed there). This session's changes are **uncommitted**.
 
 ## 现在在做什么
 
-Planning only, no code. The owner chose a new POD direction, and this session replaced the generic template-registry plan
-with an **Amazon Delivery Order** plan.
+`AMZ-POD-01` Shipment Line Fields Parser Contract is done. The authoritative contract is
+`docs/architecture/11-parsed-line-shipment-fields.md`, and there is a completion record at the end of the Task file.
 
-### Owner decisions (2026-12-10)
+### Owner decisions made in this session (2026-12-10)
 
-1. One POD = one Fulfillment Center (FC), and it may hold several containers.
-2. Pallet count is per container, taken from the container's final pallets for that FC. The default subtracts
-   pallets used on other non-voided PODs, and manual override is allowed (multi-batch shipments).
-3. Partial FBA selection is allowed. The same FBA on another non-voided POD gives a warning.
-4. FCs come from a manually maintained Warehouse List (code, address, postal code). Template:
-   `samples/templates/POD 模版.xlsx` (git-ignored).
-5. The printed time defaults to `MDT` and stays editable.
-6. The new plan replaces `POD-00`…`05`.
+1. Shipment warnings are stored **per line** in `lines[].shipmentWarnings` (`{code,rowNumber,field}`), **not** in the
+   top-level `warnings`. A missing Ref# must not turn an otherwise clean import into `WARNING`. `AMZ-POD-03` persists
+   them into `ContainerLine.shipment_warnings` (that Task file now says so).
+2. Every Amazon FC line has a PO#, and the POD Ref# is that PO# (headers `PO#` / `PO Number` / `Reference ID`).
 
-### Planning decisions made in this session (in `docs/product/08-…`)
+### What was implemented
 
-- Each revision outputs a US Letter PDF (official print) **and** an editable `.xlsx` (owner decision 2026-12-10).
-  The xlsx comes from a sanitized layout workbook tracked in Git (created in `AMZ-POD-02`), not from the original
-  template, which has external links and pasted images. Edits made in Excel are not synced back to the system.
-- The `YEG2-2` carrier layout is out of scope.
-- A container must have Unloading Completion before it can be added.
+- New `worker_python/parser/shipment_fields.py` holds the shared rules: FBA normalization, placeholders `""`, `/`, `-`,
+  `无`, the FC-row predicate `^(CA-)?[A-Z]{3}[0-9]$` and the warning codes.
+- New line fields `fbaShipmentId`, `referenceNo`, `weightKg` and `shipmentWarnings`:
+  - `unloading_plan_cn.py` fills them for all three real layouts. The FBA comes from `扩展单号` in the SMCU1012780
+    layout, never from `客户单号`.
+  - `bestar_receiving.py` always outputs null, with no warnings.
+  - Parser profiles accept them as optional canonical fields. Undeclared means null, so old versions are unchanged.
+  - Header suggestions offer the aliases.
+- Codes: `FBA_MISSING`, `FBA_MULTIPLE_IN_CELL`, `FBA_TEXT_TRIMMED`, `FBA_FORMAT_INVALID`, `REFERENCE_MISSING`,
+  `WEIGHT_MISSING` and `WEIGHT_INVALID`. Their en/zh copy is under `i18n.parserIssue.*`, mapped in import detail,
+  container detail and parser review.
+- The legacy fields (`fbaNo`, `poNumber`, `weight`), destinations, summaries, top-level warnings and `parserVersion`
+  are unchanged. This is pinned by pre-change SHA-256 digests of all 27 real CN samples.
 
-### Changed files (this session, uncommitted)
+### Changed files (uncommitted)
 
-- New: `docs/product/08-amazon-pod-delivery-order.md`, and `prompts/tasks/AMZ-POD-01`…`07` (7 files).
-- `.gitignore`: whitelist lines for `AMZ-POD-*` and product doc 08.
-- `POD-00`…`05`: an ARCHIVED header was added. `docs/product/06-…` is marked superseded.
-- `prompts/tasks/OPEN-FUNCTIONS-20260707Task Index.md`: a 2026-12-10 entry was added and the old queue items were marked
-  archived.
-- `docs/reports/project-completion-status.html`: the POD rows are now archived, and a new AMZ-POD section was added.
-- `CONTEXT.md`: new terms Amazon POD, Fulfillment Center, FBA Shipment ID and POD Pallet Override.
+- Worker:
+  - `apps/worker-python/src/worker_python/parser/{shipment_fields.py (new),unloading_plan_cn.py,bestar_receiving.py}`
+  - `apps/worker-python/src/worker_python/parser_profiles/{contracts,mapping,suggestions}.py`
+  - `apps/worker-python/tests/unit/test_shipment_line_fields.py` (new)
+- Web:
+  - `apps/web/src/lib/i18n/locales/{en,zh}.ts`
+  - `apps/web/src/components/{imports/import-detail-flow,containers/container-detail-flow,parser-profiles/parser-profile-review-labels}.ts`
+  - `apps/web/tests/import-detail-flow.test.ts`
+- Docs:
+  - `docs/architecture/11-parsed-line-shipment-fields.md` (new, whitelisted in `.gitignore`)
+  - `docs/architecture/03-worker-contracts.md` (local-only file, pointer added)
+- Task, index and report:
+  - `prompts/tasks/AMZ-POD-01…` (DONE)
+  - `prompts/tasks/AMZ-POD-03…` (shipment warnings source note)
+  - `prompts/tasks/OPEN-FUNCTIONS-20260707Task Index.md`
+  - `docs/reports/project-completion-status.html`
 - `HANDOFF.md`
 
-### Tests actually run
+### Tests actually run (Docker)
 
-- `git diff --check`. No application tests were run, because no code changed.
-- The template was inspected read-only through `openpyxl` in the worker container.
-
-### Open questions (non-blocking; defaults are in product doc 08)
-
-- Weight is assumed to be kg.
-- `WAREHOUSE_MANAGER` is assumed to get read and print access only.
-- (Decided) The template's 28 Warehouse List rows are imported once through an audited
-  upload → preview → confirm flow in `AMZ-POD-04`, not through a seed. 2 of the 28 addresses have no postal code;
-  they are flagged and completed by hand.
-
-### Deferred requirement: AI-assisted parsing (owner decision 2026-12-10)
-
-- **Deferred until the AMZ-POD line is finished.** Do not plan or build it before then.
-- Owner requirements for the future plan:
-  - Build a provider-agnostic AI parsing **interface** with an on/off switch.
-  - The owner may later deploy a **local Qwen model** for office-document work, so the design must not lock in one
-    cloud vendor.
-- Constraints for the future `/bestar-plan`:
-  - Fit ADR 0004: the AI only proposes a parser-profile mapping, and a human approves it.
-  - The AI must not write business data directly.
-  - The switch defaults to off. With the switch off or the AI unavailable, the current manual flow is unchanged.
-  - Secrets stay in `.env` only.
-
-## 已完成（2026-12-09 上一会话，已提交）
-
-- New `docs/runbooks/fresh-windows-production-host.md` (zh), with `.gitignore` whitelist line:
-  - Steps 0–3: install WSL 2, Docker Desktop, Git Bash and jq; clone; copy the report templates before the first build.
-  - Steps 4–5: LAN baseline with `--env-file .env`. `POSTGRES_PORT` and `REDIS_PORT` are bound to `127.0.0.1`. Seed the
-    admin through prompts. Firewall allows only the LAN CIDR. Record the Docker `docker_default` subnet for
-    `TRUSTED_PROXY_CIDRS`.
-  - Steps 6–10: stop the old host, then refresh the Tunnel token. Write the token file and set its NTFS ACL with
-    `icacls`. Set the phase-2 `.env`, run `cloudflare-tunnel-local.sh preflight` and `start`, then check Access and the
-    cache rule.
-  - Steps 11–13: acceptance, backups, daily operations and `update-production.cmd`.
-- `docs/runbooks/production-deployment-beginner-guide.md` fixes:
-  - Every compose command now uses `--env-file .env`; the bare single-file form caused `P1000` on a fresh volume.
-  - Windows updates use `update-production.cmd`.
-  - Templates must be present before the build (`COPY samples samples`).
-  - The timezone note no longer says MDT/MST switching.
-  - Added jq, Docker Desktop autostart, Git Bash instead of System32 `bash.exe`, a CIDR-scoped firewall rule, the
-    loopback DB/Redis ports and hex secrets.
-  - Admin seed now uses prompts, and the guide explains old-host and token handling when a host is replaced.
-- Sweep for the same bug class: every bare `docker compose -f infra/docker/compose.local.yml` now has `--env-file .env`.
-  - `deploy-windows.md` and `deploy-linux.md` also got:
-    - a command-rule callout;
-    - loopback DB/Redis ports, the timezone fix, `POSTGRES_PASSWORD` first-init-only, and a template-before-build
-      note;
-    - "clone with Git" wording;
-    - (Windows only) Git Bash as the recommended shell.
-  - Production runbooks also got a callout saying a Tunnel host must add the public and tunnel overlays:
-    `account-role-permission-management`, `backup-restore`, `current-generated-artifact-production-repair`,
-    `pilot-data-cleanup-archive`, `pilot-run-checklist`, `warehouse-operator-manual`, `upload-filename-repair`,
-    `monitoring-alerting-siem`, `database-migrations` and `external-ip-domain-access.html`.
-  - Left as-is on purpose:
-    - historical `docs/reports/*`;
-    - dev-only runbooks: `local-deployment`, `native-scan-app-*`, `work-hours-settlement-regression`;
-    - the intentional "wrong command" examples in `production-startup-troubleshooting.md`, `cloud-oci-deployment.md` and
-      the beginner guide.
-
-### Changed files (2026-12-09 session, committed)
-
-- `HANDOFF.md`
-- `.gitignore`
-- `docs/runbooks/production-deployment-beginner-guide.md`
-- `docs/runbooks/fresh-windows-production-host.md` (new)
-- `docs/runbooks/{deploy-windows,deploy-linux,account-role-permission-management,backup-restore,current-generated-artifact-production-repair,pilot-data-cleanup-archive,pilot-run-checklist,warehouse-operator-manual,upload-filename-repair,monitoring-alerting-siem,database-migrations}.md`
-- `docs/runbooks/external-ip-domain-access.html`
-
-### Tests actually run
-
-- (2026-12-09) `git diff --check` was clean. No application tests were run.
-- The runbook commands were checked against `compose.local.yml`, `compose.public.yml`, `compose.cloudflare-tunnel.yml`,
-  `scripts/cloudflare-tunnel-local.sh`, `scripts/verify-windows-secret-file-acl.ps1`, `scripts/update-production.ps1` and
-  `scripts/healthcheck.sh`. They have **not** been executed on a Windows host.
+- Worker:
+  - `uv run pytest` → 331 passed.
+  - `ruff check` on the changed files → clean.
+  - `mypy --ignore-missing-imports` on `shipment_fields.py`, `mapping.py` and `contracts.py` → clean.
+- Web: `pnpm --filter web lint`, `typecheck` and `test` → 300 passed, including i18n catalog parity and the new code test.
+- API tests: not run. No API code changed, and the parsed JSON change is additive (new keys per line).
+- Red state was confirmed before implementing: the new test module failed on import.
+- `git diff --check` was clean.
 
 ## 卡在哪里
 
-- Remaining implementation: the Amazon POD line `AMZ-POD-01`…`07` (all `OPEN`, in order).
+- Remaining implementation: `AMZ-POD-02`…`07` (all `OPEN`, in order).
 - External, in order (operators, new Windows host):
   1. Follow `fresh-windows-production-host.md` through step 11.
   2. Close the `PUBLIC-DEPLOY-04` field gates (report `docs/reports/public-deploy-04-dual-origin-login-verification.md`).
   3. Close the remaining `PUBLIC-DEPLOY-02` gates.
-- Blockers: none in the repository.
-- Doc follow-up: none known. The bare single-file form remains only in the dev, historical and "wrong example" places
-  listed above.
+- Blockers: none.
 
 ## 下一步
 
-- Development: run `/bestar-task AMZ-POD-01` in a fresh session (Shipment Line Fields Parser Contract).
-- AI-assisted parsing is deferred until AMZ-POD is done (see the deferred requirement above).
-- Operations: the operator runs the new-host runbook. An agent session only helps troubleshoot and records redacted evidence.
+- Development: run `/bestar-task AMZ-POD-02` in a fresh session (Delivery Order layout contract, plus the PDF and Excel
+  renderer).
+- Deferred (owner, 2026-12-10): AI-assisted parsing, after the AMZ-POD line is done.
+  - Build a provider-agnostic interface with an on/off switch that defaults to off.
+  - A local Qwen model may be used later.
+  - It must follow ADR 0004: the AI only proposes a parser-profile draft, and a human approves it. The AI never writes
+    business data directly.
+  - Secrets stay in `.env`.
+- Operations: the operator runs the new-host runbook. Agent sessions only help troubleshoot.
 
 ## 不要再踩的坑
 
-- On the new host, the first `up` must include `--env-file .env`. Otherwise the volume is initialized with the dev
-  password and later starts fail with `P1000`. Never fix that with `down -v` or by resetting the password.
-- `samples/templates/卸柜报告-En.xlsx` is not in Git and is baked in at build time. It must be copied in before the first
-  build.
-- Two `cloudflared` connectors on one Tunnel would split writes. Stop the old host and refresh the token first.
-- After the switch to public mode, LAN users must use exactly `http://<LAN-IP>/`; `localhost:80` no longer listens.
-- Do not execute `PUBLIC-DEPLOY-10` (`ON_HOLD`) or `03`. Do not "fix" UTC-6 back to MST.
-- Never print `.env`, tokens, the real domain or IPs.
-- Do not execute archived `POD-00`…`05`. Never commit `samples/pods/*` or `samples/templates/POD 模版.xlsx`, and never
-  copy real FBA, Ref#, ISA or container numbers into tracked files. Use synthetic, clearly labelled values in fixtures.
+- Never put shipment warnings back into the top-level `warnings`; that flips import status (owner decision).
+- `客户单号` is not an FBA source. `fbaNo` keeps its legacy meaning; POD code must use `fbaShipmentId`.
+- One real sample uses destination `CA-YYC4`. `AMZ-POD-05` FC matching against the Warehouse List must handle the prefix.
+- Never commit `samples/pods/*` or `samples/templates/POD 模版.xlsx`, or copy real FBA, Ref#, ISA or container numbers into
+  tracked files. Tests use counts, row numbers and hashes; boundary fixtures use synthetic `FBATEST…` values.
 - POD pallet override must never change `ContainerDestination.finalPallets`, inventory or pallet status.
+- On the new production host, the first `up` must include `--env-file .env` (otherwise `P1000`). Never fix that with
+  `down -v`.
+- Do not execute `PUBLIC-DEPLOY-10` (`ON_HOLD`), `03` or archived `POD-00`…`05`. Do not "fix" UTC-6 back to MST.
+- Never print `.env`, tokens, the real domain or IPs.
 
 ## 新会话启动清单
 
 1. Read `AGENTS.md` and `.codex/skills/bestar-handoff/SKILL.md` (Claude Code: `/bestar-start`).
-2. Check `git status`. Preserve the uncommitted planning edits listed above.
-3. For development, start `AMZ-POD-01`. For operations, ask how far the operator got in
-   `docs/runbooks/fresh-windows-production-host.md`.
+2. Check `git status`. Preserve the uncommitted AMZ-POD-01 changes unless the owner has committed them.
+3. For development, start `AMZ-POD-02`. For operations, ask how far the operator got in the new-host runbook.
 
 ## 权威参考
 
 - `docs/product/08-amazon-pod-delivery-order.md`, `prompts/tasks/AMZ-POD-0*.md`
+- `docs/architecture/11-parsed-line-shipment-fields.md`
 - `docs/runbooks/fresh-windows-production-host.md`, `docs/runbooks/production-deployment-beginner-guide.md`
-- `docs/product/07-free-cloud-deployment-plan.md` (status header and §5), ADR 0005 (2026-12-09 amendment)
 - `prompts/tasks/OPEN-FUNCTIONS-20260707Task Index.md`, `docs/reports/project-completion-status.html`
-- `prompts/tasks/PUBLIC-DEPLOY-04…`, `docs/reports/public-deploy-04-dual-origin-login-verification.md`
-- `prompts/tasks/PUBLIC-DEPLOY-02…`, `docs/runbooks/cloudflare-named-tunnel-deployment.md`,
-  `docs/runbooks/production-startup-troubleshooting.md`, `docs/runbooks/public-access-and-free-cloud-deployment.md`
+- `prompts/tasks/PUBLIC-DEPLOY-04…`, `prompts/tasks/PUBLIC-DEPLOY-02…`,
+  `docs/runbooks/production-startup-troubleshooting.md`

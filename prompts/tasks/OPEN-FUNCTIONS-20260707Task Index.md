@@ -5,6 +5,7 @@
 - 2026-12-04 更新：OCI 云端 canonical 线路（PUBLIC-DEPLOY-03 解除归档，拆分为 05 至 10）
 - 2026-12-09 更新：OCI 线路挂起（个人账号注册失败），生产回到本地部署 + 外网访问（Windows 主机 + Named Tunnel）
 - 2026-12-10 更新：Amazon POD 线路 `AMZ-POD-01` 至 `07` 取代并归档 `POD-00` 至 `05`
+- 2026-12-10 更新：`AMZ-POD-01` DONE（shipment 字段与按行 warning，见 `docs/architecture/11-parsed-line-shipment-fields.md`）
 
 依据：
 - docs/reports/project-completion-status.html
@@ -41,8 +42,8 @@
   未作废 POD 已用的托盘数，允许人工调整；允许只选部分 FBA，同一 FBA 出现在多份未作废 POD 时给出提示；
   FC 来自人工维护的 Warehouse List；打印时间默认 `MDT`，可以人工修改。首版输出 US Letter PDF，
   不做 `YEG2-2` 承运商版式。`POD-00` 至 `05` 已加 `Task-Status: ARCHIVED`，不得执行。
-  新线路 `AMZ-POD-01` 至 `07`（全部 `OPEN`）按编号顺序各用一个 fresh Session 执行（`/bestar-task`），
-  下一个开发 Task 是 `AMZ-POD-01`。
+  新线路 `AMZ-POD-01` 至 `07` 按编号顺序各用一个 fresh Session 执行（`/bestar-task`）。
+  `AMZ-POD-01` 已于 2026-12-10 DONE；下一个开发 Task 是 `AMZ-POD-02`。
 - 2026-12-10 补充决定：每个 POD revision 同时输出 PDF（正式打印件）和可编辑 Excel，Excel 由 Git 跟踪的脱敏版式
   工作簿生成，修改不回写系统（`AMZ-POD-02`、`05`、`06`）；模板中的 Warehouse List 通过有审计的
   上传→预览→确认功能一次性导入，不做 seed（`AMZ-POD-04`）。

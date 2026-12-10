@@ -3,7 +3,7 @@
 ## 优先级与执行状态
 
 - 优先级：P1。Amazon POD 线路的 Phase 0 第一步。
-- Task-Status: OPEN
+- Task-Status: DONE（2026-12-10，Claude Code 会话；结果见文末“完成记录”）
 - 前置任务：无。
 - 后续任务：`AMZ-POD-02`（可并行规划，但按编号顺序执行）。
 - 本 Task 只改 Worker 解析器与 parsed JSON contract，不做数据库、API 或 Web。
@@ -88,3 +88,25 @@ $C exec -T worker-python uv run pytest
 
 只有全部验收标准都通过时，才能把状态写为 `DONE`。完成后更新本文件状态、任务索引、
 完成度报告和 `HANDOFF.md`。
+
+## 完成记录（2026-12-10）
+
+- 终态：`DONE`。
+- 产品决定（2026-12-10，owner）：
+  - shipment warning 按行存放在 `lines[].shipmentWarnings`（`{code,rowNumber,field}`），不进顶层 `warnings`，
+    因此不会让原本干净的导入变成 `WARNING`。`AMZ-POD-03` 直接把它写入 `ContainerLine.shipment_warnings`。
+  - 亚马逊仓的货都有 PO#，POD 上的 Ref# 就填这个 PO#（表头 `PO#` / `PO Number` / `Reference ID`）。
+- Contract：`docs/architecture/11-parsed-line-shipment-fields.md`（含 alias 表、规范化规则、FC 行判定）。
+- 实现：`worker_python/parser/shipment_fields.py`（共享规则）、`unloading_plan_cn.py`、`bestar_receiving.py`
+  （恒为 null）、parser profile 的可选 canonical 字段 `fbaShipmentId` / `referenceNo` / `weightKg`。
+- 新增 code：`FBA_MISSING`、`FBA_MULTIPLE_IN_CELL`、`FBA_TEXT_TRIMMED`、`FBA_FORMAT_INVALID`、
+  `REFERENCE_MISSING`、`WEIGHT_MISSING`、`WEIGHT_INVALID`（非数字重量；Task 原文只要求“给出 warning”）。
+  `FBA_FORMAT_INVALID` 用于 FC 行 FBA 列有值但不是 FBA 的真实情况（MATU4645066 中 4 行纯数字）。
+  中英文案已加入 `en.ts` / `zh.ts`（`i18n.parserIssue.*`）。
+- `客户单号` 不再作为 FBA 来源：在唯一有该列的真实版式里，FBA 在 `扩展单号`。旧字段 `fbaNo` 保持不变。
+- 重量单元格为 `/` 等占位符时视为缺失，不再产生顶层 `INVALID_NUMBER`（真实样本中没有这种情况；golden 回归不变）。
+- 测试：`tests/unit/test_shipment_line_fields.py`（27 个真实样本的 FC 行 FBA 覆盖计数、三种版式、异常、
+  Bestar、profile、27 个改动前 golden hash）。worker 全量 `uv run pytest` 331 passed；web lint/typecheck/test
+  300 passed。
+- 限制：FC 行判定用 `^(CA-)?[A-Z]{3}[0-9]$`；POD 与 Warehouse List 的匹配在 `AMZ-POD-05`，届时需处理
+  `CA-YYC4` 这种带前缀的写法。Web 的 parser-learning 编辑器尚未提供这三个字段（profile JSON 可声明）。

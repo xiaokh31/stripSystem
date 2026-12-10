@@ -35,6 +35,12 @@ class BestarReceivingLine:
     totalCartons: int | None
     totalSkidCount: int | None
     raw_json: dict[str, Any]
+    # Shipment fields (AMZ-POD-01): the Bestar receiving layout has no FBA, Ref# or
+    # weight column, so these stay null and never produce warnings.
+    fbaShipmentId: str | None = None
+    referenceNo: str | None = None
+    weightKg: float | None = None
+    shipmentWarnings: tuple[()] = ()
 
 
 @dataclass(frozen=True)

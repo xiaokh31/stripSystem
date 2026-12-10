@@ -41,6 +41,11 @@ CANONICAL_ROW_FIELDS = frozenset(
         "deliveryMethod",
         "note",
         "totalSkidCount",
+        # Optional shipment fields (AMZ-POD-01). A profile version that does not
+        # declare them outputs null for them, so existing versions are unchanged.
+        "fbaShipmentId",
+        "referenceNo",
+        "weightKg",
     }
 )
 CANONICAL_METADATA_FIELDS = frozenset(
@@ -549,6 +554,14 @@ class FieldProvenance(ContractModel):
     transformChain: tuple[str, ...]
 
 
+class ShipmentWarning(ContractModel):
+    """Per-line shipment warning (AMZ-POD-01); same shape as the built-in parser."""
+
+    code: str
+    rowNumber: int
+    field: str
+
+
 class ProfileParsedLine(ContractModel):
     rowNumber: int
     waybillNo: str | None = None
@@ -564,6 +577,10 @@ class ProfileParsedLine(ContractModel):
     deliveryMethod: str | None = None
     note: str | None = None
     totalSkidCount: int | None = None
+    fbaShipmentId: str | None = None
+    referenceNo: str | None = None
+    weightKg: float | None = None
+    shipmentWarnings: tuple[ShipmentWarning, ...] = ()
     raw_json: dict[str, Any]
     provenance: dict[str, FieldProvenance]
 

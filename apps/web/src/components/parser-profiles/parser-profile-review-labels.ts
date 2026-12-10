@@ -48,7 +48,16 @@ export function parserReviewIssueKey(code: string): MessageKey {
   if (code === "NEED_CONFIRM_DESTINATION_TYPE") {
     return "i18n.parserReview.issue.destinationType";
   }
-  return "i18n.parserReview.issue.other";
+  const shipmentIssueKeys: Record<string, MessageKey> = {
+    FBA_FORMAT_INVALID: "i18n.parserIssue.fbaFormatInvalid",
+    FBA_MISSING: "i18n.parserIssue.fbaMissing",
+    FBA_MULTIPLE_IN_CELL: "i18n.parserIssue.fbaMultipleInCell",
+    FBA_TEXT_TRIMMED: "i18n.parserIssue.fbaTextTrimmed",
+    REFERENCE_MISSING: "i18n.parserIssue.referenceMissing",
+    WEIGHT_INVALID: "i18n.parserIssue.weightInvalid",
+    WEIGHT_MISSING: "i18n.parserIssue.weightMissing",
+  };
+  return shipmentIssueKeys[code] ?? "i18n.parserReview.issue.other";
 }
 
 export function parserMaterialFieldKey(field: string): MessageKey {

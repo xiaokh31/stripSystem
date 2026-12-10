@@ -257,6 +257,10 @@ export function ruleSummary(
 const issueMessagesByCode: Record<string, MessageKey> = {
   COURIER_DELIVERY_METHOD_MISSING_CARRIER:
     "Courier delivery is requested, but the delivery method or note does not specify a carrier such as UPS, Purolator, FedEx, Canpar, DHL, or Canada Post.",
+  FBA_FORMAT_INVALID: "i18n.parserIssue.fbaFormatInvalid",
+  FBA_MISSING: "i18n.parserIssue.fbaMissing",
+  FBA_MULTIPLE_IN_CELL: "i18n.parserIssue.fbaMultipleInCell",
+  FBA_TEXT_TRIMMED: "i18n.parserIssue.fbaTextTrimmed",
   INVALID_MANUAL_PALLETS:
     "Manual pallet override is negative; calculated pallet count was used instead.",
   MISSING_CARTONS: "Cartons are missing or zero.",
@@ -268,6 +272,9 @@ const issueMessagesByCode: Record<string, MessageKey> = {
     "i18n.containers.warning.destinationReview",
   OVERSIZE_PIECE_COUNT_REQUIRED:
     "i18n.containers.warning.oversizePieceCountRequired",
+  REFERENCE_MISSING: "i18n.parserIssue.referenceMissing",
+  WEIGHT_INVALID: "i18n.parserIssue.weightInvalid",
+  WEIGHT_MISSING: "i18n.parserIssue.weightMissing",
   WOODEN_CRATE_PIECE_COUNT_REQUIRED:
     "i18n.containers.warning.woodenCratePieceCountRequired",
 };

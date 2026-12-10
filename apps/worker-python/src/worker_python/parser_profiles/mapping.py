@@ -14,6 +14,15 @@ from openpyxl.utils import get_column_letter  # type: ignore[import-untyped]
 
 from worker_python.imports import compute_sha256
 from worker_python.pallets.rules import detect_package_type_from_values
+from worker_python.parser.shipment_fields import (
+    FIELD_FBA_SHIPMENT_ID,
+    FIELD_REFERENCE_NO,
+    FIELD_WEIGHT_KG,
+    is_placeholder,
+    normalize_fba_shipment_id,
+    normalize_reference_no,
+    shipment_field_issues,
+)
 from worker_python.parser.workbook_warnings import (
     ignore_openpyxl_conditional_formatting_warning,
 )
@@ -40,6 +49,7 @@ from worker_python.parser_profiles.contracts import (
     ProfileDestinationSummary,
     ProfileParseResult,
     ProfileParsedLine,
+    ShipmentWarning,
     RegexExtractOperation,
     SkipBlankPredicate,
     SourceReference,
@@ -396,6 +406,11 @@ def execute_mapping(
 
             if not _has_detail_signal(values):
                 continue
+            shipment_values = _shipment_values(
+                values,
+                declared=set(parsed_definition.fields),
+                row_number=row_number,
+            )
             lines.append(
                 ProfileParsedLine(
                     rowNumber=row_number,
@@ -412,6 +427,10 @@ def execute_mapping(
                     deliveryMethod=_optional_text(values.get("deliveryMethod")),
                     note=_optional_text(values.get("note")),
                     totalSkidCount=_as_int(values.get("totalSkidCount")),
+                    fbaShipmentId=shipment_values["fbaShipmentId"],
+                    referenceNo=shipment_values["referenceNo"],
+                    weightKg=shipment_values["weightKg"],
+                    shipmentWarnings=shipment_values["shipmentWarnings"],
                     raw_json=raw_json,
                     provenance=provenance_by_field,
                 )
@@ -1014,6 +1033,55 @@ def _canonical_warnings(
             )
         )
     return warnings
+
+
+def _shipment_values(
+    values: dict[str, Any],
+    *,
+    declared: set[str],
+    row_number: int,
+) -> dict[str, Any]:
+    """Normalize the optional shipment fields with the built-in parser rules.
+
+    Undeclared fields stay null and produce no warning, so profile versions that
+    predate these fields keep their exact output. Warnings stay on the line.
+    """
+    fba = (
+        normalize_fba_shipment_id(values.get(FIELD_FBA_SHIPMENT_ID))
+        if FIELD_FBA_SHIPMENT_ID in declared
+        else None
+    )
+    reference_no = (
+        normalize_reference_no(values.get(FIELD_REFERENCE_NO))
+        if FIELD_REFERENCE_NO in declared
+        else None
+    )
+    weight_kg: float | None = None
+    weight_invalid = False
+    raw_weight = values.get(FIELD_WEIGHT_KG)
+    if FIELD_WEIGHT_KG in declared and not is_placeholder(raw_weight):
+        try:
+            weight_kg = float(str(raw_weight).replace(",", "").strip())
+        except ValueError:
+            weight_invalid = True
+    issues = shipment_field_issues(
+            destination_code=_optional_text(values.get("destinationCode")),
+            fba=fba,
+            reference_no=reference_no,
+            reference_declared=FIELD_REFERENCE_NO in declared,
+            weight_kg=weight_kg,
+            weight_declared=FIELD_WEIGHT_KG in declared,
+            weight_invalid=weight_invalid,
+    )
+    return {
+        FIELD_FBA_SHIPMENT_ID: fba.value if fba is not None else None,
+        FIELD_REFERENCE_NO: reference_no,
+        FIELD_WEIGHT_KG: weight_kg,
+        "shipmentWarnings": tuple(
+            ShipmentWarning(code=issue.code, rowNumber=row_number, field=issue.field)
+            for issue in issues
+        ),
+    }
 
 
 def _has_detail_signal(values: dict[str, Any]) -> bool:

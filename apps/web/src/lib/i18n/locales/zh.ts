@@ -1475,6 +1475,12 @@ export const zhMessages = {
   "i18n.parserIssue.destinationRangeExceeded": "目的仓体积超过复核阈值。",
   "i18n.parserIssue.detectorError": "文件检测器无法识别受支持的格式。",
   "i18n.parserIssue.detectorWarning": "文件检测器需要人工复核。",
+  "i18n.parserIssue.fbaFormatInvalid": "FBA 单元格不是有效的 FBA Shipment ID。",
+  "i18n.parserIssue.fbaMissing": "亚马逊仓明细缺少 FBA Shipment ID。",
+  "i18n.parserIssue.fbaMultipleInCell":
+    "FBA 单元格中有多个 FBA Shipment ID，用于 POD 前请核对。",
+  "i18n.parserIssue.fbaTextTrimmed":
+    "已去除 FBA Shipment ID 后附带的文字，原始单元格已保留。",
   "i18n.parserIssue.headerNotFound": "未找到必需的工作表标题。",
   "i18n.parserIssue.invalidNumber": "无法读取数值。",
   "i18n.parserIssue.missingCartons": "箱数缺失。",
@@ -1486,9 +1492,12 @@ export const zhMessages = {
     "地址目的仓缺少运单号。",
   "i18n.parserIssue.noDestinationPlans": "未检测到目的仓计划。",
   "i18n.parserIssue.nonDetailRowSkipped": "已跳过一条非明细行。",
+  "i18n.parserIssue.referenceMissing": "亚马逊仓明细缺少 Ref#。",
   "i18n.parserIssue.summaryRowSkipped": "已跳过一条汇总行。",
   "i18n.parserIssue.unparseableRowSkipped": "已跳过一条无法解析的行。",
   "i18n.parserIssue.unsupportedFormat": "无法解析原始客户工作簿。",
+  "i18n.parserIssue.weightInvalid": "重量不是数字。",
+  "i18n.parserIssue.weightMissing": "亚马逊仓明细缺少重量。",
   "i18n.parserIssue.workbookReadFailed": "无法解析原始客户工作簿。",
   "i18n.parserIssue.zeroVolumeWithCartons":
     "体积为 0 但箱数大于 0；托盘计算已按 0.01 CBM 处理。",

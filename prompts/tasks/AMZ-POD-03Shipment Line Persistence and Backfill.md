@@ -23,7 +23,8 @@
 
 1. 新增 forward-only 迁移，在 `container_lines` 上新增可空列：
    - `fba_shipment_id`（text）、`reference_no`（text）、`weight_kg`（decimal 12,3）；
-   - `shipment_warnings`（json，用于存放 `AMZ-POD-01` 的 warning）。
+   - `shipment_warnings`（json，用于存放 `AMZ-POD-01` 的 warning）。来源是 parsed line 的
+     `shipmentWarnings`（`{code,rowNumber,field}`），它们不在顶层 `warnings` 中（2026-12-10 产品决定）。
    
    为 `fba_shipment_id` 建索引，供重复检测使用。
 2. 导入流程（内置 parser 和 parser profile 两条路径）都把这三个字段写进新列。人工修正和

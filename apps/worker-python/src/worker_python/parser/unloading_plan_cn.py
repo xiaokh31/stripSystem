@@ -14,6 +14,17 @@ from worker_python.pallets.rules import (
     detect_package_type_from_values,
 )
 from worker_python.parser.detector import FormatType, detect_excel_format
+from worker_python.parser.shipment_fields import (
+    FIELD_FBA_SHIPMENT_ID,
+    FIELD_REFERENCE_NO,
+    FIELD_WEIGHT_KG,
+    is_placeholder,
+    normalize_fba_shipment_id,
+    normalize_reference_no,
+    ShipmentWarning,
+    shipment_field_issues,
+    shipment_warnings,
+)
 from worker_python.parser.workbook_warnings import ignore_openpyxl_conditional_formatting_warning
 
 
@@ -67,6 +78,10 @@ class ParsedLine:
     deliveryMethod: str | None
     note: str | None
     raw_json: dict[str, Any]
+    fbaShipmentId: str | None = None
+    referenceNo: str | None = None
+    weightKg: float | None = None
+    shipmentWarnings: tuple[ShipmentWarning, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -101,6 +116,12 @@ FIELD_ALIASES = {
     "destinationCode": ("派送目的地", "仓库代码"),
     "deliveryMethod": ("派送方式", "服务名称"),
     "note": ("备注", "特殊指令/备注", "内部备注"),
+    # Shipment fields for Amazon POD. Aliases come only from real samples; see
+    # tests/unit/test_shipment_line_fields.py for the per-layout table. 客户单号 is
+    # deliberately absent: in the real layout that has it, the FBA is in 扩展单号.
+    FIELD_FBA_SHIPMENT_ID: ("FBA NO.", "FBA", "扩展单号"),
+    FIELD_REFERENCE_NO: ("PO#", "PO NUMBER", "REFERENCE ID"),
+    FIELD_WEIGHT_KG: ("重量", "实际重量(KG)"),
 }
 
 SUMMARY_MARKERS = ("汇总", "合计", "总计", "TOTAL")
@@ -266,7 +287,10 @@ def _parse_line(
     warnings: list[ParseIssue] = []
 
     cartons, cartons_warning = _number(raw_json, field_columns, "cartons", row_number)
-    weight, weight_warning = _number(raw_json, field_columns, "weight", row_number)
+    if is_placeholder(_raw_field(raw_json, field_columns, "weight")):
+        weight, weight_warning = None, None
+    else:
+        weight, weight_warning = _number(raw_json, field_columns, "weight", row_number)
     volume, volume_warning = _number(raw_json, field_columns, "volumeCbm", row_number)
     warnings.extend(issue for issue in (cartons_warning, weight_warning, volume_warning) if issue)
 
@@ -350,6 +374,29 @@ def _parse_line(
     if courier_warning is not None:
         warnings.append(courier_warning)
 
+    fba = (
+        normalize_fba_shipment_id(
+            _raw_field(raw_json, field_columns, FIELD_FBA_SHIPMENT_ID)
+        )
+        if FIELD_FBA_SHIPMENT_ID in field_columns
+        else None
+    )
+    reference_no = normalize_reference_no(
+        _raw_field(raw_json, field_columns, FIELD_REFERENCE_NO)
+    )
+    line_shipment_warnings = shipment_warnings(
+        row_number,
+        shipment_field_issues(
+            destination_code=destination_code,
+            fba=fba,
+            reference_no=reference_no,
+            reference_declared=FIELD_REFERENCE_NO in field_columns,
+            weight_kg=weight_float,
+            weight_declared=FIELD_WEIGHT_KG in field_columns,
+            weight_invalid=weight_warning is not None,
+        ),
+    )
+
     return (
         ParsedLine(
             rowNumber=row_number,
@@ -364,6 +411,10 @@ def _parse_line(
             deliveryMethod=delivery_method,
             note=note,
             raw_json=raw_json,
+            fbaShipmentId=fba.value if fba is not None else None,
+            referenceNo=reference_no,
+            weightKg=weight_float,
+            shipmentWarnings=line_shipment_warnings,
         ),
         warnings,
     )

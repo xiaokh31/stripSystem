@@ -1580,6 +1580,14 @@ export const enMessages = {
   "i18n.parserIssue.detectorError":
     "The file detector could not identify a supported format.",
   "i18n.parserIssue.detectorWarning": "The file detector requires review.",
+  "i18n.parserIssue.fbaFormatInvalid":
+    "The FBA cell does not hold a valid FBA Shipment ID.",
+  "i18n.parserIssue.fbaMissing":
+    "FBA Shipment ID is missing on a Fulfillment Center line.",
+  "i18n.parserIssue.fbaMultipleInCell":
+    "The FBA cell holds several FBA Shipment IDs. Check it before using it on a POD.",
+  "i18n.parserIssue.fbaTextTrimmed":
+    "Extra text was removed from the FBA Shipment ID. The original cell is kept.",
   "i18n.parserIssue.headerNotFound":
     "A required worksheet header could not be found.",
   "i18n.parserIssue.invalidNumber": "A numeric value could not be read.",
@@ -1593,10 +1601,15 @@ export const enMessages = {
     "Address destination is missing a waybill.",
   "i18n.parserIssue.noDestinationPlans": "No destination plans were detected.",
   "i18n.parserIssue.nonDetailRowSkipped": "A non-detail row was skipped.",
+  "i18n.parserIssue.referenceMissing":
+    "Ref# is missing on a Fulfillment Center line.",
   "i18n.parserIssue.summaryRowSkipped": "A summary row was skipped.",
   "i18n.parserIssue.unparseableRowSkipped": "An unreadable row was skipped.",
   "i18n.parserIssue.unsupportedFormat":
     "Original customer workbook could not be parsed.",
+  "i18n.parserIssue.weightInvalid": "Weight is not a number.",
+  "i18n.parserIssue.weightMissing":
+    "Weight is missing on a Fulfillment Center line.",
   "i18n.parserIssue.workbookReadFailed":
     "Original customer workbook could not be parsed.",
   "i18n.parserIssue.zeroVolumeWithCartons":
