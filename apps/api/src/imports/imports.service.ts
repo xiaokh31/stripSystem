@@ -38,6 +38,7 @@ import {
   WorkerParsedLine,
   WorkerParserService,
 } from './worker-parser.service';
+import { shipmentLineFields, weightKgText } from './shipment-line-fields';
 import {
   ContainerStatus,
   CorrectionTargetType,
@@ -131,6 +132,10 @@ interface ContainerLineRecord {
   rawJson: unknown;
   warnings: unknown;
   errors: unknown;
+  fbaShipmentId?: string | null;
+  referenceNo?: string | null;
+  weightKg?: { toString(): string } | number | string | null;
+  shipmentWarnings?: unknown;
 }
 
 interface ContainerDestinationRecord {
@@ -1221,17 +1226,24 @@ export class ImportsService {
     containerId: string,
     lines: WorkerParsedLine[],
   ): Prisma.ContainerLineCreateManyInput[] {
-    return lines.map((line, index) => ({
-      containerId,
-      lineNo: this.intValue(line.rowNumber, index + 1),
-      destinationCode: this.stringOrNull(line.destinationCode),
-      destinationType: this.stringOrNull(line.deliveryMethod),
-      cartons: this.nullableIntValue(line.cartons ?? line.totalCartons),
-      volume: this.nullableDecimalString(line.volumeCbm),
-      rawJson: this.jsonValue(line.raw_json ?? line),
-      warnings: this.nullableJsonValue([]),
-      errors: this.nullableJsonValue([]),
-    }));
+    return lines.map((line, index) => {
+      const shipment = shipmentLineFields(line);
+      return {
+        containerId,
+        lineNo: this.intValue(line.rowNumber, index + 1),
+        destinationCode: this.stringOrNull(line.destinationCode),
+        destinationType: this.stringOrNull(line.deliveryMethod),
+        cartons: this.nullableIntValue(line.cartons ?? line.totalCartons),
+        volume: this.nullableDecimalString(line.volumeCbm),
+        rawJson: this.jsonValue(line.raw_json ?? line),
+        warnings: this.nullableJsonValue([]),
+        errors: this.nullableJsonValue([]),
+        fbaShipmentId: shipment.fbaShipmentId,
+        referenceNo: shipment.referenceNo,
+        weightKg: shipment.weightKg,
+        shipmentWarnings: this.jsonValue(shipment.shipmentWarnings),
+      };
+    });
   }
 
   private containerDestinationRows(
@@ -1638,6 +1650,10 @@ export class ImportsService {
       rawJson: record.rawJson,
       warnings: record.warnings,
       errors: record.errors,
+      fbaShipmentId: record.fbaShipmentId ?? null,
+      referenceNo: record.referenceNo ?? null,
+      weightKg: weightKgText(record.weightKg),
+      shipmentWarnings: record.shipmentWarnings ?? null,
     };
   }
 

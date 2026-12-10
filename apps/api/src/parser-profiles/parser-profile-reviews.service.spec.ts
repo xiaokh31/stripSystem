@@ -178,6 +178,17 @@ describe('ParserProfileReviewsService', () => {
       }),
     });
     expect(response.acceptedContainer.id).toBe('container-1');
+    expect(prisma.containerLine.createMany).toHaveBeenCalledWith({
+      data: [
+        expect.objectContaining({
+          lineNo: 3,
+          fbaShipmentId: 'FBATESTSHIP01',
+          referenceNo: 'REF-TEST-1',
+          weightKg: '123.400',
+          shipmentWarnings: [],
+        }),
+      ],
+    });
   });
 
   it('promotes only the third no-material distinct import and never writes 4/3', async () => {
@@ -288,7 +299,7 @@ describe('ParserProfileReviewsService', () => {
               packageType: 'CARTON',
               deliveryMethod: null,
               waybillNo: 'DISPLAY-ONLY-REFERENCE',
-              referenceNo: null,
+              referenceNo: 'REF-CORRECTED-1',
               poNumber: null,
             },
           ],
@@ -296,6 +307,18 @@ describe('ParserProfileReviewsService', () => {
       },
       actor,
     );
+    // AMZ-POD-03: the reviewed result, not the staged one, reaches the
+    // columns; fields the reviewer cannot edit come from the staged line.
+    expect(prisma.containerLine.createMany).toHaveBeenCalledWith({
+      data: [
+        expect.objectContaining({
+          fbaShipmentId: 'FBATESTSHIP01',
+          referenceNo: 'REF-CORRECTED-1',
+          weightKg: '123.400',
+          shipmentWarnings: [],
+        }),
+      ],
+    });
     expect(prisma.parserProfileEvidence.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         outcome: 'ACCEPTED',
@@ -759,6 +782,10 @@ function canonicalWorkerResult() {
         packageType: 'CARTON',
         deliveryMethod: null,
         waybillNo: 'WB-1',
+        fbaShipmentId: 'FBATESTSHIP01',
+        referenceNo: 'REF-TEST-1',
+        weightKg: 123.4,
+        shipmentWarnings: [],
         raw_json: { source: 'real fixture derived' },
         warnings: [],
         errors: [],

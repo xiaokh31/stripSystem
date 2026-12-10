@@ -3,7 +3,7 @@
 ## 优先级与执行状态
 
 - 优先级：P1。
-- Task-Status: OPEN
+- Task-Status: DONE
 - 前置任务：`AMZ-POD-01`、`AMZ-POD-02` DONE。
 - 后续任务：`AMZ-POD-04`。
 - 本 Task 做 schema 迁移、导入落库和历史数据回填，不做 POD 业务 API 或 Web。
@@ -80,3 +80,28 @@ $C exec -T worker-python uv run pytest
 
 生产库回填由运维在生产主机执行，属于外部步骤。仓库与本地验收全部通过后，本 Task 可写为
 `DONE`，同时把"生产回填"列为外部待办。
+
+## 完成记录（2026-12-10）
+
+- 终态：`DONE`。外部待办：生产主机按 `docs/runbooks/shipment-fields-backfill.md` 执行一次回填（dry-run → `--apply` → 再 `--apply` 确认写入 0）。
+- 迁移：`apps/api/prisma/migrations/20261210120000_container_line_shipment_fields/migration.sql`，新增可空列
+  `fba_shipment_id`（索引 `container_lines_fba_shipment_id_idx`）、`reference_no`、`weight_kg`（Decimal 12,3）、
+  `shipment_warnings`（jsonb，来源为 parsed line 的 `shipmentWarnings`，只存 `{code,rowNumber,field}`）。
+- 落库：共享映射 `apps/api/src/imports/shipment-line-fields.ts`，用于内置 parser（`imports.service.ts`）、parser profile
+  自动提交与人工复核修正（`parser-profile-reviews.service.ts`，复核修改的 `referenceNo` 写入列；其余字段取 staged 行）。
+  重新解析沿用删除重建，因此同样更新四列。现有的人工修正（`CorrectionFeedback`）不改 `ContainerLine` 列，不涉及。
+  超出 Decimal(12,3) 的重量不截断，写 null 并追加 `WEIGHT_INVALID`。`parse-result` 的 line 返回四个字段（原始值与 stable code）。
+- 回填：`apps/api/src/imports/shipment-fields-backfill.ts`（核心）与 CLI `dist/src/imports/backfill-shipment-fields.js`
+  （`pnpm --filter api backfill:shipment-fields`）。默认 dry-run；按 SHA-256 校验原始文件；BUILT_IN 用当前内置 parser，
+  PROFILE 用该柜自己的 profile version 重跑；按 `lineNo` 对齐，且目的仓与箱数须与源行一致才写；只写四列并保留 `updated_at`；
+  已删除导入不在范围。stable code：`BACKFILL_SOURCE_MISSING`、`BACKFILL_SOURCE_OUTSIDE_STORAGE`、`BACKFILL_SOURCE_SHA_MISMATCH`、
+  `BACKFILL_SOURCE_MANUAL`、`BACKFILL_PROFILE_VERSION_MISSING`、`BACKFILL_PARSE_FAILED`（按柜计数），`BACKFILL_LINE_MISMATCH`（按行计数）。
+- 红灯：`test/imports.e2e-spec.ts` 新用例在实现前失败（`fbaShipmentId` 为 null）。
+- 测试（Docker）：API typecheck 通过；`pnpm --filter api lint`（带 `--fix`）退出 0，本次文件无 lint 报错；unit 54 suites / 449 passed；
+  E2E 22 suites / 133 passed，其中 `test/shipment-fields-backfill.e2e-spec.ts` 用 5 个真实样本在真实 PostgreSQL 上验证验收 2–4；
+  worker `uv run pytest` 379 passed；`scripts/verify-amz-pod-03-backfill.sh` 见报告。
+- 验收 1 说明：迁移在空库和含历史数据的库上都能执行。`migrate diff --exit-code` 返回 2，原因是此前迁移遗留的 11 条漂移
+  （6 条 `updated_at DROP DEFAULT`、5 条 63 字符截断的索引名），空库全量迁移同样复现，其中没有涉及 `container_lines` 的语句。
+  本 Task 没有修这些漂移（改其他表的默认值属于行为变更），建议另开 Task 处理。
+- 报告：`docs/reports/amz-pod-03-shipment-fields-verification.md`；runbook：`docs/runbooks/shipment-fields-backfill.md`。
+- 限制：Web 未展示新字段（本 Task 默认不改 Web）；复核修正时 `referenceNo` 补齐后，staged 的 `REFERENCE_MISSING` warning 仍原样保留。

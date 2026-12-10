@@ -747,6 +747,10 @@ model ContainerLine {
   rawJson            Json                 @map("raw_json")
   warnings           Json?
   errors             Json?
+  fbaShipmentId      String?              @map("fba_shipment_id")
+  referenceNo        String?              @map("reference_no")
+  weightKg           Decimal?             @map("weight_kg") @db.Decimal(12, 3)
+  shipmentWarnings   Json?                @map("shipment_warnings")
   correctionFeedback CorrectionFeedback[]
   createdAt          DateTime             @default(now()) @map("created_at")
   updatedAt          DateTime             @updatedAt @map("updated_at")
@@ -754,6 +758,7 @@ model ContainerLine {
   @@unique([containerId, lineNo])
   @@index([containerId])
   @@index([destinationCode])
+  @@index([fbaShipmentId])
   @@map("container_lines")
 }
 

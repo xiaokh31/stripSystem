@@ -4,139 +4,114 @@
 
 ## 交接元数据
 
-- Generated at: `2026-12-10T19:44:28Z`
-- Source: `claude-code /bestar-task AMZ-POD-02`
+- Generated at: `2026-12-10T20:27:47Z`
+- Source: `claude-code /bestar-task AMZ-POD-03`
 - Active route: **Route A** (new Windows production host, unchanged). Operators are still following
   `docs/runbooks/fresh-windows-production-host.md`; after that come the `PUBLIC-DEPLOY-04` and `PUBLIC-DEPLOY-02` field gates.
-- **Task `AMZ-POD-02`: `DONE`.** **Next development Task: `AMZ-POD-03`** (fresh session, `/bestar-task AMZ-POD-03`).
-  `AMZ-POD-01` DONE (the owner committed it in `96739a7`). `POD-00`…`05` are ARCHIVED. OCI line unchanged
+- **Task `AMZ-POD-03`: `DONE`.** **Next development Task: `AMZ-POD-04`** (fresh session, `/bestar-task AMZ-POD-04`).
+  `AMZ-POD-01` and `AMZ-POD-02` are DONE and committed (`574a922`). `POD-00`…`05` are ARCHIVED. OCI line unchanged
   (`PUBLIC-DEPLOY-10` `ON_HOLD`).
 - Session: `not supervised`.
-- Git HEAD: `96739a7`. This session's changes are **uncommitted**.
+- Git HEAD: `574a922`. This session's changes are **uncommitted**.
 
 ## 现在在做什么
 
-`AMZ-POD-02` Delivery Order layout contract and PDF + Excel renderer are done. There is a completion record at the
-end of the Task file.
+`AMZ-POD-03` shipment-field persistence and historical backfill are done. The Task file ends with a completion record.
 
-- Contract: `apps/worker-python/src/worker_python/pod/layout_contract.md`.
-- Evidence: `docs/reports/amz-pod-02-renderer-verification.md`.
-
-### Contract decisions frozen from the template and sample (flag them in AMZ-POD-07 acceptance)
-
-1. Every page is one 44-row block: header rows 1–3, **35 detail rows**, a `Total` row and a footer. All of them
-   repeat on every page.
-2. `Total` is the **per-page** total. This follows the template's per-block `SUM`.
-3. When a container spans two pages, the next page repeats the container number and its pallet cell shows
-   `(cont.)`. Pallets are counted only on the container's first fragment.
-4. The ISA barcode is **Code 128**. The sample's barcode-font glyphs are Code 39 without start/stop characters and
-   cannot be decoded. Both the PDF and the Excel barcode are decode-verified against the ISA.
+- Report: `docs/reports/amz-pod-03-shipment-fields-verification.md`.
+- Runbook (production backfill): `docs/runbooks/shipment-fields-backfill.md`.
 
 ### What was implemented
 
-The new package `apps/worker-python/src/worker_python/pod/` contains:
-
-- `payload`: strict schemaVersion 1. The limits are Shipment ID and Ref# ≤ 30, weight ≤ 12, address ≤ 160 and
-  date text ≤ 40.
-- `layout`: pagination, fragments, totals, and text shrink/wrap measured with Liberation Sans.
-- `barcode`, `pdf` (WeasyPrint) and `xlsx`.
-- `layout_workbook`: the one-time derivation and the SHA preflight.
-- `render`: atomically writes both files.
-
-CLI:
-
-- `unloading-worker pod-render --input --pdf --xlsx`: on failure it exits 65 with a stable `POD_RENDER_*` code.
-- `pod-layout-derive`: the one-time derivation, run by a human.
-
-Sanitized layout workbook: `apps/worker-python/templates/pod/amazon-delivery-order-layout-v1.xlsx`, with its
-manifest `.json`. Re-deriving produces the same bytes.
-
-Both outputs are byte-deterministic. The PDF pins `SOURCE_DATE_EPOCH` while fontTools subsets the fonts; the xlsx
-is re-zipped with fixed timestamps.
+- Migration `20261210120000_container_line_shipment_fields`: nullable `fba_shipment_id` (indexed), `reference_no`,
+  `weight_kg` Decimal(12,3), `shipment_warnings` jsonb on `container_lines`.
+- One shared mapping `apps/api/src/imports/shipment-line-fields.ts`, used by the built-in import, the parser-profile
+  auto-commit and the reviewed/corrected profile path. `parse-result` lines return the four fields.
+- Backfill core `apps/api/src/imports/shipment-fields-backfill.ts` and CLI
+  `node /workspace/apps/api/dist/src/imports/backfill-shipment-fields.js [--apply]` (dry-run by default).
+  - It re-parses the SHA-verified original with the current parser (or the container's own profile version).
+  - It aligns by `lineNo` and writes only when destination and cartons still match the source row.
+  - It writes only the four columns and keeps `updated_at`.
+  - Stable skip codes start with `BACKFILL_` (see the runbook).
 
 ### Changed files (uncommitted)
 
-- Worker:
-  - `apps/worker-python/src/worker_python/pod/*` (new)
-  - `apps/worker-python/src/worker_python/cli.py`
-  - `apps/worker-python/pyproject.toml` and `uv.lock`: added `python-barcode`; dev group added `pymupdf<2` and
-    `zxing-cpp`
-  - `apps/worker-python/templates/pod/*` (new)
-  - `apps/worker-python/tests/unit/test_pod_delivery_order_renderer.py` (new)
-  - `apps/worker-python/scripts/amz_pod_02_visual.py` (new)
-- Infra and scripts:
-  - `infra/docker/worker-python.Dockerfile`: added `fonts-liberation`
-  - `scripts/render-amz-pod-02-visual.sh` (new)
-- Docs, Task, index and report:
-  - `docs/reports/amz-pod-02-renderer-verification.md` (new, whitelisted in `.gitignore`)
-  - `prompts/tasks/AMZ-POD-02…` (DONE)
-  - `prompts/tasks/OPEN-FUNCTIONS-20260707Task Index.md`
-  - `docs/reports/project-completion-status.html`
+- API:
+  - `apps/api/prisma/schema.prisma` and the new migration directory
+  - `apps/api/src/imports/{shipment-line-fields,shipment-fields-backfill,backfill-shipment-fields}.ts` (new) plus two
+    new specs
+  - `apps/api/src/imports/imports.service.ts`, `apps/api/src/imports/dto/import-file-response.dto.ts`
+  - `apps/api/src/parser-profiles/parser-profile-reviews.service.ts` and its spec
+  - `apps/api/package.json` (`backfill:shipment-fields` script)
+  - `apps/api/test/imports.e2e-spec.ts`, `apps/api/test/shipment-fields-backfill.e2e-spec.ts` (new)
+- Scripts: `scripts/verify-amz-pod-03-backfill.sh` (new)
+- Docs, Task, index and report: the runbook and report above (whitelisted in `.gitignore`), the Task file (DONE),
+  `prompts/tasks/OPEN-FUNCTIONS-20260707Task Index.md`, `docs/reports/project-completion-status.html`
 - `HANDOFF.md`
 
 ### Tests actually run (Docker)
 
-- Red state: the new test module failed at collection because `worker_python.pod` did not exist yet.
-- Worker:
-  - `uv run pytest tests/unit/test_pod_delivery_order_renderer.py` → 48 passed.
-  - `uv run pytest` → 379 passed.
-  - `ruff check` on the changed and new Python files → clean.
-  - `mypy --ignore-missing-imports src/worker_python/pod` → clean.
-- `scripts/render-amz-pod-02-visual.sh` → PASS. It uses LibreOffice in `report-visual-test` for Excel→PDF and the
-  recalculated `Total` (127), plus barcodes, column lines and page and row counts across 7 synthetic cases.
-- The side-by-side PNGs in `test-results/amz-pod-02/png/` were reviewed by eye.
-- API and Web: not run. No API or Web code changed.
-- `git diff --check` was clean.
+- Red: the new `imports.e2e-spec.ts` case failed before implementation (`fbaShipmentId` null).
+- API:
+  - `typecheck` → clean.
+  - `pnpm --filter api lint` (`--fix`) → exit 0.
+  - `test --runInBand` → 449 passed.
+  - `test:e2e --runInBand` → 22 suites, 133 passed, including the real-PostgreSQL backfill E2E.
+- Worker: `uv run pytest` → 379 passed.
+- `scripts/verify-amz-pod-03-backfill.sh` → PASS, on disposable databases:
+  - The empty-DB migration works.
+  - On a copy of local data rolled back to the pre-migration shape, the migration applied.
+  - Backfill dry-run, then apply (1376 lines written), then apply again (0 written).
+  - All non-shipment snapshots are identical.
+- Web: not run, because no Web code changed.
+- `git diff --check` → clean.
 
 ## 卡在哪里
 
-- Remaining implementation: `AMZ-POD-03`…`07` (all `OPEN`, in order).
-- External verification for this line, closed in `AMZ-POD-07`:
-  1. Microsoft Excel open, edit and print (no repair or link prompt).
-  2. Real US Letter printing.
-  3. Scanning the Code 128 ISA with a dock or Amazon scanner.
-  4. The office accepting per-page totals.
-- External, in order (operators, new Windows host):
-  1. Follow `fresh-windows-production-host.md`.
-  2. Close the `PUBLIC-DEPLOY-04` field gates.
-  3. Close the `PUBLIC-DEPLOY-02` field gates.
+- Remaining implementation: `AMZ-POD-04`…`07` (all `OPEN`, in order).
+- External verification:
+  1. Production backfill (operator, new host) per `docs/runbooks/shipment-fields-backfill.md`, after the code update
+     that contains this migration.
+  2. The AMZ-POD-07 items listed in the AMZ-POD-02 report (Microsoft Excel, US Letter printing, ISA scanning,
+     acceptance of per-page totals).
+  3. Operators, in order: `fresh-windows-production-host.md`, then the `PUBLIC-DEPLOY-04` field gates, then the
+     `PUBLIC-DEPLOY-02` field gates.
 - Blockers: none.
+- Known, not fixed: `prisma migrate diff --exit-code` returns 2 because of 11 drift statements left by earlier
+  migrations. They are 6 `updated_at DROP DEFAULT` and 5 index names truncated at 63 characters. A fresh database shows
+  the same drift, and none of it touches `container_lines`. A separate corrective Task is recommended (owner decision).
 
 ## 下一步
 
-- Development: run `/bestar-task AMZ-POD-03` in a fresh session (shipment-field persistence, migration and backfill).
-  - Prerequisite: the worker image is rebuilt with this diff. The owner may commit first.
-- Deferred (owner, 2026-12-10): AI-assisted parsing, after the AMZ-POD line is done.
-  - Build a provider-agnostic interface with an on/off switch that defaults to off.
-  - It must follow ADR 0004: the AI only proposes a parser-profile draft, and a human approves it.
+- Development: run `/bestar-task AMZ-POD-04` in a fresh session (Fulfillment Center Warehouse List).
+  - Prerequisite: the api image is rebuilt with this diff. The owner may commit first.
 
 ## 不要再踩的坑
 
-- After changing `worker_python/pod/layout_workbook.py`, re-run `pod-layout-derive` (in Docker, with
-  `templates/pod` bind-mounted) and rebuild the worker. Otherwise the manifest SHA check fails with
-  `POD_RENDER_LAYOUT_INVALID`. Never hand-edit the layout xlsx.
-- Do not upgrade `pymupdf` to 2.x. It pulls in onnxruntime and other heavy dependencies.
-- WeasyPrint `td` must keep its small base `font-size`. Otherwise the default 12pt strut makes rows taller than the
-  contract.
-- `AMZ-POD-05` must validate inputs with the same limits as `pod/payload.py`. It must also send `totals` equal to the
-  sums, or rendering fails.
-- `AMZ-POD-05`: `客户单号` is not an FBA source, and FC matching must handle the `CA-YYC4` prefix (see AMZ-POD-01).
-- Never commit `samples/pods/*` or the template, or copy real FBA, Ref#, ISA or container numbers into tracked files.
-  Rendered images of the real sample stay in the git-ignored `test-results/amz-pod-02/`.
-- POD pallet override must never change `ContainerDestination.finalPallets`, inventory or pallet status.
+- In zsh, `C="docker compose -f …"; $C …` does not word-split. Use a shell function or write the full command.
+- Real-PostgreSQL E2E tests share the local DB. `containerNo` and file SHA-256 are unique there, and
+  `Unloading Plan CSNU8877228.xlsx` is already imported, so pick real samples that are not yet imported.
+- Plain `eslint` (without `--fix`) reports pre-existing prettier findings across the repo. The gate is
+  `pnpm --filter api lint`. Copy `--fix` results back only for files you own.
+- AMZ-POD-05 must read FBA, Ref# and weight from the `ContainerLine` columns and never re-parse Excel. Lines the
+  backfill could not align stay NULL, and the operator fills them by hand.
+- The backfill must keep `updated_at` (it uses `updatedAt` as its concurrency guard). Do not "simplify" it into a
+  plain `update`.
+- Never commit `samples/*`, or copy real FBA, Ref#, ISA or container numbers into tracked files.
 - On the production host, the first `up` must include `--env-file .env` (otherwise `P1000`). Never `down -v`.
   Do not "fix" UTC-6 back to MST.
 
 ## 新会话启动清单
 
 1. Read `AGENTS.md` and `.codex/skills/bestar-handoff/SKILL.md` (Claude Code: `/bestar-start`).
-2. Check `git status`. Preserve the uncommitted AMZ-POD-02 changes unless the owner has committed them.
-3. For development, start `AMZ-POD-03`. For operations, ask how far the operator got in the new-host runbook.
+2. Check `git status`. Preserve the uncommitted AMZ-POD-03 changes unless the owner has committed them.
+3. For development, start `AMZ-POD-04`. For operations, ask how far the operator got in the new-host runbook, then
+   do the shipment backfill after the code update.
 
 ## 权威参考
 
 - `docs/product/08-amazon-pod-delivery-order.md`, `prompts/tasks/AMZ-POD-0*.md`
-- `apps/worker-python/src/worker_python/pod/layout_contract.md`, `docs/reports/amz-pod-02-renderer-verification.md`
-- `docs/architecture/11-parsed-line-shipment-fields.md`
+- `docs/architecture/11-parsed-line-shipment-fields.md`, `docs/runbooks/shipment-fields-backfill.md`
+- `docs/reports/amz-pod-03-shipment-fields-verification.md`, `docs/reports/amz-pod-02-renderer-verification.md`
 - `prompts/tasks/OPEN-FUNCTIONS-20260707Task Index.md`, `docs/reports/project-completion-status.html`
 - `docs/runbooks/fresh-windows-production-host.md`, `docs/runbooks/production-startup-troubleshooting.md`

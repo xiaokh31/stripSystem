@@ -36,6 +36,7 @@ import type {
   ParserReviewDecisionDto,
 } from './dto/parser-profile-review.dto';
 import { classifyParserMaterialCorrection } from './parser-profile-material';
+import { shipmentLineFields } from '../imports/shipment-line-fields';
 
 interface StageImportRecord {
   id: string;
@@ -835,6 +836,7 @@ export class ParserProfileReviewsService {
             }),
             warnings: this.nullableJson(line.warnings ?? []),
             errors: this.nullableJson(line.errors ?? []),
+            ...this.shipmentColumns(line),
           })),
         });
       }
@@ -1321,6 +1323,7 @@ export class ParserProfileReviewsService {
               }),
               warnings: this.nullableJson(line.warnings ?? []),
               errors: this.nullableJson(line.errors ?? []),
+              ...this.shipmentColumns(line),
             })),
         });
       }
@@ -1873,6 +1876,16 @@ export class ParserProfileReviewsService {
         : null,
       reviewedAt: review.reviewedAt?.toISOString() ?? null,
       acceptedContainer: review.acceptedContainer,
+    };
+  }
+
+  private shipmentColumns(line: CanonicalLine) {
+    const shipment = shipmentLineFields(line);
+    return {
+      fbaShipmentId: shipment.fbaShipmentId,
+      referenceNo: shipment.referenceNo,
+      weightKg: shipment.weightKg,
+      shipmentWarnings: this.json(shipment.shipmentWarnings),
     };
   }
 

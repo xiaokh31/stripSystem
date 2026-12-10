@@ -53,6 +53,7 @@ docs/runbooks/*
 !docs/runbooks/public-access-and-free-cloud-deployment.md
 !docs/runbooks/cloudflare-named-tunnel-deployment.md
 !docs/runbooks/upload-filename-repair.md
+!docs/runbooks/shipment-fields-backfill.md
 !docs/runbooks/external-ip-domain-access.html
 !docs/runbooks/vibe-coding-with-claude-code.md
 !docs/runbooks/production-startup-troubleshooting.md
@@ -89,6 +90,7 @@ docs/reports/*
 !docs/reports/parser-profile-06-review-trust-verification.md
 !docs/reports/parser-profile-08-golden-sample-full-stack-verification.md
 !docs/reports/amz-pod-02-renderer-verification.md
+!docs/reports/amz-pod-03-shipment-fields-verification.md
 !docs/reports/web-dashboard-09-e2e-cleanup-2026-07-24.md
 !docs/reports/unload-report-02-adaptive-layout-verification.md
 !docs/runbooks/current-generated-artifact-production-repair.md

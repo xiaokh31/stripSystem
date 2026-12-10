@@ -71,6 +71,11 @@ export interface ContainerLineResponseDto {
   rawJson: unknown;
   warnings: unknown;
   errors: unknown;
+  /** AMZ-POD-03 shipment fields: raw business data and stable codes only. */
+  fbaShipmentId: string | null;
+  referenceNo: string | null;
+  weightKg: string | null;
+  shipmentWarnings: unknown;
 }
 
 export interface ContainerDestinationResponseDto {

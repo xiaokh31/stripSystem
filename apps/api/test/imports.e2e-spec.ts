@@ -73,6 +73,10 @@ interface LineRecord {
   rawJson: unknown;
   warnings: unknown;
   errors: unknown;
+  fbaShipmentId: string | null;
+  referenceNo: string | null;
+  weightKg: string | null;
+  shipmentWarnings: unknown;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -560,6 +564,64 @@ describe('ImportsController (e2e)', () => {
         const body = response.body as ParseResultBody;
         expect(body.containers[0].lines.length).toBeGreaterThan(0);
         expect(body.containers[0].destinations.length).toBeGreaterThan(0);
+      });
+  });
+
+  it('persists FBA Shipment ID, Ref#, weight and shipment warnings on every container line (AMZ-POD-03)', async () => {
+    const shipmentFixture = resolve(
+      fixturePath,
+      '..',
+      'EGSU0078026 UNLOADING PLAN.xlsx',
+    );
+    const uploaded = await authorizedRequest(app)
+      .post('/api/imports')
+      .attach('file', shipmentFixture)
+      .expect(201);
+    const importId = (uploaded.body as ImportFileBody).id;
+    await authorizedRequest(app)
+      .post(`/api/imports/${importId}/parse`)
+      .expect(201);
+
+    const expected = await app
+      .get(WorkerParserService)
+      .parseFile(shipmentFixture);
+    const parsedLines = expected.parsed_result?.lines ?? [];
+    expect(parsedLines.length).toBe(17);
+    expect(lines).toHaveLength(parsedLines.length);
+
+    for (const parsedLine of parsedLines) {
+      const stored = lines.find((line) => line.lineNo === parsedLine.rowNumber);
+      expect(stored).toBeDefined();
+      expect(stored!.fbaShipmentId).toBe(parsedLine.fbaShipmentId ?? null);
+      expect(stored!.referenceNo).toBe(parsedLine.referenceNo ?? null);
+      expect(stored!.weightKg).toBe(
+        typeof parsedLine.weightKg === 'number'
+          ? parsedLine.weightKg.toFixed(3)
+          : null,
+      );
+      expect(stored!.shipmentWarnings).toEqual(
+        parsedLine.shipmentWarnings ?? [],
+      );
+    }
+    // Real sample facts (counts only, no business values): 16 FBA lines and
+    // two REFERENCE_MISSING warnings that never reach top-level warnings.
+    expect(lines.filter((line) => line.fbaShipmentId).length).toBe(16);
+    const warningCodes = lines.flatMap((line) =>
+      ((line.shipmentWarnings as Array<{ code: string }>) ?? []).map(
+        (warning) => warning.code,
+      ),
+    );
+    expect(warningCodes).toEqual(['REFERENCE_MISSING', 'REFERENCE_MISSING']);
+
+    await authorizedRequest(app)
+      .get(`/api/imports/${importId}/parse-result`)
+      .expect(200)
+      .expect((response) => {
+        const body = response.body as ParseResultBody;
+        const apiLines = body.containers[0].lines as Array<{
+          fbaShipmentId: string | null;
+        }>;
+        expect(apiLines.filter((line) => line.fbaShipmentId).length).toBe(16);
       });
   });
 
@@ -1829,16 +1891,12 @@ describe('ImportsController (e2e)', () => {
         createMany: jest.fn(({ data }) => {
           const now = new Date('2026-06-26T00:01:00.000Z');
           const rows: LineRecord[] = data.map((row, index) => ({
+            fbaShipmentId: null,
+            referenceNo: null,
+            weightKg: null,
+            shipmentWarnings: null,
+            ...row,
             id: `line-${lineRecords.length + index + 1}`,
-            containerId: row.containerId,
-            lineNo: row.lineNo,
-            destinationCode: row.destinationCode,
-            destinationType: row.destinationType,
-            cartons: row.cartons,
-            volume: row.volume,
-            rawJson: row.rawJson,
-            warnings: row.warnings,
-            errors: row.errors,
             createdAt: now,
             updatedAt: now,
           }));
