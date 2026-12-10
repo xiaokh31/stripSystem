@@ -4,23 +4,77 @@
 
 ## 交接元数据
 
-- Generated at: `2026-12-09T22:00:00Z`
-- Source: `claude-code docs session (new Windows production host runbook)`
-- Active route: **Route A**. The owner is deploying a **new** Windows production host (i5-1135G7 / 16GB / 954GB)
-  with Docker Desktop on WSL 2. Old data is **not** migrated; the new host starts with an empty database. Once the new
-  host is connected, it is the only writer. The old host must be stopped, and its Tunnel token refreshed, before then.
-- Next action (external, operators): set up the new host by following `docs/runbooks/fresh-windows-production-host.md`.
-  After that come the `PUBLIC-DEPLOY-04` and `PUBLIC-DEPLOY-02` field gates, now on the new host.
-- No development Task is due. `POD-00` needs business samples first. OCI line unchanged (`PUBLIC-DEPLOY-10` `ON_HOLD`).
+- Generated at: `2026-12-10T19:00:00Z`
+- Source: `claude-code product planning`
+- Active route: **Route A** (new Windows production host, unchanged). Operators are still following
+  `docs/runbooks/fresh-windows-production-host.md`; after that come the `PUBLIC-DEPLOY-04` and `PUBLIC-DEPLOY-02` field gates.
+- **Next development Task: `AMZ-POD-01`** (run it with `/bestar-task` in a fresh session). `POD-00`…`05` are ARCHIVED.
+  OCI line unchanged (`PUBLIC-DEPLOY-10` `ON_HOLD`).
 - Session: `not supervised`.
-- Git HEAD: `d6aa44d`. The working tree was clean at the start; this session's doc edits are uncommitted.
+- Git HEAD: `bd8d905`. The working tree was clean at the start; this session's planning edits are uncommitted.
 
 ## 现在在做什么
 
-Nothing is in implementation. The owner is installing the new host. This session answered "WSL 2 vs Docker VMM":
-use WSL 2, because VMM is macOS-only. It also wrote the from-scratch runbook and fixed the beginner guide.
+Planning only, no code. The owner chose a new POD direction, and this session replaced the generic template-registry plan
+with an **Amazon Delivery Order** plan.
 
-## 已完成（本会话，仅文档）
+### Owner decisions (2026-12-10)
+
+1. One POD = one Fulfillment Center (FC), and it may hold several containers.
+2. Pallet count is per container, taken from the container's final pallets for that FC. The default subtracts
+   pallets used on other non-voided PODs, and manual override is allowed (multi-batch shipments).
+3. Partial FBA selection is allowed. The same FBA on another non-voided POD gives a warning.
+4. FCs come from a manually maintained Warehouse List (code, address, postal code). Template:
+   `samples/templates/POD 模版.xlsx` (git-ignored).
+5. The printed time defaults to `MDT` and stays editable.
+6. The new plan replaces `POD-00`…`05`.
+
+### Planning decisions made in this session (in `docs/product/08-…`)
+
+- Each revision outputs a US Letter PDF (official print) **and** an editable `.xlsx` (owner decision 2026-12-10).
+  The xlsx comes from a sanitized layout workbook tracked in Git (created in `AMZ-POD-02`), not from the original
+  template, which has external links and pasted images. Edits made in Excel are not synced back to the system.
+- The `YEG2-2` carrier layout is out of scope.
+- A container must have Unloading Completion before it can be added.
+
+### Changed files (this session, uncommitted)
+
+- New: `docs/product/08-amazon-pod-delivery-order.md`, and `prompts/tasks/AMZ-POD-01`…`07` (7 files).
+- `.gitignore`: whitelist lines for `AMZ-POD-*` and product doc 08.
+- `POD-00`…`05`: an ARCHIVED header was added. `docs/product/06-…` is marked superseded.
+- `prompts/tasks/OPEN-FUNCTIONS-20260707Task Index.md`: a 2026-12-10 entry was added and the old queue items were marked
+  archived.
+- `docs/reports/project-completion-status.html`: the POD rows are now archived, and a new AMZ-POD section was added.
+- `CONTEXT.md`: new terms Amazon POD, Fulfillment Center, FBA Shipment ID and POD Pallet Override.
+- `HANDOFF.md`
+
+### Tests actually run
+
+- `git diff --check`. No application tests were run, because no code changed.
+- The template was inspected read-only through `openpyxl` in the worker container.
+
+### Open questions (non-blocking; defaults are in product doc 08)
+
+- Weight is assumed to be kg.
+- `WAREHOUSE_MANAGER` is assumed to get read and print access only.
+- (Decided) The template's 28 Warehouse List rows are imported once through an audited
+  upload → preview → confirm flow in `AMZ-POD-04`, not through a seed. 2 of the 28 addresses have no postal code;
+  they are flagged and completed by hand.
+
+### Deferred requirement: AI-assisted parsing (owner decision 2026-12-10)
+
+- **Deferred until the AMZ-POD line is finished.** Do not plan or build it before then.
+- Owner requirements for the future plan:
+  - Build a provider-agnostic AI parsing **interface** with an on/off switch.
+  - The owner may later deploy a **local Qwen model** for office-document work, so the design must not lock in one
+    cloud vendor.
+- Constraints for the future `/bestar-plan`:
+  - Fit ADR 0004: the AI only proposes a parser-profile mapping, and a human approves it.
+  - The AI must not write business data directly.
+  - The switch defaults to off. With the switch off or the AI unavailable, the current manual flow is unchanged.
+  - Secrets stay in `.env` only.
+
+## 已完成（2026-12-09 上一会话，已提交）
 
 - New `docs/runbooks/fresh-windows-production-host.md` (zh), with `.gitignore` whitelist line:
   - Steps 0–3: install WSL 2, Docker Desktop, Git Bash and jq; clone; copy the report templates before the first build.
@@ -56,7 +110,7 @@ use WSL 2, because VMM is macOS-only. It also wrote the from-scratch runbook and
     - the intentional "wrong command" examples in `production-startup-troubleshooting.md`, `cloud-oci-deployment.md` and
       the beginner guide.
 
-### Changed files (this session, uncommitted)
+### Changed files (2026-12-09 session, committed)
 
 - `HANDOFF.md`
 - `.gitignore`
@@ -67,14 +121,14 @@ use WSL 2, because VMM is macOS-only. It also wrote the from-scratch runbook and
 
 ### Tests actually run
 
-- `git diff --check` is clean. No application tests were run, because no code changed.
+- (2026-12-09) `git diff --check` was clean. No application tests were run.
 - The runbook commands were checked against `compose.local.yml`, `compose.public.yml`, `compose.cloudflare-tunnel.yml`,
   `scripts/cloudflare-tunnel-local.sh`, `scripts/verify-windows-secret-file-acl.ps1`, `scripts/update-production.ps1` and
   `scripts/healthcheck.sh`. They have **not** been executed on a Windows host.
 
 ## 卡在哪里
 
-- Remaining implementation: none.
+- Remaining implementation: the Amazon POD line `AMZ-POD-01`…`07` (all `OPEN`, in order).
 - External, in order (operators, new Windows host):
   1. Follow `fresh-windows-production-host.md` through step 11.
   2. Close the `PUBLIC-DEPLOY-04` field gates (report `docs/reports/public-deploy-04-dual-origin-login-verification.md`).
@@ -85,7 +139,9 @@ use WSL 2, because VMM is macOS-only. It also wrote the from-scratch runbook and
 
 ## 下一步
 
-- The operator runs the new-host runbook. An agent session only helps troubleshoot and records redacted evidence.
+- Development: run `/bestar-task AMZ-POD-01` in a fresh session (Shipment Line Fields Parser Contract).
+- AI-assisted parsing is deferred until AMZ-POD is done (see the deferred requirement above).
+- Operations: the operator runs the new-host runbook. An agent session only helps troubleshoot and records redacted evidence.
 
 ## 不要再踩的坑
 
@@ -97,15 +153,20 @@ use WSL 2, because VMM is macOS-only. It also wrote the from-scratch runbook and
 - After the switch to public mode, LAN users must use exactly `http://<LAN-IP>/`; `localhost:80` no longer listens.
 - Do not execute `PUBLIC-DEPLOY-10` (`ON_HOLD`) or `03`. Do not "fix" UTC-6 back to MST.
 - Never print `.env`, tokens, the real domain or IPs.
+- Do not execute archived `POD-00`…`05`. Never commit `samples/pods/*` or `samples/templates/POD 模版.xlsx`, and never
+  copy real FBA, Ref#, ISA or container numbers into tracked files. Use synthetic, clearly labelled values in fixtures.
+- POD pallet override must never change `ContainerDestination.finalPallets`, inventory or pallet status.
 
 ## 新会话启动清单
 
 1. Read `AGENTS.md` and `.codex/skills/bestar-handoff/SKILL.md` (Claude Code: `/bestar-start`).
-2. Check `git status`. Preserve the uncommitted doc edits listed above.
-3. Ask how far the operator got in `docs/runbooks/fresh-windows-production-host.md` on the new host.
+2. Check `git status`. Preserve the uncommitted planning edits listed above.
+3. For development, start `AMZ-POD-01`. For operations, ask how far the operator got in
+   `docs/runbooks/fresh-windows-production-host.md`.
 
 ## 权威参考
 
+- `docs/product/08-amazon-pod-delivery-order.md`, `prompts/tasks/AMZ-POD-0*.md`
 - `docs/runbooks/fresh-windows-production-host.md`, `docs/runbooks/production-deployment-beginner-guide.md`
 - `docs/product/07-free-cloud-deployment-plan.md` (status header and §5), ADR 0005 (2026-12-09 amendment)
 - `prompts/tasks/OPEN-FUNCTIONS-20260707Task Index.md`, `docs/reports/project-completion-status.html`

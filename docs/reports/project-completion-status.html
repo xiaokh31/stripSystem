@@ -2249,34 +2249,62 @@
             </tr>
             <tr>
               <td>POD-00 Real Template Contract and Worker Proof</td>
-              <td><span class="badge partial">Business Fixture Required</span></td>
+              <td><span class="badge archived">Archived 2026-12-10 / Superseded by AMZ-POD</span></td>
               <td>Phase 0：必须先提供真实/明确脱敏 blank template、matching approved completed/printed example、字段和打印规则，冻结首版 format/mapping/print profile并完成 Worker source/PDF proof。不得用 synthetic template 冒充业务输入。</td>
             </tr>
             <tr>
               <td>POD-01 Versioned Template Registry API, RBAC and Audit</td>
-              <td><span class="badge deferred">Blocked by POD-00</span></td>
+              <td><span class="badge archived">Archived 2026-12-10 / Superseded by AMZ-POD</span></td>
               <td>不可变 template versions、原始 bytes/SHA、storage containment、ADMIN/OFFICE permissions、upload/version/activate/inactivate API、duplicate/unsafe fail-closed 和 actor audit。</td>
             </tr>
             <tr>
               <td>POD-02 Template Management Web Workspace</td>
-              <td><span class="badge deferred">Blocked by POD-01</span></td>
+              <td><span class="badge archived">Archived 2026-12-10 / Superseded by AMZ-POD</span></td>
               <td>新增 <code>POD</code> 菜单与 Templates workspace，完成 upload/name/mapping/preview/version/status 维护、角色隔离、strict i18n/no-flash、responsive/a11y/visual。</td>
             </tr>
             <tr>
               <td>POD-03 Document Revision, Generation and Archive API</td>
-              <td><span class="badge deferred">Blocked by POD-02</span></td>
+              <td><span class="badge archived">Archived 2026-12-10 / Superseded by AMZ-POD</span></td>
               <td>唯一 POD number、immutable saved revisions、source/PDF artifacts、archive filters、exact revision download/reprint event、void/audit、idempotency/concurrency/queue recovery。</td>
             </tr>
             <tr>
               <td>POD-04 Composer, Print and Archive Web Workflow</td>
-              <td><span class="badge deferred">Blocked by POD-03</span></td>
+              <td><span class="badge archived">Archived 2026-12-10 / Superseded by AMZ-POD</span></td>
               <td>办公室选模板、typed form、保存/编辑 revision、READY PDF 一次操作进入浏览器 print dialog、archive/search/history/exact reprint；不承诺 silent print 或实体打印成功。</td>
             </tr>
             <tr>
               <td>POD-05 Full Stack I18n, Print and Archive Exit Gate</td>
-              <td><span class="badge deferred">Blocked by POD-04</span></td>
+              <td><span class="badge archived">Archived 2026-12-10 / Superseded by AMZ-POD</span></td>
               <td>真实 fixture 全链路、五角色 RBAC、en/zh-CN no-flash、theme/viewport/zoom/a11y、package/PDF/PNG visual、security/performance/concurrency、existing+empty migration 和精确 cleanup 关闭门禁。</td>
             </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section>
+        <h2>2026-12-10 Amazon POD 线路（取代 POD-00 至 05）</h2>
+        <p class="note">
+          权威需求见 <code>docs/product/08-amazon-pod-delivery-order.md</code>。一份 POD 只对应一个 Fulfillment Center，
+          可以加多个柜，自动带出 FBA Shipment ID、Ref#、箱数、重量；托盘数按柜取拆柜最终托盘数，扣除其他未作废 POD
+          已用的托盘数，允许人工调整；同一 FBA 出现在多份未作废 POD 时给出提示；Fulfillment Center 来自人工维护的
+          Warehouse List；每个 revision 输出 US Letter PDF 和可编辑 Excel。按编号顺序执行，每个 Task 一个 fresh Session。
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>Task</th>
+              <th>状态</th>
+              <th>范围与门禁</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>AMZ-POD-01 Shipment Line Fields Parser Contract</td><td><span class="badge deferred">Open</span></td><td>Worker 解析各真实版式的 FBA Shipment ID、Ref#、重量，带 stable warning code；不改 destination/cartons/volume 结果。</td></tr>
+            <tr><td>AMZ-POD-02 Delivery Order Layout Contract, PDF and Excel Renderer</td><td><span class="badge deferred">Blocked by AMZ-POD-01</span></td><td>从真实模板与样本冻结版式合同；同一 payload 生成 PDF（正式打印件）和可编辑 Excel（脱敏版式工作簿、无外部链接、Total 用 SUM）；按柜合并托盘数、分页、合计、ISA 条码；golden 与 PNG 视觉证明。</td></tr>
+            <tr><td>AMZ-POD-03 Shipment Line Persistence and Backfill</td><td><span class="badge deferred">Blocked by AMZ-POD-02</span></td><td><code>ContainerLine</code> 新增 FBA/Ref#/重量列（forward-only 迁移），导入落库，幂等历史回填；生产回填为外部步骤。</td></tr>
+            <tr><td>AMZ-POD-04 Fulfillment Center Warehouse List</td><td><span class="badge deferred">Blocked by AMZ-POD-03</span></td><td>代码/地址/邮编人工维护，停用不删除；从模板 Warehouse List 一次性导入（上传→预览→确认，审计，不覆盖）；RBAC，API+Web，strict en/zh-CN。</td></tr>
+            <tr><td>AMZ-POD-05 POD Document, Revision and Generation API</td><td><span class="badge deferred">Blocked by AMZ-POD-04</span></td><td>候选行、托盘默认值与人工调整、重复 FBA 警告、不可变 revision、idempotency/并发、PDF 生成、归档、打印事件、作废；不改库存和状态。</td></tr>
+            <tr><td>AMZ-POD-06 POD Composer, Print and Archive Web</td><td><span class="badge deferred">Blocked by AMZ-POD-05</span></td><td><code>POD</code> 菜单、composer、部分勾选、托盘调整、打印、revision 重打、作废，strict en/zh-CN、responsive、视觉门禁。</td></tr>
+            <tr><td>AMZ-POD-07 Full Stack, I18n and Print Exit Gate</td><td><span class="badge deferred">Blocked by AMZ-POD-06</span></td><td>全链路、五角色 RBAC、PDF/Web 视觉、安全与性能；办公室 US Letter 实际打印、生产回填与业务签字为外部门禁。</td></tr>
           </tbody>
         </table>
       </section>
@@ -2285,7 +2313,7 @@
         <h2>当前验收建议</h2>
         <ul>
           <li>FILE-UPLOAD-01、WAGE-HOURS-08 和 WAGE-HOURS-09 均已 Done 且不得重跑；08 的独立模板/生成闭环与 09 的周末底色修复均已通过用户验收。PUBLIC-DEPLOY-04 仓库实现完成，只关闭真实公网/LAN 外部门禁，不启动另一开发 Task。</li>
-          <li>UNLOAD-WAGE-14、UNLOAD-REPORT-04 与 UNLOAD-REPORT-05 已 Done；UNLOAD-REPORT-02/03 不得重跑。05 的 1–8 条深色主行、9–16 条白色扩展行、current 8→9→8、失败保留、full-stack/PDF/PNG/i18n、Microsoft Excel 与实际打印门禁均已关闭。POD 仍等待真实/明确脱敏模板和 approved 成品。</li>
+          <li>UNLOAD-WAGE-14、UNLOAD-REPORT-04 与 UNLOAD-REPORT-05 已 Done；UNLOAD-REPORT-02/03 不得重跑。05 的 1–8 条深色主行、9–16 条白色扩展行、current 8→9→8、失败保留、full-stack/PDF/PNG/i18n、Microsoft Excel 与实际打印门禁均已关闭。POD-00 至 05 已于 2026-12-10 归档，改由 Amazon POD 线路 AMZ-POD-01 至 07 执行，下一个是 AMZ-POD-01。</li>
           <li>WEB-DASHBOARD-09 已 Done：2099 E2E 日期污染、未来完成时间写入、默认月份和页眉时钟完整性均已关闭。WEB-DASHBOARD-00 至 09 不得重跑；后续工资 E2E 使用失败安全 runner，不得直接运行旧 spec 绕过 cleanup supervisor。</li>
           <li>WAGE-HOURS-01 至 09 已关闭且不得重跑。07 的整次导入删除必须继续保留为软删除，不能物理删除原始考勤文件或审计工件。</li>
           <li>PUBLIC-DEPLOY-01 已 Done，PUBLIC-DEPLOY-02 旧代码 Task 不重跑；PUBLIC-DEPLOY-04 已完成公网 HTTPS/LAN HTTP 并存仓库回归，只等待真实公网域名和真实 LAN IP 外部矩阵。LAN listener 仍不得端口转发到 Internet，公网 Secure Cookie 不得降级。</li>

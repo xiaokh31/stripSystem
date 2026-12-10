@@ -1,9 +1,15 @@
+Task-Status: ARCHIVED
+Archived-On: 2026-12-10
+Archive-Scope: Generic POD template registry (plan 06)
+Archive-Reason: Owner decision to replace it with the Amazon POD plan docs/product/08-amazon-pod-delivery-order.md.
+Archive-Note: Superseded by AMZ-POD-01 to AMZ-POD-07; do not execute this Task.
+
 # 执行 POD-05：Full Stack I18n, Print and Archive Exit Gate
 
 ## 优先级与状态
 
 - 优先级：P1，POD 功能关闭门禁。
-- Task-Status: OPEN
+- Task-Status: ARCHIVED（2026-12-10 被 AMZ-POD 线路取代）
 - 前置任务：POD-00/01/02/03/04 全部 DONE。
 - 本 Task 不扩展产品范围，只修复退出门禁暴露的缺陷并完成可重复证据。
 

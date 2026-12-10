@@ -27,6 +27,7 @@ docs/architecture/*
 !docs/product/04-adaptive-parser-profiles.md
 !docs/product/05-web-corporate-brand-assets.md
 !docs/product/06-pod-template-and-document-management.md
+!docs/product/08-amazon-pod-delivery-order.md
 !docs/runbooks/
 docs/runbooks/*
 !docs/runbooks/local-deployment.md
@@ -194,6 +195,7 @@ prompts/tasks/*
 !prompts/tasks/PUBLIC-DEPLOY*.md
 !prompts/tasks/FILE-UPLOAD*.md
 !prompts/tasks/POD-*.md
+!prompts/tasks/AMZ-POD-*.md
 
 apps/mobile-scan-app/BestarNativeScanTemp/
 apps/mobile-scan-app/.gradle-user-home/

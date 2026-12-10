@@ -1,9 +1,15 @@
+Task-Status: ARCHIVED
+Archived-On: 2026-12-10
+Archive-Scope: Generic POD template registry (plan 06)
+Archive-Reason: Owner decision to replace it with the Amazon POD plan docs/product/08-amazon-pod-delivery-order.md.
+Archive-Note: Superseded by AMZ-POD-01 to AMZ-POD-07; do not execute this Task.
+
 # 执行 POD-02：Template Management Web Workspace
 
 ## 优先级与状态
 
 - 优先级：P1。
-- Task-Status: OPEN
+- Task-Status: ARCHIVED（2026-12-10 被 AMZ-POD 线路取代）
 - 前置任务：POD-01 DONE。
 - 后续任务：POD-03。
 - 本 Task 交付 `POD` 菜单和模板维护 Web vertical slice，不创建正式 POD document。

@@ -1,9 +1,15 @@
+Task-Status: ARCHIVED
+Archived-On: 2026-12-10
+Archive-Scope: Generic POD template registry (plan 06)
+Archive-Reason: Owner decision to replace it with the Amazon POD plan docs/product/08-amazon-pod-delivery-order.md.
+Archive-Note: Superseded by AMZ-POD-01 to AMZ-POD-07; do not execute this Task.
+
 # 执行 POD-00：Real Template Contract and Worker Proof
 
 ## 优先级与状态
 
 - 优先级：P1，新 POD 大功能的 Phase 0 前置。
-- Task-Status: OPEN / BUSINESS FIXTURE REQUIRED BEFORE EXECUTION
+- Task-Status: ARCHIVED（2026-12-10 被 AMZ-POD 线路取代）
 - 前置任务：无代码前置，但必须先满足“真实输入门槛”。
 - 后续任务：POD-01；POD-00 未达到 DONE 前不得开始 POD-01。
 - 本 Task 只固化真实模板、字段映射和打印生成 contract，不做数据库、API 或 Web。

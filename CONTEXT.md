@@ -129,3 +129,26 @@ It permits
 automatic parsing only while the workbook continues to satisfy the approved
 structural matcher without ambiguity or drift.
 _Avoid_: Profile approval, parse success, high confidence alone
+
+**Amazon POD (Delivery Order)**:
+The printed delivery document for one truck delivery to one Amazon Fulfillment
+Center, listing containers, pallet counts and FBA shipment lines, stamped and
+signed by Amazon on receipt. One POD has exactly one Fulfillment Center.
+_Avoid_: Unloading report, pallet label, load job
+
+**Fulfillment Center**:
+An Amazon warehouse identified by a short code (for example a four-character
+code) in the Warehouse List, with its address and postal code. A container
+line matches it when its destination code equals the code.
+_Avoid_: Destination region, private address, carrier
+
+**FBA Shipment ID**:
+The Amazon inbound shipment identifier on a container line, printed as
+"Shipment ID" on the POD. Ref# is the separate Amazon reference/PO value.
+_Avoid_: Waybill number, pallet ID, container number
+
+**POD Pallet Override**:
+The office's manual pallet count for one container on one POD, used when one
+container's goods for one Fulfillment Center ship in several batches. It does
+not change final pallets, inventory or pallet status.
+_Avoid_: Manual pallets, inventory adjustment

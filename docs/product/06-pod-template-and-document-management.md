@@ -2,6 +2,9 @@
 
 ## Status
 
+- **Superseded on 2026-12-10** by `docs/product/08-amazon-pod-delivery-order.md`.
+  `POD-00` to `POD-05` are archived. The generic template registry below is not
+  built. This document is kept as history only.
 - Product requirement approved on 2026-07-25.
 - Runtime implementation does not exist yet.
 - Phase 0 is blocked until the office provides at least one real or explicitly
