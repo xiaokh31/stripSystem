@@ -40,6 +40,13 @@ from worker_python.parser_profiles import (
     rank_profile_matches,
     suggest_mappings,
 )
+from worker_python.pod import PodRenderError, write_delivery_order
+from worker_python.pod.errors import POD_RENDER_PAYLOAD_INVALID
+from worker_python.pod.layout_workbook import (
+    LAYOUT_WORKBOOK_MANIFEST_PATH,
+    LAYOUT_WORKBOOK_PATH,
+    derive_layout_workbook,
+)
 from worker_python.reports import write_excel_report
 from worker_python.task_reports import record_from_detection, record_from_parsed_result
 from worker_python.time_utils import operational_now
@@ -341,6 +348,74 @@ def wage_template_preflight(
                 "sha256": audit.sha256,
                 "status": "OK",
                 "version": audit.version,
+            },
+            sort_keys=True,
+        )
+    )
+
+
+POD_RENDER_EXIT_CODE = 65
+
+
+@app.command("pod-render")
+def pod_render(
+    input_file: Path = typer.Option(
+        ...,
+        "--input",
+        file_okay=True,
+        dir_okay=False,
+        help="Delivery Order render payload JSON (schemaVersion 1).",
+    ),
+    pdf: Path = typer.Option(..., "--pdf", file_okay=True, dir_okay=False, help="PDF output path."),
+    xlsx: Path = typer.Option(..., "--xlsx", file_okay=True, dir_okay=False, help="Excel output path."),
+) -> None:
+    """Render one Delivery Order revision to PDF and editable Excel atomically."""
+    try:
+        try:
+            payload = json.loads(input_file.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, ValueError):
+            raise PodRenderError(POD_RENDER_PAYLOAD_INVALID) from None
+        rendered = write_delivery_order(payload, pdf_path=pdf, xlsx_path=xlsx)
+    except PodRenderError as exc:
+        typer.echo(json.dumps(exc.to_dict(), sort_keys=True))
+        raise typer.Exit(code=POD_RENDER_EXIT_CODE) from None
+    typer.echo(
+        json.dumps(
+            {
+                "layoutVersion": rendered.layout_version,
+                "pageCount": rendered.page_count,
+                "pdf": {"path": str(pdf), "sha256": rendered.pdf_sha256, "sizeBytes": len(rendered.pdf)},
+                "status": "OK",
+                "xlsx": {"path": str(xlsx), "sha256": rendered.xlsx_sha256, "sizeBytes": len(rendered.xlsx)},
+            },
+            sort_keys=True,
+        )
+    )
+
+
+@app.command("pod-layout-derive")
+def pod_layout_derive(
+    template: Path = typer.Option(
+        ...,
+        "--template",
+        exists=True,
+        file_okay=True,
+        dir_okay=False,
+        readable=True,
+        help="Office POD template, read once to derive the sanitized layout workbook.",
+    ),
+    output: Path = typer.Option(LAYOUT_WORKBOOK_PATH, "--output", file_okay=True, dir_okay=False),
+    manifest: Path = typer.Option(LAYOUT_WORKBOOK_MANIFEST_PATH, "--manifest", file_okay=True, dir_okay=False),
+) -> None:
+    """Derive the tracked sanitized Delivery Order layout workbook (one-time, human-run)."""
+    audit = derive_layout_workbook(template_path=template, output_path=output, manifest_path=manifest)
+    typer.echo(
+        json.dumps(
+            {
+                "layoutSha256": audit.manifest["layout_sha256"],
+                "removedFromSource": audit.manifest["removed_from_source"],
+                "sanitization": audit.manifest["sanitization"],
+                "status": "OK",
             },
             sort_keys=True,
         )

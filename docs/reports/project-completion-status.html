@@ -2299,8 +2299,8 @@
           </thead>
           <tbody>
             <tr><td>AMZ-POD-01 Shipment Line Fields Parser Contract</td><td><span class="badge done">Done</span></td><td>2026-12-10 完成：三种真实版式输出 <code>fbaShipmentId</code>、<code>referenceNo</code>、<code>weightKg</code>；warning 按行存于 <code>shipmentWarnings</code>（不改变导入状态）；27 个真实样本 FC 行 FBA 覆盖计数与改动前 golden hash 全部通过；worker 331 passed，web 300 passed。Contract：<code>docs/architecture/11-parsed-line-shipment-fields.md</code>。</td></tr>
-            <tr><td>AMZ-POD-02 Delivery Order Layout Contract, PDF and Excel Renderer</td><td><span class="badge deferred">Open</span></td><td>从真实模板与样本冻结版式合同；同一 payload 生成 PDF（正式打印件）和可编辑 Excel（脱敏版式工作簿、无外部链接、Total 用 SUM）；按柜合并托盘数、分页、合计、ISA 条码；golden 与 PNG 视觉证明。</td></tr>
-            <tr><td>AMZ-POD-03 Shipment Line Persistence and Backfill</td><td><span class="badge deferred">Blocked by AMZ-POD-02</span></td><td><code>ContainerLine</code> 新增 FBA/Ref#/重量列（forward-only 迁移），导入落库，幂等历史回填；生产回填为外部步骤。</td></tr>
+            <tr><td>AMZ-POD-02 Delivery Order Layout Contract, PDF and Excel Renderer</td><td><span class="badge done">Done</span></td><td>2026-12-10 完成：版式合同 <code>apps/worker-python/src/worker_python/pod/layout_contract.md</code>（每页 35 行明细，表头/本页 Total/页脚每页重复；跨页柜重复柜号、托盘数显示 <code>(cont.)</code>）；同一 payload 原子生成 PDF 和可编辑 Excel（脱敏版式工作簿 SHA 受 manifest 校验，只有 Total 用本页 SUM）；ISA 条码冻结为 Code 128（样本字体条码缺起止符，不可解码），PDF 与 Excel 均解码验证；字节确定。worker 379 passed（新增 48）；LibreOffice Excel→PDF、重算与 PNG 视觉对比 PASS。报告：<code>docs/reports/amz-pod-02-renderer-verification.md</code>。Microsoft Excel、实际打印与现场扫码在 AMZ-POD-07。</td></tr>
+            <tr><td>AMZ-POD-03 Shipment Line Persistence and Backfill</td><td><span class="badge deferred">Open</span></td><td><code>ContainerLine</code> 新增 FBA/Ref#/重量列（forward-only 迁移），导入落库，幂等历史回填；生产回填为外部步骤。</td></tr>
             <tr><td>AMZ-POD-04 Fulfillment Center Warehouse List</td><td><span class="badge deferred">Blocked by AMZ-POD-03</span></td><td>代码/地址/邮编人工维护，停用不删除；从模板 Warehouse List 一次性导入（上传→预览→确认，审计，不覆盖）；RBAC，API+Web，strict en/zh-CN。</td></tr>
             <tr><td>AMZ-POD-05 POD Document, Revision and Generation API</td><td><span class="badge deferred">Blocked by AMZ-POD-04</span></td><td>候选行、托盘默认值与人工调整、重复 FBA 警告、不可变 revision、idempotency/并发、PDF 生成、归档、打印事件、作废；不改库存和状态。</td></tr>
             <tr><td>AMZ-POD-06 POD Composer, Print and Archive Web</td><td><span class="badge deferred">Blocked by AMZ-POD-05</span></td><td><code>POD</code> 菜单、composer、部分勾选、托盘调整、打印、revision 重打、作废，strict en/zh-CN、responsive、视觉门禁。</td></tr>
@@ -2313,7 +2313,7 @@
         <h2>当前验收建议</h2>
         <ul>
           <li>FILE-UPLOAD-01、WAGE-HOURS-08 和 WAGE-HOURS-09 均已 Done 且不得重跑；08 的独立模板/生成闭环与 09 的周末底色修复均已通过用户验收。PUBLIC-DEPLOY-04 仓库实现完成，只关闭真实公网/LAN 外部门禁，不启动另一开发 Task。</li>
-          <li>UNLOAD-WAGE-14、UNLOAD-REPORT-04 与 UNLOAD-REPORT-05 已 Done；UNLOAD-REPORT-02/03 不得重跑。05 的 1–8 条深色主行、9–16 条白色扩展行、current 8→9→8、失败保留、full-stack/PDF/PNG/i18n、Microsoft Excel 与实际打印门禁均已关闭。POD-00 至 05 已于 2026-12-10 归档，改由 Amazon POD 线路 AMZ-POD-01 至 07 执行；AMZ-POD-01 已于 2026-12-10 Done，下一个是 AMZ-POD-02。</li>
+          <li>UNLOAD-WAGE-14、UNLOAD-REPORT-04 与 UNLOAD-REPORT-05 已 Done；UNLOAD-REPORT-02/03 不得重跑。05 的 1–8 条深色主行、9–16 条白色扩展行、current 8→9→8、失败保留、full-stack/PDF/PNG/i18n、Microsoft Excel 与实际打印门禁均已关闭。POD-00 至 05 已于 2026-12-10 归档，改由 Amazon POD 线路 AMZ-POD-01 至 07 执行；AMZ-POD-01、AMZ-POD-02 已于 2026-12-10 Done，下一个是 AMZ-POD-03。</li>
           <li>WEB-DASHBOARD-09 已 Done：2099 E2E 日期污染、未来完成时间写入、默认月份和页眉时钟完整性均已关闭。WEB-DASHBOARD-00 至 09 不得重跑；后续工资 E2E 使用失败安全 runner，不得直接运行旧 spec 绕过 cleanup supervisor。</li>
           <li>WAGE-HOURS-01 至 09 已关闭且不得重跑。07 的整次导入删除必须继续保留为软删除，不能物理删除原始考勤文件或审计工件。</li>
           <li>PUBLIC-DEPLOY-01 已 Done，PUBLIC-DEPLOY-02 旧代码 Task 不重跑；PUBLIC-DEPLOY-04 已完成公网 HTTPS/LAN HTTP 并存仓库回归，只等待真实公网域名和真实 LAN IP 外部矩阵。LAN listener 仍不得端口转发到 Internet，公网 Secure Cookie 不得降级。</li>

@@ -4,11 +4,14 @@ FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim
 
 # WeasyPrint renders pallet labels and reports in the worker process. Keep its
 # native Cairo, Pango, GObject, font, and MIME dependencies in the worker image.
+# fonts-liberation provides the Arial-metric font the Amazon Delivery Order
+# renderer measures and embeds (see worker_python/pod/layout_contract.md).
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
     ca-certificates \
     fontconfig \
     fonts-dejavu-core \
+    fonts-liberation \
     fonts-noto-cjk \
     libcairo2 \
     libgdk-pixbuf-2.0-0 \

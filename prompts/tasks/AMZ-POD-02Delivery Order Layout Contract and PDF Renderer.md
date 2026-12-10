@@ -3,7 +3,7 @@
 ## 优先级与执行状态
 
 - 优先级：P1。Phase 0 的生成物证明。
-- Task-Status: OPEN
+- Task-Status: DONE
 - 前置任务：`AMZ-POD-01` DONE。
 - 后续任务：`AMZ-POD-03`。
 - 本 Task 只在 Worker 内实现"JSON payload → Delivery Order PDF + 可编辑 Excel"，不做数据库、API 或 Web。
@@ -112,3 +112,36 @@ $C exec -T worker-python uv run pytest
 ## 终态规则
 
 打印机实际打印和 Microsoft Excel 打开/编辑/打印属于外部验收，在 `AMZ-POD-07` 关闭。本 Task 只要全部自动化验收通过即可写为 `DONE`。
+
+## 完成记录（2026-12-10）
+
+- 终态：`DONE`。打印机实际打印、Microsoft Excel 打开/编辑/打印和 ISA 条码现场扫描留在 `AMZ-POD-07`。
+- Layout contract：`apps/worker-python/src/worker_python/pod/layout_contract.md`（英文）。从模板实测得出的结论：
+  - `1Page`–`4Page` 每页都是同一个 44 行页块：表头 1–3 行，明细 4–38 行（**每页 35 行，第 1 页与后续页相同**），
+    `Total` 第 39 行，页脚 40–44 行。表头、`Total` 和页脚每页重复，分页符在 44 的倍数处。
+  - `Total` 是本页合计（模板每页的 `SUM` 只覆盖本页明细行），各页合计之和等于 payload 合计。
+  - 一个柜跨页时，后一页的片段重复柜号，托盘数单元格显示 `(cont.)`。托盘数只在该柜第一个片段打印和计入合计。
+  - 样本的 ISA 条码是 Code 39 字形，但没有 `*` 起止符，无法解码（zxing 读不出）。因此冻结为 **Code 128**
+    （数字用 subset C，带校验位）：PDF 为矢量条码，Excel 为 PNG 图片，两者都解码验证等于 ISA。
+  - 模板里名为 `Arial Bold` 但没有设置粗体属性的单元格，在样本里按常规字重打印，因此按粗体属性决定字重。
+    `Total` 行 D–G 的斜线按模板保留。
+- 实现：`worker_python/pod/`，包括 `payload`（schemaVersion 1，pydantic strict）、`layout`（分页、片段、合计、
+  按字体实测的缩字/折行）、`barcode`、`pdf`（WeasyPrint + Liberation Sans）、`xlsx`、`layout_workbook`
+  （一次性派生 + SHA 预检）和 `render`（内存中同时生成两份，写盘采用临时文件 + replace，失败时两份都不留）。
+  CLI 为 `unloading-worker pod-render --input --pdf --xlsx`（失败时 exit 65 + stable code）和
+  `pod-layout-derive`。
+- 脱敏版式工作簿：`apps/worker-python/templates/pod/amazon-delivery-order-layout-v1.xlsx`
+  （SHA-256 `f2d12ef4…7b44dec`）和 manifest `.json`。重新派生的字节相同。去除项逐项列在
+  `docs/reports/amz-pod-02-renderer-verification.md`。
+- Stable code：`POD_RENDER_PAYLOAD_INVALID`、`POD_RENDER_TOTAL_MISMATCH`、`POD_RENDER_TEXT_OVERFLOW`、
+  `POD_RENDER_FONT_UNAVAILABLE`、`POD_RENDER_BARCODE_FAILED`、`POD_RENDER_LAYOUT_INVALID`、`POD_RENDER_PDF_FAILED`、
+  `POD_RENDER_XLSX_FAILED`、`POD_RENDER_OUTPUT_FAILED`。
+- 依赖：runtime 新增 `python-barcode`；dev 新增 `pymupdf<2` 和 `zxing-cpp`；worker 镜像新增 `fonts-liberation`。
+- 测试：`tests/unit/test_pod_delivery_order_renderer.py` 48 passed（全部是 synthetic payload），worker 全量
+  379 passed。`ruff` 和 `mypy`（pod 模块）clean。视觉脚本 `scripts/render-amz-pod-02-visual.sh` PASS，覆盖
+  7 个用例：页数、每页行数、条码、列线、LibreOffice 重算 `Total` 127，以及样本、PDF、Excel→PDF 的并排 PNG。
+- 限制：
+  - Microsoft Excel 尚未验证（只用 LibreOffice 验证过）。
+  - 多页 POD 采用每页合计，需要办公室在 `AMZ-POD-07` 验收时确认。
+  - `AMZ-POD-05` 的输入长度校验应与 `payload.py` 一致（Shipment ID/Ref# ≤ 30，weight ≤ 12，地址 ≤ 160，
+    打印时间 ≤ 40）。
