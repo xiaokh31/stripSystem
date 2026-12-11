@@ -31,9 +31,10 @@ export function formatOperationalParts(
   options: Intl.DateTimeFormatOptions,
 ): Intl.DateTimeFormatPart[] {
   if (!usesPermanentMdt(value, timeZone)) {
-    return new Intl.DateTimeFormat(locale, { ...options, timeZone }).formatToParts(
-      value,
-    );
+    return new Intl.DateTimeFormat(locale, {
+      ...options,
+      timeZone,
+    }).formatToParts(value);
   }
   const parts = new Intl.DateTimeFormat(locale, {
     ...options,
@@ -71,6 +72,19 @@ export function operationalDateTime(
   const values = operationalDateTimeParts(value, timeZone);
 
   return `${values.year}-${values.month}-${values.day} ${values.hour}:${values.minute}:${values.second} ${values.timeZoneName}`;
+}
+
+/**
+ * US business text `MM/DD/YYYY HH:mm ZONE` in the operational time zone, for
+ * example `12/15/2026 10:30 MDT`. Used as the default POD printed time.
+ */
+export function operationalUsDateTimeText(
+  value: Date,
+  timeZone = operationalTimeZone(),
+): string {
+  const values = operationalDateTimeParts(value, timeZone);
+
+  return `${values.month}/${values.day}/${values.year} ${values.hour}:${values.minute} ${values.timeZoneName}`;
 }
 
 function operationalDateTimeParts(

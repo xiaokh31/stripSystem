@@ -184,6 +184,31 @@ export const DEFAULT_PERMISSIONS: DefaultPermission[] = [
     'pod',
     'Create, edit, deactivate, delete and import Fulfillment Centers.',
   ),
+  permission(
+    PERMISSIONS.podDocument.read,
+    'pod',
+    'Read, search and download POD documents.',
+  ),
+  permission(
+    PERMISSIONS.podDocument.create,
+    'pod',
+    'Create POD documents from unloaded containers.',
+  ),
+  permission(
+    PERMISSIONS.podDocument.update,
+    'pod',
+    'Save new POD revisions and regenerate POD files.',
+  ),
+  permission(
+    PERMISSIONS.podDocument.print,
+    'pod',
+    'Request printing of a POD revision PDF.',
+  ),
+  permission(
+    PERMISSIONS.podDocument.void,
+    'pod',
+    'Void a POD document with a reason.',
+  ),
 ];
 
 export const DEFAULT_ROLES: DefaultRole[] = [
@@ -245,6 +270,11 @@ export const DEFAULT_ROLE_PERMISSION_CODES: Record<RoleCode, PermissionCode[]> =
       PERMISSIONS.parserProfiles.review,
       PERMISSIONS.podWarehouse.read,
       PERMISSIONS.podWarehouse.manage,
+      PERMISSIONS.podDocument.read,
+      PERMISSIONS.podDocument.create,
+      PERMISSIONS.podDocument.update,
+      PERMISSIONS.podDocument.print,
+      PERMISSIONS.podDocument.void,
     ],
     [ROLE_CODES.hrManager]: [
       PERMISSIONS.settings.read,
@@ -275,6 +305,8 @@ export const DEFAULT_ROLE_PERMISSION_CODES: Record<RoleCode, PermissionCode[]> =
       PERMISSIONS.unloadingSummary.read,
       PERMISSIONS.unloadingSummary.export,
       PERMISSIONS.podWarehouse.read,
+      PERMISSIONS.podDocument.read,
+      PERMISSIONS.podDocument.print,
     ],
     [ROLE_CODES.system]: [
       PERMISSIONS.imports.parse,

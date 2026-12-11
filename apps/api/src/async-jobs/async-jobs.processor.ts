@@ -13,6 +13,7 @@ import { LabelsService } from '../labels/labels.service';
 import { ReportsService } from '../reports/reports.service';
 import { AsyncJobType } from '../generated/prisma/enums';
 import { ParserLearningCasesService } from '../parser-learning-cases/parser-learning-cases.service';
+import { PodDocumentsService } from '../pod-documents/pod-documents.service';
 
 interface ExceptionWithResponse {
   getResponse(): unknown;
@@ -31,6 +32,7 @@ export class AsyncJobsProcessor implements OnModuleInit, OnModuleDestroy {
     private readonly labelsService: LabelsService,
     private readonly attendanceService: AttendanceService,
     private readonly parserLearningCasesService: ParserLearningCasesService,
+    private readonly podDocumentsService: PodDocumentsService,
   ) {}
 
   onModuleInit(): void {
@@ -140,9 +142,26 @@ export class AsyncJobsProcessor implements OnModuleInit, OnModuleDestroy {
           payload.asyncJobId,
           payload.metadata,
         );
+      case AsyncJobType.POD_DOCUMENT_GENERATION:
+        return this.runPodGeneration(payload);
       default:
         throw new Error('Unsupported async job type.');
     }
+  }
+
+  private async runPodGeneration(payload: AsyncJobPayload): Promise<unknown> {
+    const revision = await this.podDocumentsService.runGeneration(
+      payload.targetId,
+      payload.actor,
+    );
+    if (revision.generationStatus !== 'GENERATED') {
+      // The revision already records FAILED with its stable code.
+      throw new Error(revision.generationErrorCode ?? 'POD_GENERATION_FAILED');
+    }
+    return {
+      revisionId: revision.id,
+      generationStatus: revision.generationStatus,
+    };
   }
 
   private generatedRefsFromResult(

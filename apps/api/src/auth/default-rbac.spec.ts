@@ -71,6 +71,11 @@ describe('default RBAC seed data', () => {
         PERMISSIONS.parserProfiles.review,
         PERMISSIONS.podWarehouse.read,
         PERMISSIONS.podWarehouse.manage,
+        PERMISSIONS.podDocument.read,
+        PERMISSIONS.podDocument.create,
+        PERMISSIONS.podDocument.update,
+        PERMISSIONS.podDocument.print,
+        PERMISSIONS.podDocument.void,
       ]),
     );
     expect(officePermissions.has(PERMISSIONS.users.manage)).toBe(false);
@@ -141,6 +146,8 @@ describe('default RBAC seed data', () => {
         PERMISSIONS.unloadingSummary.read,
         PERMISSIONS.unloadingSummary.export,
         PERMISSIONS.podWarehouse.read,
+        PERMISSIONS.podDocument.read,
+        PERMISSIONS.podDocument.print,
       ]),
     );
     expect(hasAnyAttendancePermission(warehouseManagerPermissions)).toBe(false);
@@ -186,7 +193,33 @@ describe('default RBAC seed data', () => {
     expect(podWarehousePermissions(ROLE_CODES.hrManager)).toEqual(new Set());
     expect(podWarehousePermissions(ROLE_CODES.system)).toEqual(new Set());
   });
+
+  it('grants POD document permissions per the product role matrix', () => {
+    const all = new Set([
+      PERMISSIONS.podDocument.read,
+      PERMISSIONS.podDocument.create,
+      PERMISSIONS.podDocument.update,
+      PERMISSIONS.podDocument.print,
+      PERMISSIONS.podDocument.void,
+    ]);
+    expect(podDocumentPermissions(ROLE_CODES.admin)).toEqual(all);
+    expect(podDocumentPermissions(ROLE_CODES.office)).toEqual(all);
+    expect(podDocumentPermissions(ROLE_CODES.warehouseManager)).toEqual(
+      new Set([PERMISSIONS.podDocument.read, PERMISSIONS.podDocument.print]),
+    );
+    expect(podDocumentPermissions(ROLE_CODES.warehouse)).toEqual(new Set());
+    expect(podDocumentPermissions(ROLE_CODES.hrManager)).toEqual(new Set());
+    expect(podDocumentPermissions(ROLE_CODES.system)).toEqual(new Set());
+  });
 });
+
+function podDocumentPermissions(roleCode: string): Set<string> {
+  return new Set(
+    DEFAULT_ROLE_PERMISSION_CODES[
+      roleCode as keyof typeof DEFAULT_ROLE_PERMISSION_CODES
+    ].filter((permission) => permission.startsWith('pod.document.')),
+  );
+}
 
 function podWarehousePermissions(roleCode: string): Set<string> {
   return new Set(

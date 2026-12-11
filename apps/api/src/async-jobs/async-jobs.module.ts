@@ -9,6 +9,7 @@ import { LabelsModule } from '../labels/labels.module';
 import { PrismaModule } from '../prisma/prisma.module';
 import { ReportsModule } from '../reports/reports.module';
 import { ParserLearningCasesModule } from '../parser-learning-cases/parser-learning-cases.module';
+import { PodDocumentsModule } from '../pod-documents/pod-documents.module';
 
 @Global()
 @Module({
@@ -20,6 +21,7 @@ import { ParserLearningCasesModule } from '../parser-learning-cases/parser-learn
     forwardRef(() => LabelsModule),
     forwardRef(() => AttendanceModule),
     forwardRef(() => ParserLearningCasesModule),
+    forwardRef(() => PodDocumentsModule),
   ],
   controllers: [AsyncJobsController],
   providers: [AsyncJobsService, AsyncJobsProcessor],

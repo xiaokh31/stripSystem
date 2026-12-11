@@ -4,6 +4,7 @@ import {
   operationalDayRangeUtc,
   operationalLocalDate,
   operationalTimeZone,
+  operationalUsDateTimeText,
 } from './operational-time';
 
 describe('operational time', () => {
@@ -13,6 +14,21 @@ describe('operational time', () => {
   afterEach(() => {
     restoreEnv('OPERATIONAL_TIME_ZONE', originalOperationalTimeZone);
     restoreEnv('TZ', originalTz);
+  });
+
+  it('formats the POD default printed time as MM/DD/YYYY HH:mm MDT, permanent UTC-6', () => {
+    process.env.OPERATIONAL_TIME_ZONE = 'America/Edmonton';
+    delete process.env.TZ;
+
+    expect(
+      operationalUsDateTimeText(new Date('2026-12-15T16:30:00.000Z')),
+    ).toBe('12/15/2026 10:30 MDT');
+    expect(
+      operationalUsDateTimeText(new Date('2027-01-02T05:05:00.000Z')),
+    ).toBe('01/01/2027 23:05 MDT');
+    expect(
+      operationalUsDateTimeText(new Date('2026-07-01T00:00:00.000Z')),
+    ).toBe('06/30/2026 18:00 MDT');
   });
 
   it('uses the configured IANA timezone with daylight saving rules', () => {
@@ -117,7 +133,10 @@ describe('operational time', () => {
 
   it('leaves other configured time zones on their IANA rules', () => {
     expect(
-      operationalDateTime(new Date('2026-12-15T12:00:00.000Z'), 'America/Toronto'),
+      operationalDateTime(
+        new Date('2026-12-15T12:00:00.000Z'),
+        'America/Toronto',
+      ),
     ).toBe('2026-12-15 07:00:00 EST');
   });
 

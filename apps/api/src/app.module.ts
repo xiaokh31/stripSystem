@@ -10,6 +10,7 @@ import { CorrectionsModule } from './corrections/corrections.module';
 import { ContainerSuggestionsModule } from './container-suggestions/container-suggestions.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { FulfillmentCentersModule } from './fulfillment-centers/fulfillment-centers.module';
+import { PodDocumentsModule } from './pod-documents/pod-documents.module';
 import { HealthModule } from './health/health.module';
 import { ImportsModule } from './imports/imports.module';
 import { InventoryAdjustmentsModule } from './inventory-adjustments/inventory-adjustments.module';
@@ -44,6 +45,7 @@ import { BusinessTimeModule } from './common/business-time.module';
     ContainerSuggestionsModule,
     DashboardModule,
     FulfillmentCentersModule,
+    PodDocumentsModule,
     ImportsModule,
     InventoryAdjustmentsModule,
     CorrectionsModule,

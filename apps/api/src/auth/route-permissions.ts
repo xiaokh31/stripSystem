@@ -115,4 +115,11 @@ export const ROUTE_PERMISSIONS = {
     read: [PERMISSIONS.podWarehouse.read],
     manage: [PERMISSIONS.podWarehouse.manage],
   },
+  podDocuments: {
+    read: [PERMISSIONS.podDocument.read],
+    create: [PERMISSIONS.podDocument.create],
+    update: [PERMISSIONS.podDocument.update],
+    print: [PERMISSIONS.podDocument.print],
+    void: [PERMISSIONS.podDocument.void],
+  },
 } as const;

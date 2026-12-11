@@ -13,12 +13,16 @@ RUN node -e 'const v=process.versions.tz||"";const m=process.env.NODE_TZDATA_MIN
 
 ENV UV_PYTHON_DOWNLOADS=never
 
+# The API runs the worker CLI in-process for reports, labels and the Amazon
+# Delivery Order (POD). fonts-liberation is the Arial-metric font the POD
+# renderer measures and embeds (worker_python/pod/layout_contract.md).
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
     ca-certificates \
     curl \
     fontconfig \
     fonts-dejavu-core \
+    fonts-liberation \
     fonts-noto-cjk \
     libcairo2 \
     libgdk-pixbuf-2.0-0 \

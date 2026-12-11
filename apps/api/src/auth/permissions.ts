@@ -85,6 +85,13 @@ export const PERMISSIONS = {
     read: 'pod.warehouse.read',
     manage: 'pod.warehouse.manage',
   },
+  podDocument: {
+    read: 'pod.document.read',
+    create: 'pod.document.create',
+    update: 'pod.document.update',
+    print: 'pod.document.print',
+    void: 'pod.document.void',
+  },
 } as const;
 
 export type PermissionCode = LeafValues<typeof PERMISSIONS>;

@@ -6,6 +6,7 @@ export const ASYNC_JOB_TARGET_TYPES = {
   container: 'CONTAINER',
   attendanceImport: 'ATTENDANCE_IMPORT',
   parserLearningCase: 'PARSER_LEARNING_CASE',
+  podRevision: 'POD_REVISION',
 } as const;
 
 export type AsyncJobTargetType =

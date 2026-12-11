@@ -3,7 +3,7 @@
 ## 优先级与执行状态
 
 - 优先级：P1。
-- Task-Status: OPEN
+- Task-Status: DONE
 - 前置任务：`AMZ-POD-04` DONE。
 - 后续任务：`AMZ-POD-06`。
 - 本 Task 只做后端：POD 数据模型、候选行查询、保存 revision、PDF 生成、归档查询、打印事件和作废。不做 Web。
@@ -97,3 +97,21 @@ scripts/healthcheck.sh
 ## 终态规则
 
 全部验收标准通过后可写为 `DONE`。E2E 数据使用唯一前缀并精确清理；不得删除 `storage/` 中的真实数据。
+
+## 完成记录（2026-12-10）
+
+- 终态：`DONE`。外部待办：生产主机按常规代码更新流程重建镜像（api 镜像新增 `fonts-liberation`），迁移在 api 启动时自动应用。
+- 迁移：`apps/api/prisma/migrations/20261212090000_pod_documents/migration.sql`（6 张表、3 个 enum；`GeneratedFileType` 增加
+  `POD_DELIVERY_ORDER_PDF/XLSX`，`AsyncJobType` 增加 `POD_DOCUMENT_GENERATION`；增量授权：ADMIN/OFFICE 五项全部，
+  WAREHOUSE_MANAGER read+print）。种子 `default-rbac.ts` 同步。
+- API：`apps/api/src/pod-documents/*`。规则集中在 `pod-rules.ts`；保存时在同一事务写入 revision 和 outbox job，提交后入队；
+  `POST /pod-documents/:id/revisions/:n/generate` 可同步生成或重新生成；POD 编号 `POD-000001` 在 advisory lock 下连续分配；
+  并发编辑以行锁 + `expectedRevision` 返回 `POD_REVISION_CONFLICT`；作废后不再计入已用托盘和重复 FBA。
+- Unloading Completion 的判定：柜关联的 pay container 有 `completedAt`。FC 匹配为 trim + 大写后精确相等（`CA-` 前缀不匹配）。
+- 测试（Docker）：API lint/typecheck 通过；unit 60 suites / 514 passed；E2E 25 suites / 153 passed（含真实样本的
+  `pod-documents.e2e-spec.ts` 13 例和真实 Redis 队列的 `pod-documents-queue.e2e-spec.ts` 1 例）；worker 384 passed；
+  `scripts/verify-amz-pod-05-migration.sh` PASS；healthcheck 通过。红灯：实现前该 E2E 失败（模块不存在）。
+- `migrate diff --exit-code` 仍为 2，是 AMZ-POD-03 起记录的 11 条旧漂移，无一涉及本 Task 对象。
+- 新增 error/warning code 尚无 `en.ts`/`zh.ts` 文案，按 Task 约定在 `AMZ-POD-06` 映射；角色管理页对 `pod.document.*`
+  暂显示通用的"无描述"文案，`AMZ-POD-06` 需在 `admin-labels.ts` 增加 `pod.document` 资源和 `print`/`void` 动作。
+- 报告：`docs/reports/amz-pod-05-pod-document-api-verification.md`。

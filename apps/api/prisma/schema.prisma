@@ -123,6 +123,8 @@ enum GeneratedFileType {
   CORRECTIONS_JSON
   MONTHLY_UNLOADING_SUMMARY_XLSX
   PARSER_PROFILE_REPLAY_JSON
+  POD_DELIVERY_ORDER_PDF
+  POD_DELIVERY_ORDER_XLSX
 }
 
 enum GeneratedFileStatus {
@@ -139,6 +141,7 @@ enum AsyncJobType {
   ATTENDANCE_PARSE
   WAGE_RECORD_GENERATION
   PARSER_PROFILE_REPLAY
+  POD_DOCUMENT_GENERATION
 }
 
 enum AsyncJobStatus {
@@ -268,6 +271,28 @@ enum FulfillmentCenterAuditEventCode {
   IMPORT_CONFIRMED
 }
 
+enum PodDocumentStatus {
+  ACTIVE
+  VOIDED
+}
+
+enum PodGenerationStatus {
+  QUEUED
+  GENERATED
+  FAILED
+}
+
+enum PodAuditEventCode {
+  CREATED
+  REVISED
+  GENERATED
+  GENERATION_FAILED
+  PDF_DOWNLOADED
+  XLSX_DOWNLOADED
+  PRINT_REQUESTED
+  VOIDED
+}
+
 enum AuthSessionClient {
   BROWSER
   NATIVE
@@ -335,6 +360,11 @@ model User {
   fulfillmentCenterImportsUploaded FulfillmentCenterImport[] @relation("FulfillmentCenterImportUploadedBy")
   fulfillmentCenterImportsConfirmed FulfillmentCenterImport[] @relation("FulfillmentCenterImportConfirmedBy")
   fulfillmentCenterAuditEvents  FulfillmentCenterAuditEvent[] @relation("FulfillmentCenterAuditActor")
+  podDocumentsCreated           PodDocument[]             @relation("PodDocumentCreatedBy")
+  podDocumentsVoided            PodDocument[]             @relation("PodDocumentVoidedBy")
+  podRevisionsCreated           PodRevision[]             @relation("PodRevisionCreatedBy")
+  podPrintEvents                PodPrintEvent[]           @relation("PodPrintEventActor")
+  podAuditEvents                PodAuditEvent[]           @relation("PodAuditEventActor")
   createdAt                     DateTime                  @default(now()) @map("created_at")
   updatedAt                     DateTime                  @updatedAt @map("updated_at")
 
@@ -548,6 +578,7 @@ model Container {
   parserLearningCase       ParserLearningCase?
   parserProfileAuditEvents ParserProfileAuditEvent[]
   parserProfileReview      ParserProfileReview?       @relation("ParserProfileReviewContainer")
+  podRevisionContainers    PodRevisionContainer[]
   createdAt                DateTime                    @default(now()) @map("created_at")
   updatedAt                DateTime                    @updatedAt @map("updated_at")
 
@@ -776,6 +807,7 @@ model ContainerLine {
   weightKg           Decimal?             @map("weight_kg") @db.Decimal(12, 3)
   shipmentWarnings   Json?                @map("shipment_warnings")
   correctionFeedback CorrectionFeedback[]
+  podRevisionLines   PodRevisionLine[]
   createdAt          DateTime             @default(now()) @map("created_at")
   updatedAt          DateTime             @updatedAt @map("updated_at")
 
@@ -883,6 +915,8 @@ model GeneratedFile {
   correctionFeedback CorrectionFeedback[]
   replacementsFrom  GeneratedFileReplacement[] @relation("GeneratedFileReplacementOld")
   replacementsTo    GeneratedFileReplacement[] @relation("GeneratedFileReplacementNew")
+  podRevisionPdf    PodRevision?               @relation("PodRevisionPdfFile")
+  podRevisionXlsx   PodRevision?               @relation("PodRevisionXlsxFile")
   createdAt          DateTime             @default(now()) @map("created_at")
   updatedAt          DateTime             @updatedAt @map("updated_at")
 
@@ -1493,6 +1527,7 @@ model FulfillmentCenter {
   createdBy   User?                   @relation("FulfillmentCenterCreatedBy", fields: [createdById], references: [id], onDelete: SetNull, onUpdate: Cascade)
   updatedById String?                 @map("updated_by_id")
   updatedBy   User?                   @relation("FulfillmentCenterUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  podDocuments PodDocument[]
   createdAt   DateTime                @default(now()) @map("created_at")
   updatedAt   DateTime                @updatedAt @map("updated_at")
 
@@ -1553,4 +1588,170 @@ model FulfillmentCenterAuditEvent {
   @@index([actorUserId, occurredAt])
   @@index([occurredAt])
   @@map("fulfillment_center_audit_events")
+}
+
+/// AMZ-POD-05 Amazon POD (Delivery Order). One POD has exactly one
+/// Fulfillment Center; every save appends an immutable PodRevision.
+/// podSequence is allocated under an advisory lock so POD numbers are gapless.
+model PodDocument {
+  id                  String            @id @default(cuid())
+  podSequence         Int               @unique @map("pod_sequence")
+  podNumber           String            @unique @map("pod_number")
+  fulfillmentCenterId String            @map("fulfillment_center_id")
+  fulfillmentCenter   FulfillmentCenter @relation(fields: [fulfillmentCenterId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  status              PodDocumentStatus @default(ACTIVE)
+  currentRevisionNo   Int               @default(0) @map("current_revision_no")
+  currentRevisionId   String?           @unique @map("current_revision_id")
+  currentRevision     PodRevision?      @relation("PodDocumentCurrentRevision", fields: [currentRevisionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  voidReason          String?           @map("void_reason")
+  voidedById          String?           @map("voided_by_id")
+  voidedBy            User?             @relation("PodDocumentVoidedBy", fields: [voidedById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  voidedAt            DateTime?         @map("voided_at")
+  createdById         String?           @map("created_by_id")
+  createdBy           User?             @relation("PodDocumentCreatedBy", fields: [createdById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  revisions           PodRevision[]     @relation("PodDocumentRevisions")
+  printEvents         PodPrintEvent[]
+  auditEvents         PodAuditEvent[]
+  createdAt           DateTime          @default(now()) @map("created_at")
+  updatedAt           DateTime          @updatedAt @map("updated_at")
+
+  @@index([status, createdAt])
+  @@index([fulfillmentCenterId])
+  @@index([createdAt])
+  @@map("pod_documents")
+}
+
+/// Immutable snapshot of one save. Only the generation state (status, error
+/// code, attempt, files) changes after insert.
+model PodRevision {
+  id                        String                 @id @default(cuid())
+  podDocumentId             String                 @map("pod_document_id")
+  podDocument               PodDocument            @relation("PodDocumentRevisions", fields: [podDocumentId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  currentOf                 PodDocument?           @relation("PodDocumentCurrentRevision")
+  revisionNo                Int                    @map("revision_no")
+  idempotencyKey            String                 @unique @map("idempotency_key")
+  fulfillmentCenterCode     String                 @map("fulfillment_center_code")
+  fulfillmentCenterAddress  String                 @map("fulfillment_center_address")
+  isaId                     String                 @map("isa_id")
+  appointmentAt             DateTime               @map("appointment_at")
+  deliveryDateText          String                 @map("delivery_date_text")
+  deliveryDateTextIsDefault Boolean                @map("delivery_date_text_is_default")
+  totalPallets              Int                    @map("total_pallets")
+  totalCartons              Int                    @map("total_cartons")
+  warnings                  Json
+  renderPayload             Json                   @map("render_payload")
+  generationStatus          PodGenerationStatus    @default(QUEUED) @map("generation_status")
+  generationErrorCode       String?                @map("generation_error_code")
+  generationAttempt         Int                    @default(0) @map("generation_attempt")
+  generatedAt               DateTime?              @map("generated_at")
+  pdfFileId                 String?                @unique @map("pdf_file_id")
+  pdfFile                   GeneratedFile?         @relation("PodRevisionPdfFile", fields: [pdfFileId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  xlsxFileId                String?                @unique @map("xlsx_file_id")
+  xlsxFile                  GeneratedFile?         @relation("PodRevisionXlsxFile", fields: [xlsxFileId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  createdById               String?                @map("created_by_id")
+  createdBy                 User?                  @relation("PodRevisionCreatedBy", fields: [createdById], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  containers                PodRevisionContainer[]
+  lines                     PodRevisionLine[]
+  printEvents               PodPrintEvent[]
+  createdAt                 DateTime               @default(now()) @map("created_at")
+
+  @@unique([podDocumentId, revisionNo])
+  @@index([isaId])
+  @@index([appointmentAt])
+  @@index([generationStatus])
+  @@map("pod_revisions")
+}
+
+/// One container on a revision, in the order it was added. palletCount is
+/// palletOverride when set, otherwise defaultPallets.
+model PodRevisionContainer {
+  id             String            @id @default(cuid())
+  revisionId     String            @map("revision_id")
+  revision       PodRevision       @relation(fields: [revisionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  position       Int
+  containerId    String            @map("container_id")
+  container      Container         @relation(fields: [containerId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  containerNo    String            @map("container_no")
+  systemPallets  Int               @map("system_pallets")
+  usedPallets    Int               @map("used_pallets")
+  defaultPallets Int               @map("default_pallets")
+  palletOverride Int?              @map("pallet_override")
+  palletCount    Int               @map("pallet_count")
+  lines          PodRevisionLine[]
+
+  @@unique([revisionId, containerId])
+  @@unique([revisionId, position])
+  @@index([containerId])
+  @@map("pod_revision_containers")
+}
+
+/// One ticked container line. Source values are copied at save time; the
+/// effective values are override ?? source.
+model PodRevisionLine {
+  id                    String               @id @default(cuid())
+  revisionId            String               @map("revision_id")
+  revision              PodRevision          @relation(fields: [revisionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  revisionContainerId   String               @map("revision_container_id")
+  revisionContainer     PodRevisionContainer @relation(fields: [revisionContainerId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  position              Int
+  containerLineId       String               @map("container_line_id")
+  containerLine         ContainerLine        @relation(fields: [containerLineId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  sourceLineNo          Int                  @map("source_line_no")
+  sourceFbaShipmentId   String?              @map("source_fba_shipment_id")
+  sourceReferenceNo     String?              @map("source_reference_no")
+  sourceCartons         Int?                 @map("source_cartons")
+  sourceWeightKg        Decimal?             @map("source_weight_kg") @db.Decimal(12, 3)
+  overrideFbaShipmentId String?              @map("override_fba_shipment_id")
+  overrideReferenceNo   String?              @map("override_reference_no")
+  overrideCartons       Int?                 @map("override_cartons")
+  overrideWeightKg      Decimal?             @map("override_weight_kg") @db.Decimal(12, 3)
+  fbaShipmentId         String               @map("fba_shipment_id")
+  referenceNo           String?              @map("reference_no")
+  cartons               Int
+  weightKg              Decimal?             @map("weight_kg") @db.Decimal(12, 3)
+  warnings              Json
+
+  @@unique([revisionId, containerLineId])
+  @@unique([revisionContainerId, position])
+  @@index([fbaShipmentId])
+  @@index([containerLineId])
+  @@map("pod_revision_lines")
+}
+
+/// A print request for one revision. It is not proof of a physical print.
+model PodPrintEvent {
+  id                   String      @id @default(cuid())
+  podDocumentId        String      @map("pod_document_id")
+  podDocument          PodDocument @relation(fields: [podDocumentId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  revisionId           String      @map("revision_id")
+  revision             PodRevision @relation(fields: [revisionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  revisionNo           Int         @map("revision_no")
+  actorUserId          String?     @map("actor_user_id")
+  actorUser            User?       @relation("PodPrintEventActor", fields: [actorUserId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  actorDisplaySnapshot String      @map("actor_display_snapshot")
+  requestedAt          DateTime    @default(now()) @map("requested_at")
+
+  @@index([podDocumentId, requestedAt])
+  @@index([revisionId])
+  @@index([actorUserId])
+  @@map("pod_print_events")
+}
+
+/// Append-only POD audit trail. details carries ids, codes and counts only.
+model PodAuditEvent {
+  id                   String            @id @default(cuid())
+  podDocumentId        String            @map("pod_document_id")
+  podDocument          PodDocument       @relation(fields: [podDocumentId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  eventCode            PodAuditEventCode @map("event_code")
+  revisionNo           Int?              @map("revision_no")
+  details              Json?
+  actorUserId          String?           @map("actor_user_id")
+  actorUser            User?             @relation("PodAuditEventActor", fields: [actorUserId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  actorDisplaySnapshot String            @map("actor_display_snapshot")
+  occurredAt           DateTime          @default(now()) @map("occurred_at")
+
+  @@index([podDocumentId, occurredAt])
+  @@index([actorUserId, occurredAt])
+  @@index([eventCode])
+  @@map("pod_audit_events")
 }
