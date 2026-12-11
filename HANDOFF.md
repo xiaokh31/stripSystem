@@ -4,80 +4,116 @@
 
 ## 交接元数据
 
-- Generated at: `2026-12-11T18:10:00Z`
-- Source: `claude-code /bestar-task AMZ-POD-07`
-- Active route: **Route A**. The new Windows production host runs steps 0–11 (see "运维进度"); the `PUBLIC-DEPLOY-04` and
-  `PUBLIC-DEPLOY-02` field gates come next on the ops side.
-- **Task `AMZ-POD-07`: `CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING`.** Every automated gate passed. Only the office
-  acceptance remains: a real print, Microsoft Excel, the production import and backfill, and business sign-off.
-  `AMZ-POD-01`…`06` are DONE (06 committed in `7eb1b29`). `POD-00`…`05` are ARCHIVED. The OCI line is unchanged
-  (`PUBLIC-DEPLOY-10` `ON_HOLD`).
-- Session: `not supervised`.
-- Git HEAD: `7eb1b29`. This session's AMZ-POD-07 changes are **uncommitted**.
+- Generated at: `2026-12-12T00:10:00Z`
+- Source: `claude-code /bestar-task FILE-UPLOAD-03` (interactive, not supervised).
+- Active route: **Route A**. Ops side still has the `PUBLIC-DEPLOY-04` / `PUBLIC-DEPLOY-02` field gates (see "运维进度").
+- **Task `FILE-UPLOAD-03`: `CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING`** (2026-12-11). Report:
+  `docs/reports/file-upload-03-multi-sheet-consolidated-verification.md`. Runbook: `docs/runbooks/consolidated-container-marker.md`.
+- `FILE-UPLOAD-02`: `DONE` (2026-12-11). Report: `docs/reports/file-upload-02-xls-import-verification.md`.
+- `AMZ-POD-07`: still `CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING` (office acceptance only, unchanged).
+- Git HEAD: `64d527b`. Everything below is **uncommitted** (the owner commits personally).
+- **Next development Task: `WEB-OPS-10`** (then `WEB-OPS-11`), each in a fresh session.
 
-## 现在在做什么
+## 本会话：FILE-UPLOAD-03 多 sheet 版式与拼柜标记（CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING）
 
-`AMZ-POD-07` exit gate. The report is `docs/reports/amz-pod-07-exit-gate.md`. It maps every scope item to evidence and
-records the measured times.
+- Worker:
+  - Shared rule `parser/container_identity.py`: system number = 11 chars without `B`; `B` in the sheet or the original file
+    name → `consolidated` + `consolidatedSource` (`content` wins, else `filename`); `CONTAINER_NO_FILENAME_MISMATCH`,
+    `CONTAINER_NO_SUFFIX_UNKNOWN`. Used by both built-in parsers and both profile contracts.
+  - `parse-file` / `profile-execute` take `--original-filename`; the API passes `ImportFile.originalFilename`.
+  - `workbook_source._read_xls` skips `XL_CELL_BLANK` (the real 2-sheet `.xls` read as 256 columns before).
+  - Mapping contract `parser-profile-mapping-v2` (`sheets`, header/container consistency, row offsets for later sheets,
+    `skip_unlabeled_total` → `SUMMARY_ROW_TOTAL_MISMATCH`). v1 unchanged.
+  - `后补` reference placeholders → `REFERENCE_MISSING`; several refs in one cell → `REFERENCE_MULTIPLE_IN_CELL`.
+- API: migration `20261213090000_container_consolidated_flag` (`is_consolidated`, `consolidated_source`); written on import
+  parse and profile accept; list filter `consolidated=true|false`; detail fields; review `canonicalResult` shows the flag;
+  `dist/src/corrections/backfill-consolidated-marker.js [--apply]` (dry-run default, never renames).
+- Web: Consolidated / 拼柜 badge (list + detail, `components/containers/consolidated-badge.tsx`) and list filter; en/zh labels
+  for the new codes; wizard "Read every visible sheet" (→ v2), "Skip a numbers-only total row", fields FBA Shipment ID /
+  Reference / Weight.
+- Finding for the office (counts only): on both sheets of the real `.xls` the bottom PCS total ≠ the sum of the rows (GW/VOL
+  match). Import keeps all 183 detail rows and warns `SUMMARY_ROW_TOTAL_MISMATCH` per sheet.
+- Rule 9: no existing test re-parses the ZCSU plan for its number, so none changed (list in the report).
 
-### What was done
+### Changed files (this session, uncommitted)
 
-- New API gate `apps/api/test/pod-exit-gate.e2e-spec.ts` (9 cases):
-  - Inputs: copies of 10 real plans with only the container number changed (`TSGU…`).
-  - Chain: a historical container is backfilled → one POD with 10 containers and 300 lines → generate → print →
-    revision 2 → reprint → void.
-  - Side effects: the before/after snapshots are equal.
-  - RBAC: a five-role × 14-route matrix.
-  - Security: storage containment, including an outside path, a relative escape and a symlink swap; no path
-    appears in any response; input length limits.
-  - Concurrency: concurrent idempotent saves and concurrent edits.
-  - Timings: save 0.5 s, generate PDF+Excel ≈ 8 s.
-- `apps/web/e2e/pod-documents.spec.ts` gained:
-  - a five-role menu/page/403 test;
-  - a JavaScript-disabled first-paint single-language test (no flash);
-  - a 200% zoom test;
-  - 768 px in the layout matrix.
-  - The run produced 60 screenshots, all reviewed.
-- Minimal fix: `apps/web/src/app/pod/warehouses/page.tsx` now returns the shared POD 403 page without
-  `pod.warehouse.read`. Before, it showed an inline alert; no data leaked.
-- Docs:
-  - the operator manual gained the section "Making An Amazon POD (制作 Amazon POD)";
-  - the report was written and whitelisted in `.gitignore`;
-  - the Task file, the Task Index and the completion report were updated.
-- Confirmed, not changed: a replay with the same idempotency key but a different body returns the original POD and
-  stores nothing new (the AMZ-POD-05 design).
+- Worker: `parser/{container_identity.py (new),workbook_source.py,unloading_plan_cn.py,bestar_receiving.py,shipment_fields.py}`,
+  `parser_profiles/{contracts,mapping,issue_registry,__init__}.py`, `batch.py`, `cli.py`; tests
+  `unit/{test_container_identity,test_multi_sheet_profile}.py` (new), `fixtures/parser_profiles/east-west-multi-sheet-v2.json` (new),
+  `unit/{test_xls_source,test_parser_profile_engine}.py`.
+- API: `prisma/schema.prisma`, migration (new), `src/common/container-consolidation{,.spec}.ts` (new),
+  `src/corrections/{consolidated-marker-backfill,backfill-consolidated-marker}.ts` (new),
+  `src/corrections/{container-index.service{,.spec},corrections.service}.ts`, `src/corrections/dto/{container-index,correction-response}.dto.ts`,
+  `src/imports/{imports.service{,.spec},worker-parser.service}.ts`, `src/parser-learning-cases/{parser-learning-cases,parser-profile-worker}.service.ts`,
+  `src/parser-profiles/parser-profile-reviews.service.ts`, `package.json` (script `check:consolidated-marker`),
+  `test/consolidated-container.e2e-spec.ts` (new).
+- Web: `src/components/containers/{consolidated-badge.tsx (new),container-index-flow.ts,container-detail-flow.ts}`,
+  `src/app/containers/{page.tsx,[id]/page.tsx}`, `src/components/imports/import-detail-flow.ts`,
+  `src/components/parser-profiles/parser-profile-review-labels.ts`, `src/components/parser-learning/{parser-learning-flow.ts,parser-learning-labels.ts,parser-learning-wizard.tsx}`,
+  `src/lib/{api-client.ts,i18n/status-labels.ts,i18n/locales/en.ts,i18n/locales/zh.ts}`,
+  tests `{container-index-flow,import-detail-flow,parser-learning-flow}.test.ts`, `e2e/consolidated-container.spec.ts` (new).
+- Docs: Task file (status), Task Index, completion report, new report + runbook (whitelisted in `.gitignore`), `HANDOFF.md`.
 
-### Changed files (uncommitted)
+### Tests actually run (Docker; rebuilt `api`, `web`, `worker-python`, `e2e-web`)
 
-- `apps/api/test/pod-exit-gate.e2e-spec.ts` (new)
-- `apps/web/e2e/pod-documents.spec.ts`
-- `apps/web/src/app/pod/warehouses/page.tsx`
-- `docs/reports/amz-pod-07-exit-gate.md` (new) and `.gitignore`
-- `docs/runbooks/warehouse-operator-manual.md`
-- `prompts/tasks/AMZ-POD-07Full Stack Print Exit Gate.md`, `prompts/tasks/OPEN-FUNCTIONS-20260707Task Index.md`
-  and `docs/reports/project-completion-status.html`
-- `HANDOFF.md`
+- Worker `pytest` 428 passed; `ruff check src tests` clean; `mypy` on changed modules clean (14 old errors in `detector.py`).
+- API lint 0, typecheck 0, unit 62/531. `test:e2e --runInBand` run 3×: first run 1 failure in the new suite (not reproduced,
+  detail not captured), then 27/177 green twice. New suite then extended (learning case → inspect → v2 draft → preview) and
+  passes 3/3 alone on the rebuilt image. `prisma migrate status` up to date (43).
+- Web lint 0, typecheck 0, test 322/322.
+- Playwright chromium: `consolidated-container.spec.ts` 2/2 (en, zh-CN), `parser-learning-wizard.spec.ts` 1/1, `locale-switch.spec.ts` 1/1.
+- Backfill CLI dry-run on local DB: 3 legacy `…B` containers, 0 written. `git diff --check` clean.
 
-### Tests actually run (Docker, rebuilt `api`, `web` and `e2e-web` images)
+### External verification (office) — why not DONE
 
-- API:
-  - `lint` exit 0; `typecheck` exit 0.
-  - unit 60 suites / 514 passed.
-  - `test:e2e --runInBand` 26 suites / 162 passed.
-- Web: `lint` exit 0; `typecheck` exit 0; `test` 316/316.
-- Worker: `uv run pytest` 384 passed.
-- Playwright (chromium):
-  - `pod-documents.spec.ts` + `pod-warehouse-list.spec.ts`: 9/9.
-  - Regression `brand-shell`, `core-pages` and `locale-switch`: 12/12. Two cases first got login `429` and passed
-    when rerun after the window.
-- Scripts:
-  - `scripts/render-amz-pod-02-visual.sh` PASS; the sample comparison was reviewed again.
-  - `scripts/verify-amz-pod-05-migration.sh` PASS on an empty database and on a copy of the populated one.
-  - `migrate diff` still shows the same 11 legacy drift statements; none touches POD.
-  - `scripts/healthcheck.sh` passed; `git diff --check` is clean.
-- After cleanup: 0 POD rows or files, 0 `TSGU` containers, 0 run users or pay containers, and 0 FCs.
-- A local-only E2E admin (`e2e-admin-amzpod07@…`) was created through the seed, as the owner approved for the local
-  stack. Its password is only in the session scratchpad.
+1. Run the real learning case with the wizard (all sheets + total row option + 3 shipment fields), completion replay, approval.
+2. Ask the customer about the PCS bottom totals.
+3. Production: after the update, `consolidated-container-marker.md` dry-run; apply only after the office confirms the list.
+
+## 之前的会话：FILE-UPLOAD-02 原始清单 `.xls` 导入（DONE）
+
+- API: format is decided from content (zip vs OLE2 + BIFF8 records); extension must match. Stable codes
+  `IMPORT_FILE_CONTENT_MISMATCH`, `IMPORT_FILE_ENCRYPTED`, `IMPORT_FILE_MACRO_NOT_ALLOWED`, `EMPTY_IMPORT_FILE`,
+  `INVALID_IMPORT_FILE_TYPE`. Original bytes/SHA unchanged. New `GET /api/imports/:id/original` (`imports.read`).
+- Worker: new `worker_python/parser/workbook_source.py`; detector, built-in parsers, profile inspection and mapping
+  all open workbooks through it. `.xls` is read by `xlrd` into an in-memory openpyxl workbook. `XLS_CELL_ERROR`,
+  `XLS_CONVERSION_TIMEOUT`, `XLS_CONVERSION_LIMIT_EXCEEDED`. Inspection: `sourceFormat: XLS`, `workbookType` stays
+  `OOXML_XLSX` so the fingerprint equals the `.xlsx` one.
+- Web: `accept=".xlsx,.xls,…"`, all upload copy says ".xlsx or .xls" (en + zh), new codes localized, import detail has
+  "Download original file" / 下载原始文件 via `src/app/imports/[id]/original/download/route.ts`.
+- Intended behaviour change: text bytes named `.xlsx` are now rejected at upload (were stored, then failed at parse).
+  Three existing tests were updated for that (batch CLI, profile inspection, API "worker parse error" E2E).
+
+### Changed files (uncommitted, this session)
+
+- API: `src/common/workbook-file-format{,.spec}.ts` (new), `test/synthetic-cfb.ts` (new),
+  `src/imports/imports.{service,controller}.ts`, `src/auth/route-permissions.ts`,
+  `src/parser-learning-cases/parser-learning-cases.service.ts`, `test/imports.e2e-spec.ts`,
+  `test/shipment-fields-backfill.e2e-spec.ts`.
+- Worker: `parser/workbook_source.py` (new), `parser/{detector,unloading_plan_cn,bestar_receiving}.py`,
+  `parser_profiles/{inspection,mapping,contracts,issue_registry}.py`, `task_reports/html_task_report.py`,
+  `batch.py`, `cli.py`, `imports/registry.py`; tests `unit/test_xls_source.py` (new),
+  `fixtures/xls_equivalence/{README.md,convert-xlsx-to-xls.sh}` (new), `integration/test_batch_cli.py`,
+  `unit/test_parser_profile_engine.py`.
+- Web: `e2e/file-upload-xls.spec.ts` (new), `e2e/public-tunnel-local.spec.ts`, `src/app/imports/{page,new/page,[id]/page}.tsx`,
+  `src/app/imports/[id]/original/download/route.ts` (new), `src/components/imports/{import-upload-form.tsx,import-upload-flow.ts,import-detail-flow.ts}`,
+  `src/components/parser-learning/parser-learning-labels.ts`, `src/lib/api-client.ts`,
+  `src/lib/i18n/{locales/en.ts,locales/zh.ts,status-labels.ts}`, `tests/{api-client-imports,import-upload-flow}.test.ts`.
+- Docs: Task file (DONE), Task Index, completion report, `docs/reports/file-upload-02-xls-import-verification.md` (new,
+  whitelisted in `.gitignore`), `docs/runbooks/warehouse-operator-manual.md`, `HANDOFF.md`.
+- Still uncommitted from the earlier planning session (keep): `CONTEXT.md`, both FILE-UPLOAD-02/03 Task files.
+- Git-ignored, not committed: `samples/xls-equivalence/` (5 LibreOffice conversions of real samples).
+
+### Tests actually run (Docker; rebuilt `api`, `web`, `worker-python`, `e2e-web`)
+
+- Red first: worker test module missing; API E2E got `INVALID_IMPORT_FILE_TYPE` for `.xls` on the old image.
+- Worker `pytest` 402 passed; `ruff check` and `mypy` on changed files clean.
+- API lint 0 (formatting copied back from the container), typecheck 0, unit 61 suites / 527, `test:e2e --runInBand` 26 / 174.
+- Web lint 0, typecheck 0, test 317/317.
+- Playwright chromium: `file-upload-xls.spec.ts` 2/2 (en + zh-CN); regressions `public-tunnel-local` 1, `file-upload-unicode` 1, `locale-switch` 1, `core-pages` 9, `parser-learning-wizard` 1 — all passed (run one spec per minute; a first combined run hit login `429` on 5 cases, not a code failure).
+- `git diff --check` clean. No schema change, no migration.
+- A local-only E2E admin `e2e-admin-fileupload02@example.invalid` was seeded (owner-approved pattern); its password is only
+  in the session scratchpad.
 
 ## 运维进度：新 Windows 生产主机（2026-12-10，单独的 Claude Code 运维会话）
 
@@ -140,31 +176,67 @@ operator **reported**. The agent had no access to the host or to Cloudflare, so 
   - The post-update steps from AMZ-POD-03/04: the shipment backfill and the Warehouse List import. They are **now
     due**, because the host runs `1b13cf8`.
 
+## 并行规划：WEB-OPS-10 按 FBA 号检索柜号（2026-12-11，claude-code product planning）
+
+- Separate planning session, run while another session executes FILE-UPLOAD-03. No code changed.
+- New Task file `prompts/tasks/WEB-OPS-10Container Search by FBA Shipment Id.md` (`OPEN`, already whitelisted by
+  `WEB-OPS*`). Added one entry to the Task index and one section to the completion report.
+- Scope: the `/containers` search box (suggestions + `?containerNo=` list filter) also matches
+  `container_lines.fba_shipment_id`: whitespace removed, case-insensitive, substring, FBA only when the query is 4+ chars.
+  Results show the matched FBA. An FBA in several containers lists all of them. `/inventory` suggestions stay unchanged.
+  Add the `pg_trgm` index migration only if the 100k-row p95 is above 200 ms.
+- Order: run **after FILE-UPLOAD-03** reaches a terminal state (both touch `container-index.service.ts` and the list filters).
+- Note: production only finds historical FBAs after the AMZ-POD-03 shipment backfill. The local DB has 1376 lines, all
+  with an empty FBA.
+- Tests: none run (planning only). `git diff --check` clean on the touched docs.
+
+## 并行规划：WEB-OPS-11 左侧菜单收起（2026-12-11，claude-code product planning）
+
+- New Task file `prompts/tasks/WEB-OPS-11Collapsible Office Sidebar.md` (`OPEN`, whitelisted by `WEB-OPS*`). Added an
+  index entry and a completion-report section. No code changed, no tests run.
+- Owner decisions: collapsed = ~64px icon rail (tooltip on hover/focus); state remembered per browser in cookie
+  `bestar_sidebar` (`expanded`/`collapsed`), read server-side like `bestar_theme` so there is no flash.
+- Inline SVG icons in `components/layout/office-nav-icons.tsx`, no new npm dependency. The mobile top nav is unchanged.
+- Order: after FILE-UPLOAD-03 reaches a terminal state. Independent of WEB-OPS-10, but do not run the two at the same time.
+
 ## 卡在哪里
 
-- Remaining implementation: none for the AMZ-POD line.
-- External verification (AMZ-POD-07; the office does these; details are in the report's "External acceptance"):
-  1. Print a real-data POD on the office printer at US Letter, scan the ISA barcode, and compare it with the
-     hand-made POD. Confirm that per-page totals on multi-page PODs are acceptable.
-  2. Open the Excel export in Microsoft Excel: no repair or external-link prompt, totals recalculate, and printing
-     from Excel is acceptable.
-  3. On the production host, import the Warehouse List once (AMZ-POD-04).
-  4. On the production host, run the shipment backfill (AMZ-POD-03, `docs/runbooks/shipment-fields-backfill.md`).
-  5. Business sign-off. After that, mark AMZ-POD-07 as `DONE` in the Task file, the index and the completion report.
+- FILE-UPLOAD-02: nothing remaining, no external step. The production host gets it with the next code update.
+- FILE-UPLOAD-03: only the office steps listed above.
+- AMZ-POD-07 external verification (office), unchanged: real US Letter print + ISA scan, Microsoft Excel open/print,
+  production Warehouse List import (AMZ-POD-04), production shipment backfill (AMZ-POD-03,
+  `docs/runbooks/shipment-fields-backfill.md`), business sign-off.
 - Blockers: none.
-- Known, not fixed: `migrate diff --exit-code` = 2 from 11 pre-existing drift statements. A separate corrective Task is
-  still recommended; it does not exist yet.
+- Known, not fixed: `migrate diff --exit-code` = 2 from 11 pre-existing drift statements (no corrective Task yet).
 
 ## 下一步
 
-- Office/ops: run the AMZ-POD-07 external acceptance above. The production host first needs the code update that
-  contains this diff, using `scripts\update-production.cmd`.
-- Development: no OPEN development Task is queued. Candidates, both of which need a `/bestar-plan` session first:
-  - the migration-drift corrective Task;
-  - the deferred AI-assisted parsing, which the index says may be planned once the AMZ-POD line is complete.
+- Development: `/bestar-task WEB-OPS-10` in a fresh session, then `/bestar-task WEB-OPS-11` in another. Both touch the
+  container list; FILE-UPLOAD-03 added the `consolidated` filter and badge there (keep them).
+- Office/ops: AMZ-POD-07 acceptance, step-12 backups, `PUBLIC-DEPLOY-04`/`02` field gates.
 
 ## 不要再踩的坑
 
+- FILE-UPLOAD-03 specifics:
+  - Container numbers go only through `container_identity.resolve_container_identity`; never re-add a local regex.
+    The flag comes from the parse result (`consolidatedFieldsFromParse`), never from the number.
+  - The worker needs `--original-filename`: the stored file has a sanitized/SHA name; ZCSU names its container only in the
+    file name.
+  - v2 `lineNo` offsets later sheets (`max_row` of earlier sheets); do not renumber, `@@unique([containerId, lineNo])`.
+  - A learning-case draft stays `MAPPING` until a completed container is linked; that is not a v2 problem.
+  - After `up -d --build api web`, nginx may keep stale upstreams (502, unhealthy) → `restart nginx` before Playwright.
+  - The local E2E admin password was re-seeded this session; it is only in that session's scratchpad. Re-seed per the memory
+    rule if needed.
+- FILE-UPLOAD-02 specifics:
+  - Open workbooks only via `worker_python.parser.workbook_source.open_source_workbook`; never call
+    `openpyxl.load_workbook` directly in parsers, or `.xls` silently breaks.
+  - LibreOffice `.xls` conversions drop `""` and formatted-empty cells; only `Unloading Plan SMCU1012780` is affected and
+    its test is scoped. Do not widen that normalization to other fixtures.
+  - openpyxl normal mode mutates on `iter_rows`; the `.xls` cache stores cell data and rebuilds a fresh workbook per open.
+    Do not cache the Workbook object itself.
+  - A test that uploads arbitrary text as `.xlsx` now gets 400; use a synthetic zip header to reach the worker.
+  - The API imports list caps `limit` at 100.
+  - Run Playwright specs one per minute (login limit 10/60 s), see the scratchpad batch pattern.
 - The API gate derives workbooks by replacing the container number in the XML. Four of the ten plans carry it only in
   the file name, so each copy gets a ZIP archive comment instead. Otherwise the SHA-256 equals the original and the
   upload can fail as `DUPLICATE_IMPORT`.
@@ -194,8 +266,8 @@ operator **reported**. The agent had no access to the host or to Cloudflare, so 
 ## 新会话启动清单
 
 1. Read `AGENTS.md` and `.codex/skills/bestar-handoff/SKILL.md` (Claude Code: `/bestar-start`).
-2. Check `git status`. Keep the uncommitted AMZ-POD-07 changes unless the owner has committed them.
-3. For development, no Task is queued; plan first with `/bestar-plan`.
+2. Check `git status`. Keep the uncommitted FILE-UPLOAD-02/03 changes unless the owner has committed them.
+3. For development, the next Task is `WEB-OPS-10`.
 4. For operations, the next items are:
    - the AMZ-POD-07 office acceptance;
    - the step-12 backup routine;
@@ -204,6 +276,9 @@ operator **reported**. The agent had no access to the host or to Cloudflare, so 
 
 ## 权威参考
 
+- `docs/reports/file-upload-03-multi-sheet-consolidated-verification.md`, `docs/runbooks/consolidated-container-marker.md`,
+  `prompts/tasks/FILE-UPLOAD-03Multi Sheet Shipment Id Layout via Parser Profile.md`, `prompts/tasks/WEB-OPS-10Container Search by FBA Shipment Id.md`
+- `docs/reports/file-upload-02-xls-import-verification.md`
 - `docs/reports/amz-pod-07-exit-gate.md`, `prompts/tasks/AMZ-POD-07Full Stack Print Exit Gate.md`
 - `docs/product/08-amazon-pod-delivery-order.md`, `docs/runbooks/warehouse-operator-manual.md`
 - `prompts/tasks/OPEN-FUNCTIONS-20260707Task Index.md`, `docs/reports/project-completion-status.html`

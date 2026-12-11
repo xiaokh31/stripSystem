@@ -2310,6 +2310,43 @@
       </section>
 
       <section>
+        <h2>2026-12-11 新增：原始清单 .xls 导入</h2>
+        <table>
+          <thead>
+            <tr><th>Task</th><th>状态</th><th>范围与门禁</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>FILE-UPLOAD-02 Legacy XLS Unloading List Import</td><td><span class="badge done">Done</span></td><td>2026-12-11 完成：API 按 magic bytes 与 OLE2/BIFF8 记录判定格式，扩展名必须与内容一致（<code>IMPORT_FILE_CONTENT_MISMATCH</code>、<code>IMPORT_FILE_ENCRYPTED</code>、<code>IMPORT_FILE_MACRO_NOT_ALLOWED</code>、<code>EMPTY_IMPORT_FILE</code>），原始字节与 SHA 不变，新增原始文件下载（<code>.xls</code> 为 <code>application/vnd.ms-excel</code>）；Worker 用 xlrd 读取并在内存中规范化为 openpyxl workbook，detector/内置 parser/profile 共用一条路径，错误单元格给出 <code>XLS_CELL_ERROR</code>，转换有时间与单元格上限；profile inspection 标 <code>sourceFormat: XLS</code>，结构指纹与 <code>.xlsx</code> 相同。5 份 LibreOffice 对照 fixture 解析结果一致（1 份仅忽略 LibreOffice 丢弃的空单元格键）；真实 <code>ECMU6316061B.xls</code> 可上传/下载（SHA 一致）、报告版式未识别并可进入学习案例；回填对 <code>.xls</code> 有效（真实 PostgreSQL）。worker 402、API unit 527、E2E 174、web 317、Playwright 中英文 2/2。报告：<code>docs/reports/file-upload-02-xls-import-verification.md</code>。</td></tr>
+            <tr><td>FILE-UPLOAD-03 Multi-Sheet Shipment Id Layout via Parser Profile</td><td><span class="badge partial">Code complete · external pending</span></td><td>2026-12-11 代码完成：共享柜号规则 <code>container_identity.py</code>（系统柜号存不带 <code>B</code> 的 11 位柜号，<code>B</code> 为拼柜标记，来源 <code>filename</code>/<code>content</code>，表内优先；<code>CONTAINER_NO_FILENAME_MISMATCH</code>、<code>CONTAINER_NO_SUFFIX_UNKNOWN</code>），内置 parser 与 profile 共用，worker 收到原始上传文件名；<code>.xls</code> 不再生成空白格式单元格；mapping 合同 <code>parser-profile-mapping-v2</code>（全部可见 sheet、表头与柜号一致性 <code>MAPPING_SHEET_HEADER_MISMATCH</code>/<code>MAPPING_CONTAINER_CONFLICT</code>、无标签合计行核对 <code>SUMMARY_ROW_TOTAL_MISMATCH</code>）；<code>PO后补</code> 视为缺失、多个 Ref# 保留并警告；迁移 <code>containers.is_consolidated</code>，柜列表/详情拼柜标签与筛选（中英文）；向导新增"读取全部可见 sheet"与合计行选项；历史 <code>…B</code> 柜只读检查 + 默认 dry-run 补标记命令与 runbook，不改名；不改任何计算。真实两 sheet 样本 183 行，GW/VOL 合计与底部一致，PCS 底部合计两个 sheet 均与明细不一致（待办公室向客户确认）。worker 428、API unit 531、E2E 177、web 322、Playwright 中英文 2/2。外部待办：办公室用真实账号完成学习案例与批准、PCS 合计确认、生产补标记 dry-run。报告：<code>docs/reports/file-upload-03-multi-sheet-consolidated-verification.md</code>。</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section>
+        <h2>2026-12-11 新增：按 FBA 号检索柜号</h2>
+        <table>
+          <thead>
+            <tr><th>Task</th><th>状态</th><th>范围与门禁</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>WEB-OPS-10 Container Search by FBA Shipment Id</td><td><span class="badge deferred">Open · next</span></td><td>柜子页同一个搜索框同时匹配柜号与 FBA Shipment ID（去空白、不区分大小写、子串；少于 4 个字符只匹配柜号）；联想和列表显示命中的 FBA，一个 FBA 多柜全部列出；匹配在 PostgreSQL 内完成、列表仍为单查询；库存页联想不变；先测 10 万行性能，p95 超过 200 ms 才加 <code>pg_trgm</code> 索引 migration。生产历史 FBA 需先执行 AMZ-POD-03 回填（运维待办，不阻塞本 Task）。</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section>
+        <h2>2026-12-11 新增：左侧菜单收起与展开</h2>
+        <table>
+          <thead>
+            <tr><th>Task</th><th>状态</th><th>范围与门禁</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>WEB-OPS-11 Collapsible Office Sidebar</td><td><span class="badge deferred">Open · after FILE-UPLOAD-03</span></td><td>桌面（≥ 1024px）侧栏可收起成约 64px 的图标栏，悬停或聚焦显示本地化菜单名；状态存在浏览器 cookie <code>bestar_sidebar</code>，服务端首屏按 cookie 渲染、不闪动；12 个导航项配内联 SVG 图标，不新增依赖；窄屏顶部菜单、权限过滤、路由不变；light/dark × en/zh × 展开/收起截图矩阵与可访问性检查。</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section>
         <h2>当前验收建议</h2>
         <ul>
           <li>FILE-UPLOAD-01、WAGE-HOURS-08 和 WAGE-HOURS-09 均已 Done 且不得重跑；08 的独立模板/生成闭环与 09 的周末底色修复均已通过用户验收。PUBLIC-DEPLOY-04 仓库实现完成，只关闭真实公网/LAN 外部门禁，不启动另一开发 Task。</li>

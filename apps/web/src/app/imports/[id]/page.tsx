@@ -2,6 +2,7 @@ import Link from "next/link";
 import {
   ApiClientError,
   getImportFile,
+  getImportOriginalDownloadUrl,
   getImportParseResult,
   getParserProfileReview,
   type ImportFileResponse,
@@ -102,6 +103,14 @@ export default async function ImportDetailPage({
             />
           </div>
           <div className="flex flex-wrap gap-2">
+            <a
+              className="inline-flex min-h-10 items-center border border-zinc-300 bg-white px-4 text-sm font-semibold text-zinc-950 hover:bg-zinc-50"
+              data-testid="import-original-download"
+              download
+              href={getImportOriginalDownloadUrl(state.importFile.id)}
+            >
+              {t("Download original file")}
+            </a>
             <Link
               className="inline-flex min-h-10 items-center border border-zinc-300 bg-white px-4 text-sm font-semibold text-zinc-950 hover:bg-zinc-50"
               href={manualHref}

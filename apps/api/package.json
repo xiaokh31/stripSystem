@@ -23,7 +23,8 @@
     "test:e2e": "NODE_OPTIONS=--experimental-vm-modules jest --config ./test/jest-e2e.json",
     "repair:current-generated-files": "node dist/src/generated-files/repair-current-generated-files.js",
     "repair:upload-filenames": "node dist/src/upload-filenames/repair-upload-filenames.js",
-    "backfill:shipment-fields": "node dist/src/imports/backfill-shipment-fields.js"
+    "backfill:shipment-fields": "node dist/src/imports/backfill-shipment-fields.js",
+    "check:consolidated-marker": "node dist/src/corrections/backfill-consolidated-marker.js"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.1",

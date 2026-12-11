@@ -1125,6 +1125,9 @@ export interface ContainerDetailResponse {
   id: string;
   importFileId: string | null;
   containerNo: string;
+  /** FILE-UPLOAD-03 consolidated marker; the B is never part of containerNo. */
+  isConsolidated?: boolean;
+  consolidatedSource?: string | null;
   dockNo: string | null;
   company: string | null;
   sourceFormat: string;
@@ -1740,6 +1743,8 @@ export type ContainerIndexSortDirection = "asc" | "desc";
 
 export interface ContainerIndexFilters {
   containerNo?: string;
+  /** FILE-UPLOAD-03: "true" or "false"; omitted lists every container. */
+  consolidated?: "true" | "false";
   direction: ContainerIndexSortDirection;
   lifecycleStatus?: string;
   review?: string;
@@ -1749,6 +1754,7 @@ export interface ContainerIndexFilters {
 export interface ContainerIndexItemResponse extends PalletStatsResponse {
   containerId: string;
   containerNo: string;
+  isConsolidated?: boolean;
   createdAt: string;
   status: string;
 }
@@ -3051,6 +3057,7 @@ export function listContainers(
     params.set("lifecycleStatus", filters.lifecycleStatus);
   }
   if (filters.review) params.set("review", filters.review);
+  if (filters.consolidated) params.set("consolidated", filters.consolidated);
   return createApiClient(options).get<ContainerIndexListResponse>(
     `/containers?${params.toString()}`,
   );
@@ -3225,6 +3232,17 @@ export function getGeneratedFileDownloadUrl(
 
   return buildWebUrl(
     `/containers/${encodedContainerId}/files/${encodedFileId}/download`,
+    apiBaseToWebBaseUrl(baseUrl),
+  );
+}
+
+/** FILE-UPLOAD-02: the preserved original unloading list (.xlsx or .xls). */
+export function getImportOriginalDownloadUrl(
+  importId: string,
+  baseUrl = getPublicApiBaseUrl(),
+): string {
+  return buildWebUrl(
+    `/imports/${encodeURIComponent(importId)}/original/download`,
     apiBaseToWebBaseUrl(baseUrl),
   );
 }

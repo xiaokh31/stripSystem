@@ -18,6 +18,12 @@ from pydantic import (
 MAPPING_SCHEMA_VERSION: Literal["parser-profile-mapping-v1"] = (
     "parser-profile-mapping-v1"
 )
+# FILE-UPLOAD-03: one container split across several sheets with one shared
+# column mapping. v1 definitions are immutable and keep their exact behaviour.
+MAPPING_SCHEMA_VERSION_V2: Literal["parser-profile-mapping-v2"] = (
+    "parser-profile-mapping-v2"
+)
+MAPPING_SCHEMA_VERSIONS = (MAPPING_SCHEMA_VERSION, MAPPING_SCHEMA_VERSION_V2)
 INSPECTION_CONTRACT_VERSION: Literal["workbook-inspection-v1"] = (
     "workbook-inspection-v1"
 )
@@ -138,6 +144,9 @@ class SheetInspection(ContractModel):
 class WorkbookInspection(ContractModel):
     contractVersion: Literal["workbook-inspection-v1"] = INSPECTION_CONTRACT_VERSION
     workbookType: Literal["OOXML_XLSX", "OOXML_XLSM"]
+    # FILE-UPLOAD-02: the uploaded file format. A BIFF8 .xls is inspected through
+    # its normalized workbook, so workbookType stays OOXML_XLSX for it.
+    sourceFormat: Literal["XLSX", "XLS"] = "XLSX"
     inputSha256: str
     sheets: tuple[SheetInspection, ...]
     limits: InspectionLimits
@@ -467,6 +476,152 @@ class MappingDefinition(ContractModel):
             raise ProfileDefinitionError(issues) from exc
 
 
+class MultiSheetSelector(ContractModel):
+    """Sheets that hold one container, concatenated in workbook order."""
+
+    mode: Literal["names", "all_visible"]
+    names: tuple[str, ...] = Field(default=(), max_length=20)
+
+    @model_validator(mode="after")
+    def names_match_mode(self) -> MultiSheetSelector:
+        if self.mode == "names":
+            if not self.names or len(set(self.names)) != len(self.names):
+                raise ValueError("sheet identity")
+        elif self.names:
+            raise ValueError("sheet identity")
+        return self
+
+
+class SkipUnlabeledTotalPredicate(ContractModel):
+    """A numbers-only row (identity columns blank) that totals the rows above.
+
+    It is skipped when every total column equals the sum of the detail rows above
+    it in the same sheet. The last non-empty row of a sheet is treated as the
+    sheet total even when it does not match; it is then skipped with
+    ``SUMMARY_ROW_TOTAL_MISMATCH`` so the difference is visible, never silent.
+    Any other non-matching numbers-only row stays a detail row.
+    """
+
+    op: Literal["skip_unlabeled_total"]
+    identityHeaders: tuple[str, ...] = Field(min_length=1, max_length=50)
+    totalHeaders: tuple[str, ...] = Field(min_length=1, max_length=10)
+    tolerance: Decimal = Field(default=Decimal("0.005"), ge=0, le=1)
+
+
+RowPredicateV2 = Annotated[
+    SkipBlankPredicate
+    | SkipSummaryPredicate
+    | SkipUnlabeledTotalPredicate
+    | IncludePredicate
+    | ExcludePredicate
+    | StopPredicate,
+    Field(discriminator="op"),
+]
+
+
+class MappingDefinitionV2(ContractModel):
+    schemaVersion: Literal["parser-profile-mapping-v2"]
+    profileVersion: str = Field(min_length=1, max_length=128)
+    formatType: Literal["UNLOADING_PLAN_CN", "BESTAR_RECEIVING"]
+    sheets: MultiSheetSelector
+    header: HeaderSelector
+    dataRange: DataRangeSelector
+    container: FieldMapping | None = None
+    metadataFields: dict[str, FieldMapping] = Field(default_factory=dict, max_length=10)
+    fields: dict[str, FieldMapping] = Field(min_length=1, max_length=30)
+    rowPredicates: tuple[RowPredicateV2, ...] = Field(default=(), max_length=30)
+    groupBy: tuple[str, ...] = Field(
+        default=("destinationCode", "packageType"), max_length=5
+    )
+
+    @model_validator(mode="after")
+    def container_must_come_from_workbook(self) -> MappingDefinitionV2:
+        _check_workbook_sources(self.container, self.metadataFields)
+        if self.container is not None and any(
+            not isinstance(source, CellSource) for source in self.container.sources
+        ):
+            # Every sheet is read at the same cell, then the values must agree.
+            raise ValueError("container cell required")
+        return self
+
+    @field_validator("fields")
+    @classmethod
+    def canonical_fields_only(
+        cls, value: dict[str, FieldMapping]
+    ) -> dict[str, FieldMapping]:
+        return _canonical_row_fields(value)
+
+    @field_validator("metadataFields")
+    @classmethod
+    def canonical_metadata_fields_only(
+        cls, value: dict[str, FieldMapping]
+    ) -> dict[str, FieldMapping]:
+        return _canonical_metadata_fields(value)
+
+    @field_validator("groupBy")
+    @classmethod
+    def valid_group_fields(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        return _valid_group_fields(value)
+
+    @classmethod
+    def validate_definition(cls, payload: Any) -> MappingDefinitionV2:
+        try:
+            return cls.model_validate(payload)
+        except ValidationError as exc:
+            issues = tuple(
+                _definition_issue(error) for error in exc.errors(include_url=False)
+            )
+            raise ProfileDefinitionError(issues) from exc
+
+
+AnyMappingDefinition = MappingDefinition | MappingDefinitionV2
+
+
+def validate_mapping_definition(payload: Any) -> AnyMappingDefinition:
+    """Validate a v1 or v2 mapping definition, chosen by ``schemaVersion``."""
+
+    if isinstance(payload, dict) and payload.get("schemaVersion") == MAPPING_SCHEMA_VERSION_V2:
+        return MappingDefinitionV2.validate_definition(payload)
+    return MappingDefinition.validate_definition(payload)
+
+
+def _check_workbook_sources(
+    container: FieldMapping | None, metadata_fields: dict[str, FieldMapping]
+) -> None:
+    if container is not None and any(
+        isinstance(source, ConstantSource) for source in container.sources
+    ):
+        raise ValueError("container constant forbidden")
+    if any(
+        mapping.scope != "workbook"
+        or any(isinstance(source, ColumnSource) for source in mapping.sources)
+        for mapping in metadata_fields.values()
+    ):
+        raise ValueError("metadata field source invalid")
+
+
+def _canonical_row_fields(value: dict[str, FieldMapping]) -> dict[str, FieldMapping]:
+    unknown = sorted(set(value) - CANONICAL_ROW_FIELDS)
+    if unknown:
+        raise ValueError(f"unknown canonical fields: {','.join(unknown)}")
+    return value
+
+
+def _canonical_metadata_fields(
+    value: dict[str, FieldMapping],
+) -> dict[str, FieldMapping]:
+    unknown = sorted(set(value) - CANONICAL_METADATA_FIELDS)
+    if unknown:
+        raise ValueError(f"unknown canonical fields: {','.join(unknown)}")
+    return value
+
+
+def _valid_group_fields(value: tuple[str, ...]) -> tuple[str, ...]:
+    if any(field not in CANONICAL_ROW_FIELDS for field in value):
+        raise ValueError("unknown group field")
+    return value
+
+
 class FingerprintAnchor(ContractModel):
     value: str = Field(min_length=1, max_length=256)
     required: bool = True
@@ -597,6 +752,9 @@ class ProfileDestinationSummary(ContractModel):
 
 class ProfileParseResult(ContractModel):
     containerNo: str | None
+    # FILE-UPLOAD-03: consolidated-container marker, see parser.container_identity.
+    consolidated: bool = False
+    consolidatedSource: Literal["content", "filename"] | None = None
     company: str | None = None
     poNumber: str | None = None
     customer: str | None = None
@@ -644,6 +802,10 @@ def mapping_definition_json_schema() -> dict[str, Any]:
     return MappingDefinition.model_json_schema()
 
 
+def mapping_definition_v2_json_schema() -> dict[str, Any]:
+    return MappingDefinitionV2.model_json_schema()
+
+
 def workbook_inspection_json_schema() -> dict[str, Any]:
     return WorkbookInspection.model_json_schema()
 
@@ -685,6 +847,8 @@ def _definition_issue(error: Any) -> ContractIssue:
         code = "MAPPING_CANONICAL_FIELD_UNKNOWN"
     elif "container constant forbidden" in message:
         code = "MAPPING_CONTAINER_CONSTANT_FORBIDDEN"
+    elif "container cell required" in message:
+        code = "MAPPING_CONTAINER_CELL_REQUIRED"
     elif "sheet identity" in message:
         code = "MAPPING_SHEET_SELECTOR_INVALID"
     else:

@@ -11,11 +11,14 @@ const fieldKeys: Record<ParserCanonicalField | "containerNo", MessageKey> = {
   containerNo: "i18n.parserLearning.field.containerNo",
   deliveryMethod: "i18n.parserLearning.field.deliveryMethod",
   destinationCode: "i18n.parserLearning.field.destinationCode",
+  fbaShipmentId: "i18n.parserLearning.field.fbaShipmentId",
   note: "i18n.parserLearning.field.note",
   packageType: "i18n.parserLearning.field.packageType",
   poNumber: "i18n.parserLearning.field.poNumber",
+  referenceNo: "i18n.parserLearning.field.referenceNo",
   volumeCbm: "i18n.parserLearning.field.volumeCbm",
   waybillNo: "i18n.parserLearning.field.waybillNo",
+  weightKg: "i18n.parserLearning.field.weightKg",
 };
 
 const transformKeys: Record<ParserTransformKind, MessageKey> = {
@@ -104,6 +107,13 @@ const codeKeys: Record<string, MessageKey> = {
     "i18n.parserLearning.code.sourceUnavailable",
   QUEUE_UNAVAILABLE: "i18n.parserLearning.code.workerUnavailable",
   WORKBOOK_READ_FAILED: "i18n.parserLearning.code.workbookReadFailed",
+  IMPORT_FILE_CONTENT_MISMATCH: "i18n.parserLearning.code.workbookUnsupported",
+  IMPORT_FILE_EMPTY: "i18n.parserLearning.code.workbookReadFailed",
+  IMPORT_FILE_ENCRYPTED: "i18n.parserLearning.code.workbookUnsupported",
+  IMPORT_FILE_MACRO_NOT_ALLOWED: "i18n.parserLearning.code.workbookUnsupported",
+  XLS_CONVERSION_LIMIT_EXCEEDED: "i18n.parserLearning.code.inspectionLimit",
+  XLS_CONVERSION_TIMEOUT: "i18n.parserLearning.code.inspectionLimit",
+  XLS_CELL_ERROR: "i18n.parserLearning.code.xlsCellError",
   WORKBOOK_NOT_FOUND: "i18n.parserLearning.code.sourceUnavailable",
   WORKBOOK_TYPE_UNSUPPORTED:
     "i18n.parserLearning.code.workbookUnsupported",

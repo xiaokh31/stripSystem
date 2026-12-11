@@ -1,12 +1,15 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from pathlib import Path
 
-from openpyxl import load_workbook
-
+from worker_python.parser.workbook_source import (
+    SourceIssue,
+    WorkbookSourceError,
+    open_source_workbook,
+)
 from worker_python.parser.workbook_warnings import ignore_openpyxl_conditional_formatting_warning
 
 
@@ -26,6 +29,11 @@ class DetectionResult:
     matched_sheet: str | None = None
     matched_row: int | None = None
     matched_headers: tuple[str, ...] = ()
+    # FILE-UPLOAD-02: stable code when the file itself is rejected, the format
+    # decided from the content, and per-cell conversion issues (XLS_CELL_ERROR).
+    error_code: str | None = None
+    source_format: str | None = None
+    source_issues: tuple[SourceIssue, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -118,8 +126,15 @@ def detect_excel_format(path: Path) -> DetectionResult:
         )
 
     try:
-        with ignore_openpyxl_conditional_formatting_warning():
-            workbook = load_workbook(path, read_only=True, data_only=True)
+        source = open_source_workbook(path, read_only=True, data_only=True)
+    except WorkbookSourceError as exc:
+        return DetectionResult(
+            format_type=FormatType.UNKNOWN,
+            confidence=0.0,
+            reason=f"Workbook file rejected: {exc.code}",
+            errors=(f"Workbook file rejected: {exc.code}",),
+            error_code=exc.code,
+        )
     except Exception as exc:
         return DetectionResult(
             format_type=FormatType.UNKNOWN,
@@ -130,23 +145,29 @@ def detect_excel_format(path: Path) -> DetectionResult:
 
     try:
         with ignore_openpyxl_conditional_formatting_warning():
-            scanned_rows = tuple(_scan_rows(workbook))
+            scanned_rows = tuple(_scan_rows(source.workbook))
     finally:
-        workbook.close()
+        source.close()
 
+    source_fields = {
+        "source_format": str(source.source_format),
+        "source_issues": source.issues,
+    }
     bestar_result = _detect_bestar_receiving(scanned_rows)
     if bestar_result is not None:
-        return bestar_result
+        return replace(bestar_result, **source_fields)
 
     cn_result = _detect_unloading_plan_cn(scanned_rows)
     if cn_result is not None:
-        return cn_result
+        return replace(cn_result, **source_fields)
 
     return DetectionResult(
         format_type=FormatType.UNKNOWN,
         confidence=0.0,
         reason=f"No supported header pattern found in the first {MAX_ROWS_PER_SHEET} rows.",
         warnings=("Unsupported Excel format for Phase 0 parser detector.",),
+        source_format=str(source.source_format),
+        source_issues=source.issues,
     )
 
 

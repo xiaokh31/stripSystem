@@ -37,6 +37,7 @@ import type {
 } from './dto/parser-profile-review.dto';
 import { classifyParserMaterialCorrection } from './parser-profile-material';
 import { shipmentLineFields } from '../imports/shipment-line-fields';
+import { consolidatedFieldsFromParse } from '../common/container-consolidation';
 
 interface StageImportRecord {
   id: string;
@@ -325,6 +326,7 @@ export class ParserProfileReviewsService {
         importFile.storedPath,
         this.object(profile.mappingDefinition),
         replayInputHash,
+        importFile.originalFilename,
       );
     } catch (error) {
       await this.persistAttemptFailure(
@@ -802,6 +804,7 @@ export class ParserProfileReviewsService {
         data: {
           importFileId: input.importFile.id,
           containerNo: input.canonicalResult.containerNo,
+          ...consolidatedFieldsFromParse(input.canonicalResult),
           company: input.canonicalResult.company,
           sourceFormat: this.fileFormat(input.canonicalResult.formatType),
           parserVersion: input.canonicalResult.parserVersion,
@@ -1290,6 +1293,7 @@ export class ParserProfileReviewsService {
         data: {
           importFileId,
           containerNo: corrected.containerNo,
+          ...consolidatedFieldsFromParse(corrected),
           company: corrected.company,
           sourceFormat: this.fileFormat(corrected.formatType),
           parserVersion: review.parserVersion,
@@ -1853,6 +1857,7 @@ export class ParserProfileReviewsService {
       matchReasons: this.array(match.reasons),
       canonicalResult: {
         containerNo: staged.containerNo,
+        ...this.consolidationPublic(staged),
         lines: staged.lines.map((line) => this.canonicalLinePublic(line)),
       },
       finalCanonicalResult: final
@@ -1876,6 +1881,14 @@ export class ParserProfileReviewsService {
         : null,
       reviewedAt: review.reviewedAt?.toISOString() ?? null,
       acceptedContainer: review.acceptedContainer,
+    };
+  }
+
+  private consolidationPublic(result: CanonicalResult) {
+    const fields = consolidatedFieldsFromParse(result);
+    return {
+      consolidated: fields.isConsolidated,
+      consolidatedSource: fields.consolidatedSource,
     };
   }
 

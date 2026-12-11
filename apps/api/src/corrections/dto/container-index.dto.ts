@@ -32,6 +32,11 @@ export const CONTAINER_REVIEW_FILTERS = [
 ] as const;
 export type ContainerReviewFilter = (typeof CONTAINER_REVIEW_FILTERS)[number];
 
+/** FILE-UPLOAD-03: filter by the consolidated-container marker. */
+export const CONTAINER_CONSOLIDATED_FILTERS = ['true', 'false'] as const;
+export type ContainerConsolidatedFilter =
+  (typeof CONTAINER_CONSOLIDATED_FILTERS)[number];
+
 export class ContainerIndexQueryDto {
   @Transform(({ value }: TransformFnParams): unknown =>
     typeof value === 'string' ? value.trim() : value,
@@ -50,6 +55,10 @@ export class ContainerIndexQueryDto {
   review?: ContainerReviewFilter;
 
   @IsOptional()
+  @IsIn(CONTAINER_CONSOLIDATED_FILTERS)
+  consolidated?: ContainerConsolidatedFilter;
+
+  @IsOptional()
   @IsIn(CONTAINER_INDEX_SORT_FIELDS)
   sort: ContainerIndexSortField = 'createdAt';
 
@@ -61,6 +70,7 @@ export class ContainerIndexQueryDto {
 export class ContainerIndexItemDto {
   containerId!: string;
   containerNo!: string;
+  isConsolidated!: boolean;
   status!: string;
   createdAt!: string;
   totalPallets!: number;

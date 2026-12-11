@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { containerStatusLabel } from "@/components/containers/container-files-flow";
 import {
+  CONTAINER_CONSOLIDATED_FILTER_OPTIONS,
   CONTAINER_INDEX_SORT_FIELDS,
   containerIndexHref,
   normalizeContainerIndexFilters,
@@ -8,6 +9,7 @@ import {
   type ContainerIndexSortDirection,
   type ContainerIndexSortField,
 } from "@/components/containers/container-index-flow";
+import { ConsolidatedBadge } from "@/components/containers/consolidated-badge";
 import { ContainerQuickOpenCombobox } from "@/components/containers/container-search-controls";
 import {
   ApiClientError,
@@ -90,7 +92,7 @@ export default async function ContainersPage({
       <section className="border border-zinc-200 bg-white p-5 shadow-sm">
         <form
           action="/containers"
-          className="grid gap-4 lg:grid-cols-[minmax(16rem,1fr)_minmax(12rem,16rem)_auto] lg:items-end"
+          className="grid gap-4 lg:grid-cols-[minmax(16rem,1fr)_minmax(12rem,16rem)_minmax(10rem,14rem)_auto] lg:items-end"
         >
           <div className="min-w-0">
             <ContainerQuickOpenCombobox initialValue={filters.containerNo} />
@@ -105,6 +107,21 @@ export default async function ContainersPage({
               {CONTAINER_INDEX_SORT_FIELDS.map((field) => (
                 <option key={field} value={field}>
                   {t(sortFieldLabelKeys[field])}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="grid gap-2 text-sm font-semibold text-zinc-800">
+            <span>{t("i18n.containers.consolidated.filterLabel")}</span>
+            <select
+              className="min-h-11 min-w-0 border border-zinc-300 bg-white px-3 text-sm text-zinc-950 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-200"
+              data-testid="container-consolidated-filter"
+              defaultValue={filters.consolidated ?? ""}
+              name="consolidated"
+            >
+              {CONTAINER_CONSOLIDATED_FILTER_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {t(option.labelKey)}
                 </option>
               ))}
             </select>
@@ -268,7 +285,15 @@ function ContainerTable({
                 data-record-id={container.containerId}
                 key={container.containerId}
               >
-                <td className="px-3 py-4 font-semibold text-zinc-950">{container.containerNo}</td>
+                <td className="px-3 py-4 font-semibold text-zinc-950">
+                  <span className="inline-flex flex-wrap items-center gap-2">
+                    {container.containerNo}
+                    <ConsolidatedBadge
+                      isConsolidated={container.isConsolidated}
+                      locale={locale}
+                    />
+                  </span>
+                </td>
                 <td className="whitespace-nowrap px-3 py-4 text-zinc-700">
                   <time dateTime={container.createdAt}>
                     {formatLocalizedOperationalDateTime(container.createdAt, locale)}

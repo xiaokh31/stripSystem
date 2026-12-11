@@ -209,7 +209,26 @@ describe('ContainerIndexService', () => {
     expect(prisma.$queryRaw.mock.calls[0]?.slice(1)).toEqual([
       false,
       String.raw`%a\%\_\\\\b%`,
+      // FILE-UPLOAD-03 consolidated filter: not requested, bound as booleans.
+      true,
+      false,
     ]);
+  });
+
+  it('binds the consolidated filter as a boolean parameter', async () => {
+    await service.list({
+      consolidated: 'true',
+      direction: 'desc',
+      sort: 'createdAt',
+    });
+    await service.list({
+      consolidated: 'false',
+      direction: 'desc',
+      sort: 'createdAt',
+    });
+
+    expect(prisma.$queryRaw.mock.calls[0]?.slice(3)).toEqual([false, true]);
+    expect(prisma.$queryRaw.mock.calls[1]?.slice(3)).toEqual([false, false]);
   });
 
   it('filters lifecycle with the same effective status returned by the list', async () => {
@@ -241,10 +260,7 @@ describe('ContainerIndexService', () => {
         sort: 'createdAt',
       }),
     ).resolves.toMatchObject({
-      items: [
-        { containerId: 'missing-report' },
-        { containerId: 'has-label' },
-      ],
+      items: [{ containerId: 'missing-report' }, { containerId: 'has-label' }],
     });
     await expect(
       service.list({
@@ -253,10 +269,7 @@ describe('ContainerIndexService', () => {
         sort: 'createdAt',
       }),
     ).resolves.toMatchObject({
-      items: [
-        { containerId: 'missing-report' },
-        { containerId: 'has-report' },
-      ],
+      items: [{ containerId: 'missing-report' }, { containerId: 'has-report' }],
     });
   });
 });

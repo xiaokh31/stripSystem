@@ -134,8 +134,20 @@ def generate_html_task_report(
 
 
 def record_from_detection(original_file: Path, detection: Any) -> TaskReportRecord:
-    warnings = tuple(_issue_from_any(warning, code="DETECTOR_WARNING") for warning in detection.warnings)
-    errors = tuple(_issue_from_any(error, code="DETECTOR_ERROR") for error in detection.errors)
+    warnings = tuple(
+        _issue_from_any(warning, code="DETECTOR_WARNING") for warning in detection.warnings
+    ) + tuple(
+        TaskIssue(
+            code=issue.code,
+            message=f"{issue.sheet}!{issue.cell}",
+            rowNumber=issue.row,
+            field=issue.cell,
+        )
+        for issue in getattr(detection, "source_issues", ())
+    )
+    # A file rejected before parsing (FILE-UPLOAD-02) carries its own stable code.
+    error_code = getattr(detection, "error_code", None) or "DETECTOR_ERROR"
+    errors = tuple(_issue_from_any(error, code=error_code) for error in detection.errors)
 
     if detection.format_type == FormatType.UNKNOWN and not errors:
         errors = (

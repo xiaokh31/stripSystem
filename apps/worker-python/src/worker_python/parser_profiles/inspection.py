@@ -10,6 +10,13 @@ from xml.etree import ElementTree
 
 from openpyxl import load_workbook  # type: ignore[import-untyped]
 from openpyxl.utils import get_column_letter  # type: ignore[import-untyped]
+from worker_python.parser.workbook_source import (
+    SourceFormat,
+    SourceWorkbook,
+    WorkbookSourceError,
+    open_source_workbook,
+    sniff_source_format,
+)
 from worker_python.parser.workbook_warnings import (
     ignore_openpyxl_conditional_formatting_warning,
 )
@@ -41,9 +48,21 @@ def inspect_workbook(
         raise WorkbookInspectionError(
             (ContractIssue(code="WORKBOOK_NOT_FOUND", path="workbook"),)
         )
-    if workbook_type is None or not zipfile.is_zipfile(path):
+    if workbook_type is None:
         raise WorkbookInspectionError(
             (ContractIssue(code="WORKBOOK_TYPE_UNSUPPORTED", path="workbook"),)
+        )
+    try:
+        source_format = sniff_source_format(path)
+    except WorkbookSourceError as exc:
+        raise WorkbookInspectionError(
+            (ContractIssue(code=exc.code, path="workbook"),)
+        ) from exc
+    if source_format == SourceFormat.XLS:
+        return _inspect_normalized_xls(path, limits)
+    if not zipfile.is_zipfile(path):
+        raise WorkbookInspectionError(
+            (ContractIssue(code="WORKBOOK_READ_FAILED", path="workbook"),)
         )
 
     try:
@@ -134,6 +153,97 @@ def inspect_workbook(
             (ContractIssue(code="WORKBOOK_READ_FAILED", path="workbook"),)
         ) from exc
 
+    return _inspect_loaded(
+        workbook,
+        cached_workbook,
+        workbook_type=workbook_type,
+        source_format="XLSX",
+        digest=digest,
+        merged_ranges=merged_ranges,
+        early_issues=early_issues,
+        limits=limits,
+    )
+
+
+def _inspect_normalized_xls(path: Path, limits: InspectionLimits) -> WorkbookInspection:
+    """Inspect a BIFF8 .xls through its normalized openpyxl workbook.
+
+    .xls stores only cached formula results, so the formula view and the cached
+    view are the same normalized workbook. ``workbookType`` stays the structural
+    type of that normalized workbook (OOXML_XLSX), so a structural fingerprint
+    is identical for the same layout in .xls and .xlsx; ``sourceFormat`` records
+    the file format.
+    """
+
+    try:
+        source = open_source_workbook(path, read_only=False, data_only=True)
+        digest = _sha256(path)
+    except WorkbookSourceError as exc:
+        raise WorkbookInspectionError(
+            (ContractIssue(code=exc.code, path="workbook"),)
+        ) from exc
+    except Exception as exc:
+        raise WorkbookInspectionError(
+            (ContractIssue(code="WORKBOOK_READ_FAILED", path="workbook"),)
+        ) from exc
+
+    early_issues: list[ContractIssue] = []
+    merged_ranges: dict[str, tuple[str, ...]] = {}
+    for name in source.workbook.sheetnames[: limits.maxSheets]:
+        refs = [str(cell_range) for cell_range in source.workbook[name].merged_cells.ranges]
+        if len(refs) > limits.maxMergedRangesPerSheet:
+            early_issues.append(
+                ContractIssue(
+                    code="INSPECTION_MERGED_RANGE_LIMIT_EXCEEDED",
+                    path="sheets.mergedRanges",
+                    params={
+                        "sheet": name,
+                        "observed": len(refs),
+                        "limit": limits.maxMergedRangesPerSheet,
+                    },
+                )
+            )
+        merged_ranges[name] = tuple(refs[: limits.maxMergedRangesPerSheet])
+    early_issues.extend(_source_issue_contract_issues(source, limits))
+    return _inspect_loaded(
+        source.workbook,
+        source.workbook,
+        workbook_type="OOXML_XLSX",
+        source_format="XLS",
+        digest=digest,
+        merged_ranges=merged_ranges,
+        early_issues=early_issues,
+        limits=limits,
+    )
+
+
+def _source_issue_contract_issues(
+    source: SourceWorkbook, limits: InspectionLimits
+) -> list[ContractIssue]:
+    sheet_index = {name: index for index, name in enumerate(source.workbook.sheetnames)}
+    return [
+        ContractIssue(
+            code=issue.code,
+            path=f"sheets.{sheet_index.get(issue.sheet, 0)}.sampleCells",
+            row=issue.row,
+            params={"sheet": issue.sheet, "cell": issue.cell},
+        )
+        for issue in source.issues
+        if sheet_index.get(issue.sheet, limits.maxSheets) < limits.maxSheets
+    ]
+
+
+def _inspect_loaded(
+    workbook: Any,
+    cached_workbook: Any,
+    *,
+    workbook_type: Literal["OOXML_XLSX", "OOXML_XLSM"],
+    source_format: Literal["XLSX", "XLS"],
+    digest: str,
+    merged_ranges: dict[str, tuple[str, ...]],
+    early_issues: list[ContractIssue],
+    limits: InspectionLimits,
+) -> WorkbookInspection:
     sheet_names = workbook.sheetnames
     if len(sheet_names) > limits.maxSheets:
         early_issues.append(
@@ -293,6 +403,7 @@ def inspect_workbook(
 
     return WorkbookInspection(
         workbookType=workbook_type,
+        sourceFormat=source_format,
         inputSha256=digest,
         sheets=tuple(sheets),
         limits=limits,
@@ -420,7 +531,8 @@ def _data_range_candidates(
 
 def _workbook_type(path: Path) -> Literal["OOXML_XLSX", "OOXML_XLSM"] | None:
     suffix = path.suffix.lower()
-    if suffix == ".xlsx":
+    if suffix in {".xlsx", ".xls"}:
+        # .xls is inspected through its normalized OOXML workbook.
         return "OOXML_XLSX"
     if suffix == ".xlsm":
         return "OOXML_XLSM"

@@ -54,6 +54,7 @@ docs/runbooks/*
 !docs/runbooks/cloudflare-named-tunnel-deployment.md
 !docs/runbooks/upload-filename-repair.md
 !docs/runbooks/shipment-fields-backfill.md
+!docs/runbooks/consolidated-container-marker.md
 !docs/runbooks/external-ip-domain-access.html
 !docs/runbooks/vibe-coding-with-claude-code.md
 !docs/runbooks/production-startup-troubleshooting.md
@@ -67,6 +68,8 @@ docs/reports/*
 !docs/reports/unload-report-05-adaptive-primary-white-layout-verification.md
 !docs/reports/project-completion-status.html
 !docs/reports/file-upload-01-unicode-filename-verification.md
+!docs/reports/file-upload-02-xls-import-verification.md
+!docs/reports/file-upload-03-multi-sheet-consolidated-verification.md
 !docs/reports/wage-hours-08-generation-regression-verification.md
 !docs/reports/wage-hours-09-weekend-highlight-verification.md
 !docs/reports/public-deploy-04-dual-origin-login-verification.md

@@ -2,8 +2,8 @@ import { expect, test } from "@playwright/test";
 import { E2E_BASE_URL, loginThroughApi } from "./helpers";
 
 const uploadLimitMessages = {
-  en: "This file is larger than the 50 MB application upload limit. Choose a smaller .xlsx file.",
-  "zh-CN": "该文件超过应用的 50 MB 上传限制。请选择较小的 .xlsx 文件。",
+  en: "This file is larger than the 50 MB application upload limit. Choose a smaller .xlsx or .xls file.",
+  "zh-CN": "该文件超过应用的 50 MB 上传限制。请选择较小的 .xlsx 或 .xls 文件。",
 } as const;
 
 test("oversize import fails locally with strict single-language guidance", async ({

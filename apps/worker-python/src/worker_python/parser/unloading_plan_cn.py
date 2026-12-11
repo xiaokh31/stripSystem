@@ -7,7 +7,6 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
 
-from openpyxl import load_workbook
 
 from worker_python.pallets.rules import (
     PACKAGE_CARTON,
@@ -25,11 +24,15 @@ from worker_python.parser.shipment_fields import (
     shipment_field_issues,
     shipment_warnings,
 )
+from worker_python.parser.container_identity import (
+    find_container_token,
+    resolve_container_identity,
+)
+from worker_python.parser.workbook_source import SourceIssue, open_source_workbook
 from worker_python.parser.workbook_warnings import ignore_openpyxl_conditional_formatting_warning
 
 
 PARSER_VERSION = "unloading-plan-cn-v1"
-CONTAINER_PATTERN = re.compile(r"\b[A-Z]{4}\d{7}[A-Z]?\b")
 MIN_VOLUME_CBM = 0.01
 COURIER_DELIVERY_TERMS = (
     "快递",
@@ -104,6 +107,9 @@ class UnloadingPlanParseResult:
     warnings: tuple[ParseIssue, ...]
     errors: tuple[ParseIssue, ...]
     rawMetadata: dict[str, Any]
+    # FILE-UPLOAD-03: consolidated-container marker (``B``), see container_identity.
+    consolidated: bool = False
+    consolidatedSource: str | None = None
 
 
 FIELD_ALIASES = {
@@ -127,10 +133,13 @@ FIELD_ALIASES = {
 SUMMARY_MARKERS = ("汇总", "合计", "总计", "TOTAL")
 
 
-def parse_unloading_plan_cn(path: Path) -> UnloadingPlanParseResult:
+def parse_unloading_plan_cn(
+    path: Path, original_filename: str | None = None
+) -> UnloadingPlanParseResult:
     detection = detect_excel_format(path)
     metadata: dict[str, Any] = {
         "sourceFile": str(path),
+        "sourceFormat": detection.source_format,
         "detectorReason": detection.reason,
         "matchedSheet": detection.matched_sheet,
         "matchedRow": detection.matched_row,
@@ -157,7 +166,7 @@ def parse_unloading_plan_cn(path: Path) -> UnloadingPlanParseResult:
                     ),
                 ),
             )
-            + tuple(ParseIssue(code="DETECTOR_ERROR", message=error) for error in detection.errors),
+            + tuple(ParseIssue(code=detection.error_code or "DETECTOR_ERROR", message=error) for error in detection.errors),
             rawMetadata=metadata,
         )
 
@@ -174,8 +183,8 @@ def parse_unloading_plan_cn(path: Path) -> UnloadingPlanParseResult:
         )
 
     try:
-        with ignore_openpyxl_conditional_formatting_warning():
-            workbook = load_workbook(path, read_only=True, data_only=True)
+        source = open_source_workbook(path, read_only=True, data_only=True)
+        workbook = source.workbook
     except Exception as exc:
         return _empty_error_result(
             path=path,
@@ -197,7 +206,10 @@ def parse_unloading_plan_cn(path: Path) -> UnloadingPlanParseResult:
             )
             raw_headers = _unique_headers(header_values)
             field_columns = _field_columns(raw_headers)
-            container_no, container_source = _extract_container_no(workbook, path)
+            identity = resolve_container_identity(
+                _extract_container_text(workbook),
+                original_filename or path.name,
+            )
             lines, warnings = _parse_lines(
                 worksheet=worksheet,
                 header_row=detection.matched_row,
@@ -205,10 +217,10 @@ def parse_unloading_plan_cn(path: Path) -> UnloadingPlanParseResult:
                 field_columns=field_columns,
             )
     finally:
-        workbook.close()
+        source.close()
 
     errors: list[ParseIssue] = []
-    if container_no is None:
+    if identity.containerNo is None:
         errors.append(
             ParseIssue(
                 code="MISSING_CONTAINER_NO",
@@ -216,20 +228,26 @@ def parse_unloading_plan_cn(path: Path) -> UnloadingPlanParseResult:
                 field="containerNo",
             )
         )
+    warnings.extend(
+        ParseIssue(code=issue.code, message=issue.code, field="containerNo")
+        for issue in identity.issues
+    )
 
-    metadata["containerSource"] = container_source
+    metadata["containerSource"] = identity.containerSource
     metadata["fieldColumns"] = field_columns
 
     return UnloadingPlanParseResult(
-        containerNo=container_no,
+        containerNo=identity.containerNo,
         formatType=FormatType.UNLOADING_PLAN_CN,
         confidence=detection.confidence,
         parserVersion=PARSER_VERSION,
         lines=tuple(lines),
         destinationSummaries=tuple(_destination_summaries(lines)),
-        warnings=tuple(warnings),
+        warnings=tuple(warnings) + _source_issue_warnings(source.issues),
         errors=tuple(errors),
         rawMetadata=metadata,
+        consolidated=identity.consolidated,
+        consolidatedSource=identity.consolidatedSource,
     )
 
 
@@ -450,7 +468,12 @@ def _destination_summaries(lines: list[ParsedLine]) -> list[DestinationSummary]:
     ]
 
 
-def _extract_container_no(workbook: Any, path: Path) -> tuple[str | None, str | None]:
+def _extract_container_text(workbook: Any) -> str | None:
+    """Return the raw text of the first container number next to a container label.
+
+    The number/marker rule itself lives in ``container_identity``.
+    """
+
     for sheet_name in workbook.sheetnames:
         worksheet = workbook[sheet_name]
         for row in worksheet.iter_rows(max_row=20, values_only=True):
@@ -459,20 +482,14 @@ def _extract_container_no(workbook: Any, path: Path) -> tuple[str | None, str | 
                 if "柜号" not in cell and "CONTAINER" not in cell.upper():
                     continue
 
-                match = CONTAINER_PATTERN.search(cell.upper())
-                if match:
-                    return match.group(0), "content"
+                if find_container_token(cell) is not None:
+                    return cell
 
                 for neighbor in cells[index + 1 : index + 3]:
-                    match = CONTAINER_PATTERN.search(neighbor.upper())
-                    if match:
-                        return match.group(0), "content"
+                    if find_container_token(neighbor) is not None:
+                        return neighbor
 
-    match = CONTAINER_PATTERN.search(path.name.upper())
-    if match:
-        return match.group(0), "filename"
-
-    return None, None
+    return None
 
 
 def _field_columns(headers: tuple[str, ...]) -> dict[str, int]:
@@ -728,4 +745,16 @@ def _empty_error_result(
         warnings=(),
         errors=(issue,),
         rawMetadata=metadata,
+    )
+
+
+def _source_issue_warnings(issues: tuple[SourceIssue, ...]) -> tuple[ParseIssue, ...]:
+    return tuple(
+        ParseIssue(
+            code=issue.code,
+            message=f"{issue.sheet}!{issue.cell}",
+            row_number=issue.row,
+            field=issue.cell,
+        )
+        for issue in issues
     )

@@ -566,6 +566,12 @@ model Container {
   errors                   Json?
   payClassification        ContainerPayClassification? @map("pay_classification")
   payTrailerNumber         String?                     @map("pay_trailer_number")
+  /// FILE-UPLOAD-03: consolidated container (a `B` after the 11-character number in
+  /// the upload file name or sheet). The `B` is never part of containerNo. Does
+  /// not change pallets, wages or pay classification.
+  isConsolidated           Boolean                     @default(false) @map("is_consolidated")
+  /// `filename` | `content` | `legacy_container_no` (backfill); null when not consolidated.
+  consolidatedSource       String?                     @map("consolidated_source")
   payContainerLinks        PayContainerContainer[]
   lines                    ContainerLine[]
   destinations             ContainerDestination[]
@@ -588,6 +594,7 @@ model Container {
   @@index([status])
   @@index([payClassification])
   @@index([payTrailerNumber])
+  @@index([isConsolidated])
   @@index([createdAt])
   @@map("containers")
 }

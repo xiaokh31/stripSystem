@@ -574,9 +574,10 @@ export const enMessages = {
   "Offline scan queue": "Offline scan queue",
   "Offline scan sync failed.": "Offline scan sync failed.",
   "Old value": "Old value",
-  "Only .xlsx files are accepted. Selecting files stages them locally; click upload to send them to the real import API.":
-    "Only .xlsx files are accepted. Selecting files stages them locally; click upload to send them to the real import API.",
-  "Only .xlsx files can be uploaded.": "Only .xlsx files can be uploaded.",
+  "Only .xlsx or .xls files are accepted. Selecting files stages them locally; click upload to send them to the real import API.":
+    "Only .xlsx or .xls files are accepted. Selecting files stages them locally; click upload to send them to the real import API.",
+  "Only .xlsx or .xls files can be uploaded.":
+    "Only .xlsx or .xls files can be uploaded.",
   "Only ADMIN users can access account administration.":
     "Only ADMIN users can access account administration.",
   Open: "Open",
@@ -735,8 +736,8 @@ export const enMessages = {
   "Scanned at": "Scanned at",
   "Scheduled departure time is invalid.":
     "Scheduled departure time is invalid.",
-  "Select one or more real .xlsx unloading files. Uploads are sent to the API and duplicate SHA-256 responses are shown per file.":
-    "Select one or more real .xlsx unloading files. Uploads are sent to the API and duplicate SHA-256 responses are shown per file.",
+  "Select one or more real .xlsx or .xls unloading files. Uploads are sent to the API and duplicate SHA-256 responses are shown per file.":
+    "Select one or more real .xlsx or .xls unloading files. Uploads are sent to the API and duplicate SHA-256 responses are shown per file.",
   "Select open load job": "Select open load job",
   "Selected files will appear here with upload progress and API results.":
     "Selected files will appear here with upload progress and API results.",
@@ -781,8 +782,8 @@ export const enMessages = {
   "The container list could not be loaded.":
     "The container list could not be loaded.",
   "The file could not be uploaded.": "The file could not be uploaded.",
-  "This file is larger than the 50 MB application upload limit. Choose a smaller .xlsx file.":
-    "This file is larger than the 50 MB application upload limit. Choose a smaller .xlsx file.",
+  "This file is larger than the 50 MB application upload limit. Choose a smaller .xlsx or .xls file.":
+    "This file is larger than the 50 MB application upload limit. Choose a smaller .xlsx or .xls file.",
   "File uploads must be started from a browser session.":
     "File uploads must be started from a browser session.",
   "The import could not be deleted.": "The import could not be deleted.",
@@ -870,8 +871,8 @@ export const enMessages = {
   Up: "Up",
   Upload: "Upload",
   "Upload a file": "Upload a file",
-  "Upload a real .xlsx unloading list to create the first import record. Once the API stores it, it will appear here after refresh.":
-    "Upload a real .xlsx unloading list to create the first import record. Once the API stores it, it will appear here after refresh.",
+  "Upload a real .xlsx or .xls unloading list to create the first import record. Once the API stores it, it will appear here after refresh.":
+    "Upload a real .xlsx or .xls unloading list to create the first import record. Once the API stores it, it will appear here after refresh.",
   "Upload and parse a real unloading list, or create a manual unloading report when the customer workbook is unsupported.":
     "Upload and parse a real unloading list, or create a manual unloading report when the customer workbook is unsupported.",
   "Upload another file": "Upload another file",
@@ -1565,10 +1566,10 @@ export const enMessages = {
     "A file with this SHA-256 already exists.",
   "Parser issue details are unavailable.":
     "Parser issue details are unavailable.",
-  "Select at least one .xlsx file before uploading.":
-    "Select at least one .xlsx file before uploading.",
-  "There are no valid .xlsx files to upload.":
-    "There are no valid .xlsx files to upload.",
+  "Select at least one .xlsx or .xls file before uploading.":
+    "Select at least one .xlsx or .xls file before uploading.",
+  "There are no valid .xlsx or .xls files to upload.":
+    "There are no valid .xlsx or .xls files to upload.",
   Parsing: "Parsing",
   Progress: "Progress",
   "SHA-256": "SHA-256",
@@ -1601,6 +1602,12 @@ export const enMessages = {
     "Address destination is missing a waybill.",
   "i18n.parserIssue.noDestinationPlans": "No destination plans were detected.",
   "i18n.parserIssue.nonDetailRowSkipped": "A non-detail row was skipped.",
+  "i18n.parserIssue.summaryRowTotalMismatch": "A sheet's bottom total does not equal the sum of its rows. The row was not imported; check the totals with the customer.",
+  "i18n.parserIssue.containerNoFilenameMismatch": "The file name shows a different container number. The number inside the sheet was used.",
+  "i18n.parserIssue.containerNoSuffixUnknown": "The container number ends in an unknown letter. It was kept as written; please check it.",
+  "i18n.parserIssue.referenceMultipleInCell": "One cell holds several Ref# values. They were kept as written.",
+  "i18n.parserIssue.mappingSheetHeaderMismatch": "A sheet's header does not match the first sheet. Nothing was imported.",
+  "i18n.parserIssue.mappingContainerConflict": "The sheets show different container numbers. Nothing was imported.",
   "i18n.parserIssue.referenceMissing":
     "Ref# is missing on a Fulfillment Center line.",
   "i18n.parserIssue.summaryRowSkipped": "A summary row was skipped.",
@@ -1612,9 +1619,34 @@ export const enMessages = {
     "Weight is missing on a Fulfillment Center line.",
   "i18n.parserIssue.workbookReadFailed":
     "Original customer workbook could not be parsed.",
+  "The file content does not match its extension. Upload the original .xlsx or .xls workbook without renaming it.":
+    "The file content does not match its extension. Upload the original .xlsx or .xls workbook without renaming it.",
+  "Password-protected workbooks cannot be imported. Remove the password and upload again.":
+    "Password-protected workbooks cannot be imported. Remove the password and upload again.",
+  "Workbooks that contain macros cannot be imported. Save a copy without macros and upload it.":
+    "Workbooks that contain macros cannot be imported. Save a copy without macros and upload it.",
+  "The selected file is empty.":
+    "The selected file is empty.",
+  "Download original file":
+    "Download original file",
+  "i18n.parserIssue.xlsCellError":
+    "An .xls cell holds an error value (such as #N/A); it was read as empty.",
+  "i18n.parserIssue.workbookFileRejected":
+    "The workbook file was rejected: its content does not match its extension, or it is encrypted, contains macros, or is empty.",
+  "i18n.parserIssue.xlsConversionLimit":
+    "The .xls workbook is too large or took too long to read.",
   "i18n.parserIssue.zeroVolumeWithCartons":
     "Volume is zero while cartons are greater than zero; 0.01 CBM was used for pallet calculation.",
   "i18n.containers.count": "{count} container(s)",
+  "i18n.containers.consolidated.badge": "Consolidated",
+  "i18n.containers.consolidated.tooltip": "Marked with B after the container number: part of the goods were unloaded in the US and the rest came by 53-foot trailer with other cargo. The container number is stored without B.",
+  "i18n.containers.consolidated.source.filename": "Marked in the file name",
+  "i18n.containers.consolidated.source.content": "Marked in the sheet",
+  "i18n.containers.consolidated.source.legacyContainerNo": "Marked from a historical container number",
+  "i18n.containers.consolidated.filterLabel": "Consolidated",
+  "i18n.containers.consolidated.filterAll": "All containers",
+  "i18n.containers.consolidated.filterOnly": "Consolidated only",
+  "i18n.containers.consolidated.filterExclude": "Not consolidated",
   "i18n.containers.created": "Created {containerNo}.",
   "i18n.containers.destinationNumber": "Destination {number}",
   "i18n.containers.detailLoadError": "Container {id} could not be loaded.",
@@ -2248,6 +2280,13 @@ export const enMessages = {
     "The linked learning case could not be opened",
   "i18n.parserLearning.field.containerNo": "Container number source",
   "i18n.parserLearning.field.destinationCode": "Destination",
+  "i18n.parserLearning.allSheets": "Read every visible sheet",
+  "i18n.parserLearning.allSheetsHelp": "All visible sheets must have the same header as this sheet and the same container number. Their rows become one container.",
+  "i18n.parserLearning.skipUnlabeledTotal": "Skip a numbers-only total row",
+  "i18n.parserLearning.skipUnlabeledTotalHelp": "A row with only cartons, weight and volume is skipped when it equals the rows above it. If the last such row does not match, it is skipped with a warning.",
+  "i18n.parserLearning.field.fbaShipmentId": "FBA Shipment ID",
+  "i18n.parserLearning.field.referenceNo": "Reference (Ref#)",
+  "i18n.parserLearning.field.weightKg": "Weight (kg)",
   "i18n.parserLearning.field.cartons": "Cartons / pieces",
   "i18n.parserLearning.field.volumeCbm": "Volume",
   "i18n.parserLearning.field.waybillNo": "Waybill / reference",
@@ -2298,6 +2337,8 @@ export const enMessages = {
     "The preserved source workbook is unavailable. Return to the import and contact an administrator.",
   "i18n.parserLearning.code.workbookReadFailed":
     "The preserved workbook could not be inspected. The original file remains unchanged.",
+  "i18n.parserLearning.code.xlsCellError":
+    "An .xls cell holds an error value (such as #N/A). It is shown as empty; check the original cell.",
   "i18n.parserLearning.code.workbookUnsupported":
     "This workbook type cannot be inspected. Continue with the linked manual report.",
   "i18n.parserLearning.code.inspectionLimit":

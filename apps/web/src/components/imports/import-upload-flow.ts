@@ -1,7 +1,7 @@
 import type { Locale } from "../../lib/i18n/catalog";
 import { uploadQueueStatusLabel } from "../../lib/i18n/status-labels";
 
-export const XLSX_EXTENSION = ".xlsx";
+export const IMPORT_FILE_EXTENSIONS = [".xlsx", ".xls"] as const;
 export const MAX_IMPORT_UPLOAD_BYTES = 50 * 1024 * 1024;
 
 export type UploadStatus =
@@ -42,8 +42,10 @@ export interface UploadFailureInput {
   details?: unknown;
 }
 
-export function isAllowedXlsxFile(file: FileLike): boolean {
-  return file.name.trim().toLowerCase().endsWith(XLSX_EXTENSION);
+/** FILE-UPLOAD-02: .xlsx and legacy .xls; the API re-checks the content. */
+export function isAllowedImportFile(file: FileLike): boolean {
+  const name = file.name.trim().toLowerCase();
+  return IMPORT_FILE_EXTENSIONS.some((extension) => name.endsWith(extension));
 }
 
 export function isWithinImportUploadLimit(file: FileLike): boolean {
@@ -52,7 +54,7 @@ export function isWithinImportUploadLimit(file: FileLike): boolean {
 
 export function buildUploadQueue(files: readonly FileLike[]): UploadQueueItem[] {
   return files.map((file, index) => {
-    const validType = isAllowedXlsxFile(file);
+    const validType = isAllowedImportFile(file);
     const validSize = isWithinImportUploadLimit(file);
     const valid = validType && validSize;
 
@@ -70,8 +72,8 @@ export function buildUploadQueue(files: readonly FileLike[]): UploadQueueItem[] 
       errorMessage: valid
         ? undefined
         : validType
-          ? "This file is larger than the 50 MB application upload limit. Choose a smaller .xlsx file."
-          : "Only .xlsx files can be uploaded.",
+          ? "This file is larger than the 50 MB application upload limit. Choose a smaller .xlsx or .xls file."
+          : "Only .xlsx or .xls files can be uploaded.",
     };
   });
 }

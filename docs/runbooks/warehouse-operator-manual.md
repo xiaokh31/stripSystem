@@ -72,7 +72,8 @@ curl.exe http://localhost/api/health
 ## Office Workflow
 
 1. Open the office web app.
-2. Upload real `.xlsx` unloading files.
+2. Upload real `.xlsx` or legacy `.xls` (Excel 97-2003) unloading files. Do not rename a file to
+   change its type: the system checks the content, and rejects encrypted files and files with macros.
 3. If the same file was already imported, confirm the duplicate upload error.
 4. Open import detail.
 5. Trigger parse.

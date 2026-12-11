@@ -42,6 +42,8 @@ export interface WorkerDestinationSummary {
 
 export interface WorkerParsedResult {
   containerNo?: string | null;
+  consolidated?: boolean;
+  consolidatedSource?: string | null;
   formatType?: string;
   parserVersion?: string;
   lines?: WorkerParsedLine[];
@@ -115,13 +117,25 @@ export class WorkerParserService {
   async parseFile(
     inputFile: string,
     palletPolicy?: PalletPolicySnapshotDto,
+    originalFilename?: string | null,
   ): Promise<WorkerParsePayload> {
     try {
       const { stdout } = await execFileAsync(
         'uv',
         [
-          'run', 'unloading-worker', 'parse-file', '--input-file', inputFile,
-          ...(palletPolicy ? ['--pallet-policy-json', JSON.stringify(palletPolicy)] : []),
+          'run',
+          'unloading-worker',
+          'parse-file',
+          '--input-file',
+          inputFile,
+          ...(palletPolicy
+            ? ['--pallet-policy-json', JSON.stringify(palletPolicy)]
+            : []),
+          // FILE-UPLOAD-03: the container / consolidated rule reads the user's
+          // original file name, not the storage name.
+          ...(originalFilename
+            ? ['--original-filename', originalFilename]
+            : []),
         ],
         {
           cwd: this.workerPythonDir,

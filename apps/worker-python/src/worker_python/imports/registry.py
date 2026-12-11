@@ -37,7 +37,7 @@ class ImportRegistry:
         self,
         original_files_dir: Path,
         *,
-        allowed_suffixes: tuple[str, ...] = (".xlsx",),
+        allowed_suffixes: tuple[str, ...] = (".xlsx", ".xls"),
         file_kind: str = "unloading files",
     ) -> None:
         self.original_files_dir = original_files_dir

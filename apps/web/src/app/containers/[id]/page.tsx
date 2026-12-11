@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ConsolidatedBadge } from "@/components/containers/consolidated-badge";
 import { ContainerDestinationCorrections } from "@/components/containers/container-destination-corrections";
 import { ContainerGeneratedFiles } from "@/components/containers/container-generated-files";
 import { ContainerInventoryAdjustmentPanel } from "@/components/containers/container-inventory-adjustment-panel";
@@ -109,8 +110,13 @@ export default async function ContainerDetailPage({
             <p className="text-sm font-semibold uppercase text-teal-700">
               {t("Container detail")}
             </p>
-            <h1 className="mt-2 break-all text-2xl font-semibold text-zinc-950">
+            <h1 className="mt-2 flex flex-wrap items-center gap-3 break-all text-2xl font-semibold text-zinc-950">
               {state.container.containerNo}
+              <ConsolidatedBadge
+                isConsolidated={state.container.isConsolidated}
+                locale={locale}
+                source={state.container.consolidatedSource}
+              />
             </h1>
           </div>
           <div className="flex flex-wrap gap-2">

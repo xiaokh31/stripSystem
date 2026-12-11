@@ -30,15 +30,16 @@ from worker_python.parser import FormatType, detect_excel_format
 from worker_python.parser_profiles import (
     FINGERPRINT_ALGORITHM_VERSION,
     MAPPING_SCHEMA_VERSION,
+    MAPPING_SCHEMA_VERSIONS,
     PROFILE_PARSER_VERSION,
     FingerprintDefinition,
-    MappingDefinition,
     ProfileDefinitionError,
     WorkbookInspectionError,
     execute_mapping,
     inspect_workbook,
     rank_profile_matches,
     suggest_mappings,
+    validate_mapping_definition,
 )
 from worker_python.pod import PodRenderError, write_delivery_order
 from worker_python.pod.errors import POD_RENDER_PAYLOAD_INVALID
@@ -91,7 +92,7 @@ def batch(
         file_okay=False,
         dir_okay=True,
         readable=True,
-        help="Directory containing .xlsx unloading files.",
+        help="Directory containing .xlsx or .xls unloading files.",
     ),
     template: Path = typer.Option(
         ...,
@@ -528,12 +529,17 @@ def parse_file(
         file_okay=True,
         dir_okay=False,
         readable=True,
-        help="Single .xlsx unloading file to parse without generating reports or labels.",
+        help="Single .xlsx or .xls unloading file to parse without generating reports or labels.",
     ),
     pallet_policy_json: str | None = typer.Option(
         None,
         "--pallet-policy-json",
         help="API-resolved pallet policy snapshot for this parse; retained with the worker payload.",
+    ),
+    original_filename: str | None = typer.Option(
+        None,
+        "--original-filename",
+        help="User's original upload file name (container number / consolidated marker source).",
     ),
 ) -> None:
     generated_at = operational_now()
@@ -559,7 +565,9 @@ def parse_file(
         if detection.format_type == FormatType.UNKNOWN:
             task_record = record_from_detection(source_path, detection)
         else:
-            parsed_result = _parse_detected_file(source_path, detection)
+            parsed_result = _parse_detected_file(
+                source_path, detection, original_filename
+            )
             pallet_result = calculate_pallets(
                 inputs_from_parsed_result(parsed_result),
                 container_no=parsed_result.containerNo,
@@ -587,6 +595,7 @@ def parse_file(
                     warnings=task_record.warnings,
                     errors=task_record.errors,
                     pallet_policy=pallet_policy,
+                    original_filename=original_filename,
                 ),
                 ensure_ascii=False,
                 sort_keys=True,
@@ -607,6 +616,7 @@ def parse_file(
                     warnings=task_record.warnings,
                     errors=task_record.errors,
                     pallet_policy=pallet_policy,
+                    original_filename=original_filename,
                     exception=exc,
                 ),
                 ensure_ascii=False,
@@ -623,7 +633,7 @@ def profile_inspect(
         file_okay=True,
         dir_okay=False,
         readable=True,
-        help="Preserved OOXML workbook selected by the API.",
+        help="Preserved .xlsx or .xls workbook selected by the API.",
     ),
 ) -> None:
     try:
@@ -662,9 +672,10 @@ def profile_validate(
     ),
 ) -> None:
     issues: list[dict[str, object]] = []
+    mapping_payload: dict[str, Any] | None = None
     try:
         mapping_payload = _profile_json_object(mapping_definition_json)
-        MappingDefinition.validate_definition(mapping_payload)
+        validate_mapping_definition(mapping_payload)
     except ProfileDefinitionError as exc:
         issues.extend(item.model_dump(mode="json") for item in exc.issues)
     except ValueError:
@@ -686,7 +697,12 @@ def profile_validate(
         json.dumps(
             {
                 "valid": not issues,
-                "mappingSchemaVersion": MAPPING_SCHEMA_VERSION,
+                "mappingSchemaVersion": (
+                    mapping_payload.get("schemaVersion")
+                    if isinstance(mapping_payload, dict)
+                    and mapping_payload.get("schemaVersion") in MAPPING_SCHEMA_VERSIONS
+                    else MAPPING_SCHEMA_VERSION
+                ),
                 "fingerprintVersion": FINGERPRINT_ALGORITHM_VERSION,
                 "workerVersion": PROFILE_PARSER_VERSION,
                 "issues": issues,
@@ -705,7 +721,7 @@ def profile_match(
         file_okay=True,
         dir_okay=False,
         readable=True,
-        help="Preserved OOXML workbook selected by the API.",
+        help="Preserved .xlsx or .xls workbook selected by the API.",
     ),
     fingerprint_definitions_json: str = typer.Option(
         ...,
@@ -788,7 +804,7 @@ def profile_execute(
         file_okay=True,
         dir_okay=False,
         readable=True,
-        help="Preserved OOXML workbook selected by the API.",
+        help="Preserved .xlsx or .xls workbook selected by the API.",
     ),
     mapping_definition_json: str = typer.Option(
         ...,
@@ -800,9 +816,14 @@ def profile_execute(
         "--replay-input-hash",
         help="API-pinned replay input hash.",
     ),
+    original_filename: str | None = typer.Option(
+        None,
+        "--original-filename",
+        help="User's original upload file name (container number / consolidated marker source).",
+    ),
 ) -> None:
     try:
-        definition = MappingDefinition.validate_definition(
+        definition = validate_mapping_definition(
             _profile_json_object(mapping_definition_json)
         )
     except ProfileDefinitionError as exc:
@@ -841,6 +862,7 @@ def profile_execute(
         input_file,
         definition,
         replay_input_hash=replay_input_hash,
+        original_filename=original_filename,
     )
     typer.echo(
         json.dumps(
@@ -878,13 +900,14 @@ def _parse_payload(
     errors: object,
     pallet_policy: dict[str, object] | None = None,
     exception: Exception | None = None,
+    original_filename: str | None = None,
 ) -> dict[str, object]:
     return {
         "schema_version": 1,
         "batch_version": BATCH_VERSION,
         "generated_at": generated_at.isoformat(),
         "source_file": str(source_path),
-        "original_filename": source_path.name,
+        "original_filename": original_filename or source_path.name,
         "sha256": sha256,
         "parse_scope": "parser-only",
         "detection": _json_ready(detection),

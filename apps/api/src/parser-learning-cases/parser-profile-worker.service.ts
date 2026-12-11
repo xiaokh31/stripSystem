@@ -62,6 +62,8 @@ export interface ParserProfileMatchPayload {
 
 export interface ParserProfileParseResult {
   containerNo: string | null;
+  consolidated?: boolean;
+  consolidatedSource?: string | null;
   formatType: string;
   confidence: number;
   parserVersion: string;
@@ -122,6 +124,7 @@ export class ParserProfileWorkerService {
     inputFile: string,
     mappingDefinition: Record<string, unknown>,
     replayInputHash: string,
+    originalFilename?: string | null,
   ): Promise<ParserProfileExecutionPayload> {
     return this.run<ParserProfileExecutionPayload>([
       'profile-execute',
@@ -131,6 +134,9 @@ export class ParserProfileWorkerService {
       JSON.stringify(mappingDefinition),
       '--replay-input-hash',
       replayInputHash,
+      // FILE-UPLOAD-03: the container / consolidated rule reads the original
+      // upload name, never the storage name.
+      ...(originalFilename ? ['--original-filename', originalFilename] : []),
     ]);
   }
 

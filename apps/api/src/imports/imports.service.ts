@@ -1,3 +1,4 @@
+import { consolidatedFieldsFromParse } from '../common/container-consolidation';
 import {
   BadRequestException,
   ConflictException,
@@ -61,6 +62,13 @@ import {
   canonicalizeUploadFilename,
   projectCanonicalFilename,
 } from '../common/upload-filename';
+import {
+  assertWorkbookFileFormat,
+  importFilenameExtension,
+  WORKBOOK_FILE_CONTENT_TYPES,
+  workbookFormatFromFilename,
+  WorkbookFileFormatError,
+} from '../common/workbook-file-format';
 
 type FileFormatValue = (typeof FileFormat)[keyof typeof FileFormat];
 type NullableJsonInput =
@@ -227,13 +235,17 @@ export class ImportsService {
     file: Express.Multer.File,
     actor: AuthenticatedUser,
   ): Promise<ImportFileResponseDto> {
-    const fileSha256 = createHash('sha256').update(file.buffer).digest('hex');
+    const fileSha256 = createHash('sha256')
+      .update(file.buffer ?? Buffer.alloc(0))
+      .digest('hex');
+    // FILE-UPLOAD-02: the extension (ASCII, unaffected by transport mojibake)
+    // picks the canonicalization target; the content must then agree with it.
     const filename = canonicalizeUploadFilename(
       file.originalname,
-      '.xlsx',
+      importFilenameExtension(file.originalname ?? ''),
       fileSha256,
     );
-    this.validateXlsx(file, filename.originalFilename);
+    this.validateWorkbookFile(file, filename.originalFilename);
     const duplicate = await this.prisma.importFile.findUnique({
       where: { fileSha256 },
     });
@@ -324,6 +336,66 @@ export class ImportsService {
       ),
       limit: query.limit,
       offset: query.offset,
+    };
+  }
+
+  /**
+   * FILE-UPLOAD-02: the preserved original bytes, unchanged, with the extension
+   * and Content-Type of the uploaded format. The SHA is re-checked so a
+   * replaced storage file is never served as the original.
+   */
+  async downloadOriginal(id: string): Promise<{
+    buffer: Buffer;
+    filename: string;
+    contentType: string;
+  }> {
+    const record = await this.findImportOrThrow(id);
+    const notFound = () =>
+      new NotFoundException({
+        code: 'IMPORT_ORIGINAL_FILE_NOT_FOUND',
+        message: 'The preserved original file is not available.',
+        details: { id },
+      });
+    let realFile: string;
+    let realRoot: string;
+    try {
+      [realRoot, realFile] = await Promise.all([
+        realpath(this.storageRoot),
+        realpath(
+          isAbsolute(record.storedPath)
+            ? record.storedPath
+            : resolve(this.storageRoot, record.storedPath),
+        ),
+      ]);
+    } catch {
+      throw notFound();
+    }
+    if (!this.isPathWithinStorageRoot(realFile, realRoot)) {
+      throw notFound();
+    }
+    const buffer = await readFile(realFile).catch(() => {
+      throw notFound();
+    });
+    if (
+      createHash('sha256').update(buffer).digest('hex') !== record.fileSha256
+    ) {
+      throw new ConflictException({
+        code: 'IMPORT_ORIGINAL_FILE_SHA_MISMATCH',
+        message: 'The preserved original file no longer matches its SHA-256.',
+        details: { id },
+      });
+    }
+    const filename = projectCanonicalFilename(
+      record.originalFilename,
+      importFilenameExtension(record.originalFilename),
+    ).originalFilename;
+    return {
+      buffer,
+      filename,
+      contentType:
+        WORKBOOK_FILE_CONTENT_TYPES[
+          workbookFormatFromFilename(filename) ?? 'XLSX'
+        ],
     };
   }
 
@@ -486,6 +558,7 @@ export class ImportsService {
       payload = await this.workerParser.parseFile(
         record.storedPath,
         await this.palletPolicyResolver.resolve(),
+        record.originalFilename,
       );
     } catch (error) {
       await this.markParseInvocationFailed(record, error);
@@ -1130,6 +1203,7 @@ export class ImportsService {
           sourceFormat: format,
           parserVersion,
           parserSourceKind: 'BUILT_IN',
+          ...consolidatedFieldsFromParse(parsedResult),
           status: ContainerStatus.PARSED,
           rawJson: this.jsonValue(parsedResult),
           warnings: this.nullableJsonValue(warnings),
@@ -1381,27 +1455,21 @@ export class ImportsService {
     return ParseStatus.ERROR;
   }
 
-  private validateXlsx(
+  private validateWorkbookFile(
     file: Express.Multer.File,
     canonicalFilename: string,
   ): void {
-    if (!canonicalFilename.toLocaleLowerCase('en-US').endsWith('.xlsx')) {
+    try {
+      assertWorkbookFileFormat(file.buffer, canonicalFilename);
+    } catch (error) {
+      if (!(error instanceof WorkbookFileFormatError)) throw error;
       throw new BadRequestException({
-        code: 'INVALID_IMPORT_FILE_TYPE',
-        message: 'Only .xlsx import files are accepted.',
+        code: error.code,
+        message:
+          'The uploaded unloading list must be a .xlsx or .xls workbook.',
         details: {
           originalFilename: canonicalFilename,
           mimeType: file.mimetype,
-        },
-      });
-    }
-
-    if (!file.buffer || file.buffer.length === 0) {
-      throw new BadRequestException({
-        code: 'EMPTY_IMPORT_FILE',
-        message: 'The uploaded .xlsx file is empty.',
-        details: {
-          originalFilename: canonicalFilename,
         },
       });
     }
@@ -1489,7 +1557,7 @@ export class ImportsService {
   private toResponse(record: ImportFileRecord): ImportFileResponseDto {
     const projectedFilename = projectCanonicalFilename(
       record.originalFilename,
-      '.xlsx',
+      importFilenameExtension(record.originalFilename),
     );
     return {
       id: record.id,

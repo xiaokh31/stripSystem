@@ -378,3 +378,83 @@ function preview(revision: number): ParserPreviewResponse {
     warnings: [],
   };
 }
+
+test("FILE-UPLOAD-03 all-sheets mode serializes mapping v2 with an unlabeled-total rule and restores it", () => {
+  // Synthetic two-sheet inspection (header-only shape); no real business data.
+  const sheetB = { ...inspection.inspection.sheets[0], index: 1, name: "Second" };
+  const twoSheets = {
+    ...inspection.inspection,
+    sheets: [inspection.inspection.sheets[0], sheetB],
+  };
+  const draft = createDraftFromInspection({ ...inspection, inspection: twoSheets });
+  draft.containerCell = "D2";
+  draft.dataEndRow = "44";
+  for (const field of ["destinationCode", "cartons", "volumeCbm"] as const) {
+    draft.fields[field].confirmed = true;
+  }
+  draft.fields.fbaShipmentId = { ...draft.fields.fbaShipmentId, confirmed: true, header: "Container" };
+
+  const single = serializeParserDraft("case-1", draft, twoSheets);
+  assert.ok(single);
+  assert.equal(single.mappingDefinition.schemaVersion, "parser-profile-mapping-v1");
+  assert.deepEqual(single.mappingDefinition.sheet, { name: "Data" });
+
+  const multi = serializeParserDraft(
+    "case-1",
+    { ...draft, allSheets: true, skipUnlabeledTotal: true },
+    twoSheets,
+  );
+  assert.ok(multi);
+  const mapping = multi.mappingDefinition;
+  assert.equal(mapping.schemaVersion, "parser-profile-mapping-v2");
+  assert.deepEqual(mapping.sheets, { mode: "all_visible" });
+  assert.equal("sheet" in mapping, false);
+  assert.equal("endRow" in (mapping.dataRange as Record<string, unknown>), false);
+  assert.deepEqual(
+    (mapping.rowPredicates as Array<Record<string, unknown>>).find(
+      (item) => item.op === "skip_unlabeled_total",
+    ),
+    {
+      identityHeaders: ["Destination", "Container"],
+      op: "skip_unlabeled_total",
+      totalHeaders: ["Cartons", "Volume"],
+    },
+  );
+  assert.deepEqual(
+    (mapping.fields as Record<string, { sources: unknown[] }>).fbaShipmentId.sources,
+    [{ header: "Container", kind: "column" }],
+  );
+
+  const restored = restoreDraftDefinition(multi, createDraftFromInspection(inspection));
+  assert.equal(restored.allSheets, true);
+  assert.equal(restored.skipUnlabeledTotal, true);
+  assert.equal(restored.fields.fbaShipmentId.header, "Container");
+
+  // The total rule is v2-only: without all-sheets it is never serialized.
+  const v1 = serializeParserDraft("case-1", { ...draft, skipUnlabeledTotal: true }, twoSheets);
+  assert.ok(v1);
+  assert.equal(
+    JSON.stringify(v1.mappingDefinition).includes("skip_unlabeled_total"),
+    false,
+  );
+});
+
+test("FILE-UPLOAD-03 wizard multi-sheet copy is single-language in en and zh", () => {
+  for (const locale of ["en", "zh-CN"] as const) {
+    const { t } = createTranslator(locale);
+    for (const key of [
+      "i18n.parserLearning.allSheets",
+      "i18n.parserLearning.allSheetsHelp",
+      "i18n.parserLearning.skipUnlabeledTotal",
+      "i18n.parserLearning.skipUnlabeledTotalHelp",
+      "i18n.parserLearning.field.fbaShipmentId",
+      "i18n.parserLearning.field.referenceNo",
+      "i18n.parserLearning.field.weightKg",
+    ] as const) {
+      const text = t(key);
+      assert.notEqual(text, key);
+      if (locale === "en") assert.doesNotMatch(text, /[㐀-鿿]/u);
+      else assert.match(text, /[㐀-鿿]/u);
+    }
+  }
+});

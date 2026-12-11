@@ -54,6 +54,30 @@
 - 2026-12-10 补充决定：每个 POD revision 同时输出 PDF（正式打印件）和可编辑 Excel，Excel 由 Git 跟踪的脱敏版式
   工作簿生成，修改不回写系统（`AMZ-POD-02`、`05`、`06`）；模板中的 Warehouse List 通过有审计的
   上传→预览→确认功能一次性导入，不做 seed（`AMZ-POD-04`）。
+- 2026-12-11 `FILE-UPLOAD-03` 代码完成（`CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING`）：共享柜号规则（系统柜号不带 `B`，
+  `B` 为拼柜标记，来源 filename/content，`CONTAINER_NO_FILENAME_MISMATCH`、`CONTAINER_NO_SUFFIX_UNKNOWN`），worker 收到原始文件名；
+  mapping 合同 v2（全部可见 sheet、表头/柜号一致性、无标签合计行核对 `SUMMARY_ROW_TOTAL_MISMATCH`）；`containers.is_consolidated`
+  迁移、柜列表/详情拼柜标签与筛选；向导"读取全部可见 sheet"；历史 `…B` 柜只读检查 + 默认 dry-run 的补标记命令。
+  真实样本两个 sheet 的 PCS 底部合计与明细不一致（GW/VOL 一致），需办公室向客户确认。报告
+  `docs/reports/file-upload-03-multi-sheet-consolidated-verification.md`。下一个开发 Task：`WEB-OPS-10`。
+- 2026-12-11 `FILE-UPLOAD-02` 已 DONE：原始清单可上传 `.xls`（BIFF8），按内容判定格式，加密/宏/伪装文件
+  fail closed，导入详情可下载原始文件；5 份 LibreOffice 对照 fixture 解析结果与 `.xlsx` 一致；回填对 `.xls` 有效。
+  报告 `docs/reports/file-upload-02-xls-import-verification.md`。下一个开发 Task：`FILE-UPLOAD-03`。
+- 2026-12-11 新增 `FILE-UPLOAD-02` 与 `03`（规划时均为 `OPEN`）：原始清单导入除 `.xlsx` 外也支持 `.xls`（BIFF8）。
+  02 只做文件格式支持：按文件内容判定格式，原始字节保存，`.xls` 在 Worker 内转成规范化 workbook 后交给现有
+  detector/parser/profile，并用 LibreOffice 转出的对照 fixture 证明解析结果与 `.xlsx` 相同。03 让真实样本
+  `ECMU6316061B.xls` 的新版式（一个柜分在 EAST/WEST 两个 sheet、无标签合计行）通过新的多 sheet parser profile
+  合同导入，不往内置 parser 加通用别名。按 02 → 03 的顺序执行。
+  业务确认：文件名柜号末尾的 `B` 只是拼柜标记（美国陆运、53 尺柜、与其他货拼柜），与表内不带 `B` 的柜号是同一个柜。
+  03 统一所有 parser：系统柜号存不带 `B` 的 11 位柜号，另存拼柜标记并在页面显示"拼柜"标签；不改托盘、工资分类
+  或计算；已有带 `B` 的历史柜（如 `ZCSU9025988B`）不自动改名。
+- 2026-12-11 新增 `WEB-OPS-10Container Search by FBA Shipment Id.md`（`OPEN`）：柜子页搜索框同时按柜号和
+  FBA Shipment ID 检索（去空白、不区分大小写、子串匹配，少于 4 个字符只匹配柜号），联想和列表显示命中的 FBA，
+  一个 FBA 对应多柜时全部列出；库存页联想不变。必须在 `FILE-UPLOAD-03` 达到终态后执行（两者都改柜列表筛选）。
+  生产库历史数据要先跑 AMZ-POD-03 的 shipment backfill 才能查到。
+- 2026-12-11 新增 `WEB-OPS-11Collapsible Office Sidebar.md`（`OPEN`）：桌面左侧菜单可收起成图标栏（用户确认），
+  状态按浏览器 cookie 记住，服务端首屏即按状态渲染。不改窄屏菜单、权限或 API。等 `FILE-UPLOAD-03` 达到终态后执行，
+  与 `WEB-OPS-10` 互不依赖但不要同时执行。
 - 2026-12-10 待办（已推迟，未规划）：AI 辅助解析原始清单。要求做成与模型厂商无关的接口，并提供开关，
   将来可能接入本地部署的千问模型。必须符合 ADR 0004：AI 只提出 parser profile 草稿，由人工批准。
   AMZ-POD 线路完成前不规划、不实现。

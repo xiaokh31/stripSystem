@@ -194,3 +194,43 @@ test("AMZ-POD-01 line shipment warning codes map to one language per locale", as
     assert.ok(LOCALE_MESSAGES["zh-CN"][key]);
   }
 });
+
+test("FILE-UPLOAD-03 container-marker and multi-sheet codes map to one language per locale", async () => {
+  const { issueList: containerIssueList } = await import(
+    "../src/components/containers/container-detail-flow"
+  );
+  const { parserReviewIssueKey } = await import(
+    "../src/components/parser-profiles/parser-profile-review-labels"
+  );
+  const { LOCALE_MESSAGES } = await import("../src/lib/i18n/catalog");
+  const codes = [
+    "CONTAINER_NO_FILENAME_MISMATCH",
+    "CONTAINER_NO_SUFFIX_UNKNOWN",
+    "SUMMARY_ROW_TOTAL_MISMATCH",
+    "REFERENCE_MULTIPLE_IN_CELL",
+    "MAPPING_SHEET_HEADER_MISMATCH",
+    "MAPPING_CONTAINER_CONFLICT",
+  ];
+  const issues = codes.map((code) => ({ code, message: code }));
+
+  for (const list of [issueList, containerIssueList]) {
+    const english = list(issues, "en");
+    const chinese = list(issues, "zh-CN");
+    assert.equal(new Set(english).size, codes.length);
+    assert.equal(new Set(chinese).size, codes.length);
+    for (const text of english) {
+      assert.notEqual(text, "Parser issue details are unavailable.");
+      assert.doesNotMatch(text, /[㐀-鿿]/u);
+      assert.doesNotMatch(text, /^[A-Z_]+$/);
+    }
+    for (const text of chinese) {
+      assert.match(text, /[㐀-鿿]/u);
+    }
+  }
+  for (const code of codes) {
+    const key = parserReviewIssueKey(code);
+    assert.notEqual(key, "i18n.parserReview.issue.other");
+    assert.ok(LOCALE_MESSAGES.en[key]);
+    assert.ok(LOCALE_MESSAGES["zh-CN"][key]);
+  }
+});

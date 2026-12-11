@@ -7,14 +7,17 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
 
-from openpyxl import load_workbook
 
 from worker_python.parser.detector import FormatType, detect_excel_format
+from worker_python.parser.container_identity import (
+    find_container_token,
+    resolve_container_identity,
+)
+from worker_python.parser.workbook_source import SourceIssue, open_source_workbook
 from worker_python.parser.workbook_warnings import ignore_openpyxl_conditional_formatting_warning
 
 
 PARSER_VERSION = "bestar-receiving-v1"
-CONTAINER_PATTERN = re.compile(r"\b[A-Z]{4}\d{7}[A-Z]?\b")
 SUMMARY_MARKERS = {"TOTAL", "SUMMARY"}
 NEED_MANUAL_DESTINATION = "NEED_MANUAL_DESTINATION"
 
@@ -66,6 +69,9 @@ class BestarReceivingParseResult:
     warnings: tuple[BestarParseIssue, ...]
     errors: tuple[BestarParseIssue, ...]
     rawMetadata: dict[str, Any]
+    # FILE-UPLOAD-03: consolidated-container marker (``B``), see container_identity.
+    consolidated: bool = False
+    consolidatedSource: str | None = None
 
 
 FIELD_ALIASES = {
@@ -76,10 +82,13 @@ FIELD_ALIASES = {
 }
 
 
-def parse_bestar_receiving(path: Path) -> BestarReceivingParseResult:
+def parse_bestar_receiving(
+    path: Path, original_filename: str | None = None
+) -> BestarReceivingParseResult:
     detection = detect_excel_format(path)
     metadata: dict[str, Any] = {
         "sourceFile": str(path),
+        "sourceFormat": detection.source_format,
         "detectorReason": detection.reason,
         "matchedSheet": detection.matched_sheet,
         "matchedRow": detection.matched_row,
@@ -110,7 +119,7 @@ def parse_bestar_receiving(path: Path) -> BestarReceivingParseResult:
                 ),
             )
             + tuple(
-                BestarParseIssue(code="DETECTOR_ERROR", message=error)
+                BestarParseIssue(code=detection.error_code or "DETECTOR_ERROR", message=error)
                 for error in detection.errors
             ),
             rawMetadata=metadata,
@@ -129,8 +138,8 @@ def parse_bestar_receiving(path: Path) -> BestarReceivingParseResult:
         )
 
     try:
-        with ignore_openpyxl_conditional_formatting_warning():
-            workbook = load_workbook(path, read_only=True, data_only=True)
+        source = open_source_workbook(path, read_only=True, data_only=True)
+        workbook = source.workbook
     except Exception as exc:
         return _empty_error_result(
             path=path,
@@ -152,7 +161,10 @@ def parse_bestar_receiving(path: Path) -> BestarReceivingParseResult:
             )
             headers = _unique_headers(header_values)
             field_columns = _field_columns(headers)
-            header_metadata = _metadata_values(worksheet, path)
+            header_metadata = _metadata_values(worksheet)
+            identity = resolve_container_identity(
+                header_metadata["containerText"], original_filename or path.name
+            )
             lines, warnings = _parse_lines(
                 worksheet=worksheet,
                 header_row=detection.matched_row,
@@ -160,10 +172,10 @@ def parse_bestar_receiving(path: Path) -> BestarReceivingParseResult:
                 field_columns=field_columns,
             )
     finally:
-        workbook.close()
+        source.close()
 
     errors: list[BestarParseIssue] = []
-    if header_metadata["containerNo"] is None:
+    if identity.containerNo is None:
         errors.append(
             BestarParseIssue(
                 code="MISSING_CONTAINER_NO",
@@ -180,11 +192,16 @@ def parse_bestar_receiving(path: Path) -> BestarReceivingParseResult:
         )
     )
 
-    metadata["containerSource"] = header_metadata["containerSource"]
+    warnings.extend(
+        BestarParseIssue(code=issue.code, message=issue.code, field="containerNo")
+        for issue in identity.issues
+    )
+
+    metadata["containerSource"] = identity.containerSource
     metadata["fieldColumns"] = field_columns
 
     return BestarReceivingParseResult(
-        containerNo=header_metadata["containerNo"],
+        containerNo=identity.containerNo,
         poNumber=header_metadata["poNumber"],
         customer=header_metadata["customer"],
         clearOrderNo=header_metadata["clearOrderNo"],
@@ -193,9 +210,11 @@ def parse_bestar_receiving(path: Path) -> BestarReceivingParseResult:
         parserVersion=PARSER_VERSION,
         lines=tuple(lines),
         destinationSummaries=tuple(_destination_summaries(lines)),
-        warnings=tuple(warnings),
+        warnings=tuple(warnings) + _source_issue_warnings(source.issues),
         errors=tuple(errors),
         rawMetadata=metadata,
+        consolidated=identity.consolidated,
+        consolidatedSource=identity.consolidatedSource,
     )
 
 
@@ -282,10 +301,9 @@ def _destination_summaries(lines: list[BestarReceivingLine]) -> list[BestarDesti
     ]
 
 
-def _metadata_values(worksheet: Any, path: Path) -> dict[str, str | None]:
-    metadata = {
-        "containerNo": None,
-        "containerSource": None,
+def _metadata_values(worksheet: Any) -> dict[str, str | None]:
+    metadata: dict[str, str | None] = {
+        "containerText": None,
         "poNumber": None,
         "customer": None,
         "clearOrderNo": None,
@@ -306,18 +324,11 @@ def _metadata_values(worksheet: Any, path: Path) -> dict[str, str | None]:
 
             value = _next_value(cells, index)
             if key == "containerNo":
-                match = CONTAINER_PATTERN.search((value or cell).upper())
-                if match:
-                    metadata["containerNo"] = match.group(0)
-                    metadata["containerSource"] = "content"
+                text = value or cell
+                if find_container_token(text) is not None:
+                    metadata["containerText"] = text
             else:
                 metadata[key] = value
-
-    if metadata["containerNo"] is None:
-        match = CONTAINER_PATTERN.search(path.name.upper())
-        if match:
-            metadata["containerNo"] = match.group(0)
-            metadata["containerSource"] = "filename"
 
     return metadata
 
@@ -470,4 +481,16 @@ def _empty_error_result(
         warnings=(),
         errors=(issue,),
         rawMetadata=metadata,
+    )
+
+
+def _source_issue_warnings(issues: tuple[SourceIssue, ...]) -> tuple[BestarParseIssue, ...]:
+    return tuple(
+        BestarParseIssue(
+            code=issue.code,
+            message=f"{issue.sheet}!{issue.cell}",
+            row_number=issue.row,
+            field=issue.cell,
+        )
+        for issue in issues
     )

@@ -1,0 +1,32 @@
+{
+  "schemaVersion": "parser-profile-mapping-v2",
+  "profileVersion": "east-west-multi-sheet-v2",
+  "formatType": "UNLOADING_PLAN_CN",
+  "sheets": { "mode": "all_visible" },
+  "header": { "row": 2, "rowCount": 1 },
+  "dataRange": { "startRow": 3, "maxRows": 500 },
+  "container": {
+    "scope": "workbook",
+    "sources": [{ "kind": "cell", "cell": "B1" }],
+    "transforms": [{ "op": "trim" }]
+  },
+  "fields": {
+    "waybillNo": { "sources": [{ "kind": "column", "header": "JOB NO." }], "transforms": [{ "op": "trim" }] },
+    "deliveryMethod": { "sources": [{ "kind": "column", "header": "METHOD" }], "transforms": [{ "op": "trim" }] },
+    "destinationCode": { "sources": [{ "kind": "column", "header": "Address" }], "transforms": [{ "op": "trim" }] },
+    "fbaShipmentId": { "sources": [{ "kind": "column", "header": "Shipment Id" }], "transforms": [{ "op": "trim" }] },
+    "referenceNo": { "sources": [{ "kind": "column", "header": "Reference Id" }], "transforms": [{ "op": "trim" }] },
+    "cartons": { "sources": [{ "kind": "column", "header": "PCS" }], "transforms": [{ "op": "parse_integer", "groupSeparator": ",", "decimalSeparator": "." }] },
+    "weight": { "sources": [{ "kind": "column", "header": "GW" }], "transforms": [{ "op": "parse_decimal", "groupSeparator": ",", "decimalSeparator": "." }] },
+    "weightKg": { "sources": [{ "kind": "column", "header": "GW" }] },
+    "volumeCbm": { "sources": [{ "kind": "column", "header": "VOL" }], "transforms": [{ "op": "parse_decimal", "groupSeparator": ",", "decimalSeparator": "." }] }
+  },
+  "rowPredicates": [
+    {
+      "op": "skip_unlabeled_total",
+      "identityHeaders": ["JOB NO.", "METHOD", "Address", "Shipment Id", "Reference Id"],
+      "totalHeaders": ["PCS", "GW", "VOL"]
+    }
+  ],
+  "groupBy": ["destinationCode", "packageType"]
+}

@@ -64,7 +64,8 @@ def test_batch_runner_generates_phase0_outputs_and_reports_failed_files(
     html = result.taskReport.htmlPath.read_text(encoding="utf-8")
     assert REAL_FIXTURE.name in html
     assert failed_file.name in html
-    assert "Unable to read Excel workbook" in html
+    # FILE-UPLOAD-02: non-zip bytes named .xlsx are rejected by content.
+    assert "IMPORT_FILE_CONTENT_MISMATCH" in html
 
     generated_report = next(result.reportDir.glob("*.xlsx"))
     workbook = load_workbook(generated_report, data_only=False, rich_text=True)

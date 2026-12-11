@@ -277,6 +277,89 @@ describe('Shipment field persistence and historical backfill (e2e, real PostgreS
     expect(await snapshotOtherColumns()).toEqual(before);
   });
 
+  it('backfills a historical .xls import from its preserved original (FILE-UPLOAD-02)', async () => {
+    // LibreOffice conversion of a real .xlsx (worker tests/fixtures/xls_equivalence).
+    const xlsFixture = resolve(
+      samples,
+      '..',
+      'xls-equivalence',
+      'DRYU9800413 - Unloading Plan.xls',
+    );
+    const uploaded = await request(app.getHttpServer())
+      .post('/api/imports')
+      .set('Authorization', authHeaderFor(office))
+      .attach('file', xlsFixture)
+      .expect(201);
+    importIds.push(uploaded.body.id);
+    expect(uploaded.body.originalFilename.endsWith('.xls')).toBe(true);
+    const parsed = await request(app.getHttpServer())
+      .post(`/api/imports/${uploaded.body.id}/parse`)
+      .set('Authorization', authHeaderFor(office))
+      .send({})
+      .expect(201);
+    expect(parsed.body.containers).toHaveLength(1);
+    const containerId: string = parsed.body.containers[0].id;
+    containerIds.push(containerId);
+
+    const worker = app.get(WorkerParserService);
+    const payload = await worker.parseFile(xlsFixture);
+    const expected = new Map<number, ExpectedLine>();
+    for (const line of payload.parsed_result?.lines ?? []) {
+      expected.set(Number(line.rowNumber), {
+        fbaShipmentId: (line.fbaShipmentId as string | null) ?? null,
+        referenceNo: (line.referenceNo as string | null) ?? null,
+        weightKg:
+          typeof line.weightKg === 'number' ? line.weightKg.toFixed(3) : null,
+        shipmentWarnings: (line.shipmentWarnings as unknown[]) ?? [],
+      });
+    }
+    expect(expected.size).toBeGreaterThan(0);
+    expect(
+      [...expected.values()].some((line) => line.fbaShipmentId !== null),
+    ).toBe(true);
+    await expectColumnsEqualParsed({ [containerId]: expected });
+
+    // Historical state: shipment columns were empty before AMZ-POD-03.
+    await prisma.$executeRawUnsafe(
+      `UPDATE container_lines
+          SET fba_shipment_id = NULL, reference_no = NULL,
+              weight_kg = NULL, shipment_warnings = NULL
+        WHERE container_id = $1`,
+      containerId,
+    );
+    const deps = {
+      prisma,
+      storageRoot,
+      ...workerBackfillParsers(
+        worker,
+        app.get(ParserProfileWorkerService, { strict: false }),
+      ),
+    };
+    const dryRun = await runShipmentFieldsBackfill(deps, {
+      apply: false,
+      containerIds: [containerId],
+    });
+    expect(dryRun).toMatchObject({
+      mode: 'dry-run',
+      containersScanned: 1,
+      linesWritten: 0,
+      linesPending: expected.size,
+    });
+    const applied = await runShipmentFieldsBackfill(deps, {
+      apply: true,
+      containerIds: [containerId],
+    });
+    expect(applied).toMatchObject({
+      mode: 'apply',
+      containersScanned: 1,
+      containersProcessed: 1,
+      containersSkipped: 0,
+      linesWritten: expected.size,
+      linesPending: 0,
+    });
+    await expectColumnsEqualParsed({ [containerId]: expected });
+  });
+
   interface ExpectedLine {
     fbaShipmentId: string | null;
     referenceNo: string | null;

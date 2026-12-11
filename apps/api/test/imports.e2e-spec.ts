@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
-import { mkdtemp, stat, unlink, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, stat, unlink, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { App } from 'supertest/types';
@@ -17,6 +18,7 @@ import {
   warehouseAuthHeader,
   warehouseManagerAuthHeader,
 } from './auth-test-helpers';
+import { SYNTHETIC_INVALID_WORKBOOK_UPLOADS } from './synthetic-cfb';
 
 interface ImportRecord {
   id: string;
@@ -1014,9 +1016,8 @@ describe('ImportsController (e2e)', () => {
     expect(labelsBody.generatedFile).not.toHaveProperty('storagePath');
     await expect(
       stat(
-        generatedFiles.find(
-          (file) => file.id === labelsBody.generatedFile.id,
-        )!.storagePath,
+        generatedFiles.find((file) => file.id === labelsBody.generatedFile.id)!
+          .storagePath,
       ),
     ).resolves.toBeDefined();
     expect(labelsBody.pallets).toHaveLength(expectedPalletCount);
@@ -1130,12 +1131,10 @@ describe('ImportsController (e2e)', () => {
 
     const storagePaths = [
       records.find((record) => record.id === uploadedBody.id)!.storedPath,
-      generatedFiles.find(
-        (file) => file.id === reportBody.generatedFile.id,
-      )!.storagePath,
-      generatedFiles.find(
-        (file) => file.id === labelsBody.generatedFile.id,
-      )!.storagePath,
+      generatedFiles.find((file) => file.id === reportBody.generatedFile.id)!
+        .storagePath,
+      generatedFiles.find((file) => file.id === labelsBody.generatedFile.id)!
+        .storagePath,
     ];
     await Promise.all(storagePaths.map((storagePath) => stat(storagePath)));
 
@@ -1377,8 +1376,16 @@ describe('ImportsController (e2e)', () => {
   });
 
   it('records worker parse errors without creating a successful container', async () => {
+    // SYNTHETIC: zip magic bytes pass the upload content check (FILE-UPLOAD-02)
+    // but the archive is not a workbook, so the worker must report the error.
     const corruptPath = join(storageRoot, 'corrupt.xlsx');
-    await writeFile(corruptPath, 'not a real Excel workbook');
+    await writeFile(
+      corruptPath,
+      Buffer.concat([
+        Buffer.from([0x50, 0x4b, 0x03, 0x04]),
+        Buffer.from('not a real Excel workbook'),
+      ]),
+    );
 
     const uploaded = await authorizedRequest(app)
       .post('/api/imports')
@@ -1616,6 +1623,150 @@ describe('ImportsController (e2e)', () => {
         'CONTAINER_UNLINKED',
         'CASE_CLOSED',
       ]),
+    );
+  });
+
+  describe('legacy .xls unloading lists (FILE-UPLOAD-02)', () => {
+    const samplesDir = resolve(__dirname, '..', '..', '..', 'samples');
+    // Real customer .xls whose layout is not supported yet (FILE-UPLOAD-03).
+    const realXls = resolve(samplesDir, 'unloading-plans', 'ECMU6316061B.xls');
+    // LibreOffice conversion of a real .xlsx: same content, other format.
+    const convertedXls = resolve(
+      samplesDir,
+      'xls-equivalence',
+      'CAAU8011090 UNLOADING PLAN.xls',
+    );
+    const convertedSource = resolve(
+      samplesDir,
+      'unloading-plans',
+      'CAAU8011090 UNLOADING PLAN.xlsx',
+    );
+    const sha256 = (bytes: Buffer) =>
+      createHash('sha256').update(bytes).digest('hex');
+    const comparableLines = (body: ParseResultBody) =>
+      body.containers[0].lines.map((line) =>
+        Object.fromEntries(
+          Object.entries(line as Record<string, unknown>).filter(
+            ([key]) =>
+              !['id', 'containerId', 'createdAt', 'updatedAt'].includes(key),
+          ),
+        ),
+      );
+
+    it('uploads the real .xls, preserves and serves the original bytes, rejects a duplicate, and reports the unknown layout', async () => {
+      const original = await readFile(realXls);
+      const uploaded = await authorizedRequest(app, officeAuthHeader())
+        .post('/api/imports')
+        .attach('file', realXls)
+        .expect(201);
+      const body = uploaded.body as ImportFileBody;
+      expect(body.originalFilename).toBe('ECMU6316061B.xls');
+      expect(body.fileSha256).toBe(sha256(original));
+      expect(body).not.toHaveProperty('storedPath');
+      expect(records[0].storedPath.endsWith('.xls')).toBe(true);
+      expect((await readFile(records[0].storedPath)).equals(original)).toBe(
+        true,
+      );
+
+      const download = await authorizedRequest(app, officeAuthHeader())
+        .get(`/api/imports/${body.id}/original`)
+        .buffer(true)
+        .parse((response, callback) => {
+          const chunks: Buffer[] = [];
+          response.on('data', (chunk: Buffer) => chunks.push(chunk));
+          response.on('end', () => callback(null, Buffer.concat(chunks)));
+        })
+        .expect(200);
+      expect(download.headers['content-type']).toBe('application/vnd.ms-excel');
+      expect(download.headers['content-disposition']).toContain(
+        'ECMU6316061B.xls',
+      );
+      expect(sha256(download.body as Buffer)).toBe(sha256(original));
+
+      await authorizedRequest(app, officeAuthHeader())
+        .post('/api/imports')
+        .attach('file', realXls)
+        .expect(409)
+        .expect((response) => {
+          expect((response.body as ErrorBody).code).toBe('DUPLICATE_IMPORT');
+        });
+
+      const parsed = await authorizedRequest(app, officeAuthHeader())
+        .post(`/api/imports/${body.id}/parse`)
+        .expect(201);
+      const parsedBody = parsed.body as ParseResultBody;
+      expect(parsedBody.importFile.parseStatus).toBe('ERROR');
+      expect(parsedBody.containers).toEqual([]);
+
+      const learningCase = await authorizedRequest(app, officeAuthHeader())
+        .post('/api/parser-learning-cases')
+        .send({ importFileId: body.id })
+        .expect(201);
+      expect(learningCase.body).toMatchObject({
+        sourceImportId: body.id,
+        sourceFileSha256: sha256(original),
+        sourceImport: { originalFilename: 'ECMU6316061B.xls' },
+      });
+    });
+
+    it('parses a .xls conversion of a real sample into the same container lines as the .xlsx', async () => {
+      const xlsxUpload = await authorizedRequest(app, officeAuthHeader())
+        .post('/api/imports')
+        .attach('file', convertedSource)
+        .expect(201);
+      const xlsxParsed = await authorizedRequest(app, officeAuthHeader())
+        .post(`/api/imports/${(xlsxUpload.body as ImportFileBody).id}/parse`)
+        .expect(201);
+      const expected = xlsxParsed.body as ParseResultBody;
+      await authorizedRequest(app, officeAuthHeader())
+        .delete(`/api/imports/${(xlsxUpload.body as ImportFileBody).id}`)
+        .send({ reason: 'FILE-UPLOAD-02 equivalence test' })
+        .expect(200);
+
+      const xlsUpload = await authorizedRequest(app, officeAuthHeader())
+        .post('/api/imports')
+        .attach('file', convertedXls)
+        .expect(201);
+      const xlsParsed = await authorizedRequest(app, officeAuthHeader())
+        .post(`/api/imports/${(xlsUpload.body as ImportFileBody).id}/parse`)
+        .expect(201);
+      const actual = xlsParsed.body as ParseResultBody;
+
+      expect(actual.importFile).toMatchObject({
+        format: expected.importFile.format,
+        parseStatus: expected.importFile.parseStatus,
+        warningCount: expected.importFile.warningCount,
+        errorCount: expected.importFile.errorCount,
+      });
+      expect(actual.containers[0].containerNo).toBe(
+        expected.containers[0].containerNo,
+      );
+      expect(comparableLines(actual)).toEqual(comparableLines(expected));
+      expect(
+        actual.containers[0].destinations.map((destination) => [
+          destination.destinationCode,
+          destination.finalPallets,
+        ]),
+      ).toEqual(
+        expected.containers[0].destinations.map((destination) => [
+          destination.destinationCode,
+          destination.finalPallets,
+        ]),
+      );
+    });
+
+    it.each(SYNTHETIC_INVALID_WORKBOOK_UPLOADS)(
+      'rejects SYNTHETIC $name with $code and stores nothing',
+      async ({ filename, bytes, code }) => {
+        await authorizedRequest(app, officeAuthHeader())
+          .post('/api/imports')
+          .attach('file', bytes(), filename)
+          .expect(400)
+          .expect((response) => {
+            expect((response.body as ErrorBody).code).toBe(code);
+          });
+        expect(records).toHaveLength(0);
+      },
     );
   });
 

@@ -108,6 +108,9 @@ export interface ContainerDetailResponseDto {
   id: string;
   importFileId: string | null;
   containerNo: string;
+  /** FILE-UPLOAD-03: consolidated container marker (never part of containerNo). */
+  isConsolidated: boolean;
+  consolidatedSource: string | null;
   dockNo: string | null;
   company: string | null;
   sourceFormat: string;

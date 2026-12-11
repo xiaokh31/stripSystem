@@ -5,16 +5,19 @@ import {
   clampProgressPercent,
   classifyUploadFailure,
   formatFileSize,
-  isAllowedXlsxFile,
+  isAllowedImportFile,
   isWithinImportUploadLimit,
   MAX_IMPORT_UPLOAD_BYTES,
 } from "../src/components/imports/import-upload-flow";
 
-test("upload flow accepts only xlsx files", () => {
-  assert.equal(isAllowedXlsxFile({ name: "Unloading Plan.xlsx" }), true);
-  assert.equal(isAllowedXlsxFile({ name: "BESTAR.XLSX" }), true);
-  assert.equal(isAllowedXlsxFile({ name: "notes.xls" }), false);
-  assert.equal(isAllowedXlsxFile({ name: "notes.csv" }), false);
+test("upload flow accepts .xlsx and legacy .xls files only (FILE-UPLOAD-02)", () => {
+  assert.equal(isAllowedImportFile({ name: "Unloading Plan.xlsx" }), true);
+  assert.equal(isAllowedImportFile({ name: "BESTAR.XLSX" }), true);
+  assert.equal(isAllowedImportFile({ name: "ECMU6316061B.xls" }), true);
+  assert.equal(isAllowedImportFile({ name: "LEGACY.XLS" }), true);
+  assert.equal(isAllowedImportFile({ name: "notes.xlsm" }), false);
+  assert.equal(isAllowedImportFile({ name: "notes.xlsb" }), false);
+  assert.equal(isAllowedImportFile({ name: "notes.csv" }), false);
 });
 
 test("upload queue marks invalid files without treating them as uploaded", () => {

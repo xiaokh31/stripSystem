@@ -544,6 +544,28 @@ function ReadyWizard({
                 value: sheet.name,
               }))}
             />
+            {inspection.inspection.sheets.filter(
+              (sheet) => sheet.visibility === "visible",
+            ).length > 1 ? (
+              <div className="grid gap-1" data-testid="parser-learning-all-sheets">
+                <Toggle
+                  checked={state.draft.allSheets}
+                  label={t("i18n.parserLearning.allSheets")}
+                  onChange={(checked) =>
+                    changeDraft({
+                      ...state.draft,
+                      allSheets: checked,
+                      skipUnlabeledTotal: checked
+                        ? state.draft.skipUnlabeledTotal
+                        : false,
+                    })
+                  }
+                />
+                <p className="text-xs text-zinc-600">
+                  {t("i18n.parserLearning.allSheetsHelp")}
+                </p>
+              </div>
+            ) : null}
             <SelectField
               id="format-type"
               label={t("i18n.parserLearning.workbookLayout")}
@@ -610,6 +632,7 @@ function ReadyWizard({
               {t("i18n.parserLearning.dataEnd")}
               <input
                 className="mt-1 min-h-10 w-full border border-zinc-300 bg-white px-3"
+                disabled={state.draft.allSheets}
                 id="data-end-row"
                 inputMode="numeric"
                 onChange={(event) =>
@@ -755,6 +778,20 @@ function ReadyWizard({
                 changeDraft({ ...state.draft, skipSummary: checked })
               }
             />
+            {state.draft.allSheets ? (
+              <div className="grid gap-1">
+                <Toggle
+                  checked={state.draft.skipUnlabeledTotal}
+                  label={t("i18n.parserLearning.skipUnlabeledTotal")}
+                  onChange={(checked) =>
+                    changeDraft({ ...state.draft, skipUnlabeledTotal: checked })
+                  }
+                />
+                <p className="text-xs text-zinc-600">
+                  {t("i18n.parserLearning.skipUnlabeledTotalHelp")}
+                </p>
+              </div>
+            ) : null}
             <SelectField
               id="stop-header"
               label={t("i18n.parserLearning.stopHeader")}

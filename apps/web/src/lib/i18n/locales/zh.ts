@@ -554,9 +554,10 @@ export const zhMessages = {
   "Offline scan queue": "离线扫码队列",
   "Offline scan sync failed.": "离线扫码同步失败。",
   "Old value": "旧值",
-  "Only .xlsx files are accepted. Selecting files stages them locally; click upload to send them to the real import API.":
-    "仅接受 .xlsx 文件。选择文件后会先暂存在本地，点击上传后发送到真实导入 API。",
-  "Only .xlsx files can be uploaded.": "只能上传 .xlsx 文件。",
+  "Only .xlsx or .xls files are accepted. Selecting files stages them locally; click upload to send them to the real import API.":
+    "仅接受 .xlsx 或 .xls 文件。选择文件后会先暂存在本地，点击上传后发送到真实导入 API。",
+  "Only .xlsx or .xls files can be uploaded.":
+    "只能上传 .xlsx 或 .xls 文件。",
   "Only ADMIN users can access account administration.":
     "只有 ADMIN 用户可以访问账号管理。",
   Open: "打开",
@@ -706,8 +707,8 @@ export const zhMessages = {
   "Scan rejected": "扫码被拒绝",
   "Scanned at": "扫码时间",
   "Scheduled departure time is invalid.": "计划发车时间无效。",
-  "Select one or more real .xlsx unloading files. Uploads are sent to the API and duplicate SHA-256 responses are shown per file.":
-    "选择一个或多个真实 .xlsx 拆柜文件。上传会发送到 API，并按文件显示重复 SHA-256 响应。",
+  "Select one or more real .xlsx or .xls unloading files. Uploads are sent to the API and duplicate SHA-256 responses are shown per file.":
+    "选择一个或多个真实 .xlsx 或 .xls 拆柜文件。上传会发送到 API，并按文件显示重复 SHA-256 响应。",
   "Select open load job": "选择打开的装车任务",
   "Selected files will appear here with upload progress and API results.":
     "选中的文件会在这里显示上传进度和 API 结果。",
@@ -749,8 +750,8 @@ export const zhMessages = {
   "The container detail could not be loaded.": "无法加载柜子详情。",
   "The container list could not be loaded.": "无法加载柜子列表。",
   "The file could not be uploaded.": "文件无法上传。",
-  "This file is larger than the 50 MB application upload limit. Choose a smaller .xlsx file.":
-    "该文件超过应用的 50 MB 上传限制。请选择较小的 .xlsx 文件。",
+  "This file is larger than the 50 MB application upload limit. Choose a smaller .xlsx or .xls file.":
+    "该文件超过应用的 50 MB 上传限制。请选择较小的 .xlsx 或 .xls 文件。",
   "File uploads must be started from a browser session.":
     "文件上传必须从浏览器会话启动。",
   "The import could not be deleted.": "导入无法删除。",
@@ -834,8 +835,8 @@ export const zhMessages = {
   Up: "在线",
   Upload: "上传",
   "Upload a file": "上传文件",
-  "Upload a real .xlsx unloading list to create the first import record. Once the API stores it, it will appear here after refresh.":
-    "上传真实 .xlsx 拆柜清单以创建第一条导入记录。API 保存后，刷新即可在这里看到。",
+  "Upload a real .xlsx or .xls unloading list to create the first import record. Once the API stores it, it will appear here after refresh.":
+    "上传真实 .xlsx 或 .xls 拆柜清单以创建第一条导入记录。API 保存后，刷新即可在这里看到。",
   "Upload and parse a real unloading list, or create a manual unloading report when the customer workbook is unsupported.":
     "上传并解析真实拆柜清单；如果客户清单不受支持，可创建手工拆柜报告。",
   "Upload another file": "上传另一个文件",
@@ -1463,9 +1464,10 @@ export const zhMessages = {
     "要从当前历史记录中删除导入“{filename}”吗？这会永久删除原始上传文件和所有关联的生成存储文件。该操作仍会记录审计日志。",
   "A file with this SHA-256 already exists.": "具有相同 SHA-256 的文件已存在。",
   "Parser issue details are unavailable.": "解析器问题明细不可用。",
-  "Select at least one .xlsx file before uploading.":
-    "请至少选择一个 .xlsx 文件后再上传。",
-  "There are no valid .xlsx files to upload.": "没有可上传的有效 .xlsx 文件。",
+  "Select at least one .xlsx or .xls file before uploading.":
+    "请至少选择一个 .xlsx 或 .xls 文件后再上传。",
+  "There are no valid .xlsx or .xls files to upload.":
+    "没有可上传的有效 .xlsx 或 .xls 文件。",
   Parsing: "解析中",
   Progress: "进度",
   "SHA-256": "SHA-256",
@@ -1492,6 +1494,12 @@ export const zhMessages = {
     "地址目的仓缺少运单号。",
   "i18n.parserIssue.noDestinationPlans": "未检测到目的仓计划。",
   "i18n.parserIssue.nonDetailRowSkipped": "已跳过一条非明细行。",
+  "i18n.parserIssue.summaryRowTotalMismatch": "sheet 底部合计行与明细之和不一致。该行未导入，请与客户核对合计。",
+  "i18n.parserIssue.containerNoFilenameMismatch": "文件名中的柜号与表内柜号不一致，已使用表内柜号。",
+  "i18n.parserIssue.containerNoSuffixUnknown": "柜号末尾有无法识别的字母，已按原样保留，请核对。",
+  "i18n.parserIssue.referenceMultipleInCell": "一个单元格中有多个 Ref#，已按原样保留。",
+  "i18n.parserIssue.mappingSheetHeaderMismatch": "有 sheet 的表头与第一个 sheet 不一致，未导入任何数据。",
+  "i18n.parserIssue.mappingContainerConflict": "各 sheet 的柜号不一致，未导入任何数据。",
   "i18n.parserIssue.referenceMissing": "亚马逊仓明细缺少 Ref#。",
   "i18n.parserIssue.summaryRowSkipped": "已跳过一条汇总行。",
   "i18n.parserIssue.unparseableRowSkipped": "已跳过一条无法解析的行。",
@@ -1499,9 +1507,34 @@ export const zhMessages = {
   "i18n.parserIssue.weightInvalid": "重量不是数字。",
   "i18n.parserIssue.weightMissing": "亚马逊仓明细缺少重量。",
   "i18n.parserIssue.workbookReadFailed": "无法解析原始客户工作簿。",
+  "The file content does not match its extension. Upload the original .xlsx or .xls workbook without renaming it.":
+    "文件内容与扩展名不一致。请上传未改过扩展名的原始 .xlsx 或 .xls 工作簿。",
+  "Password-protected workbooks cannot be imported. Remove the password and upload again.":
+    "无法导入有密码保护的工作簿。请先取消密码再上传。",
+  "Workbooks that contain macros cannot be imported. Save a copy without macros and upload it.":
+    "无法导入含宏的工作簿。请另存一份不含宏的文件后再上传。",
+  "The selected file is empty.":
+    "所选文件是空文件。",
+  "Download original file":
+    "下载原始文件",
+  "i18n.parserIssue.xlsCellError":
+    "某个 .xls 单元格是错误值（如 #N/A），已按空值读取。",
+  "i18n.parserIssue.workbookFileRejected":
+    "工作簿文件被拒绝：内容与扩展名不一致，或文件已加密、含宏或为空。",
+  "i18n.parserIssue.xlsConversionLimit":
+    "该 .xls 工作簿过大或读取超时。",
   "i18n.parserIssue.zeroVolumeWithCartons":
     "体积为 0 但箱数大于 0；托盘计算已按 0.01 CBM 处理。",
   "i18n.containers.count": "{count} 个柜子",
+  "i18n.containers.consolidated.badge": "拼柜",
+  "i18n.containers.consolidated.tooltip": "柜号后带 B：该柜部分货物已在美国卸下，其余货物由 53 尺柜运来并与其他货物拼在一起。系统柜号不带 B。",
+  "i18n.containers.consolidated.source.filename": "来自文件名",
+  "i18n.containers.consolidated.source.content": "来自表内柜号",
+  "i18n.containers.consolidated.source.legacyContainerNo": "来自历史柜号",
+  "i18n.containers.consolidated.filterLabel": "拼柜",
+  "i18n.containers.consolidated.filterAll": "全部柜子",
+  "i18n.containers.consolidated.filterOnly": "仅拼柜",
+  "i18n.containers.consolidated.filterExclude": "非拼柜",
   "i18n.containers.created": "已创建 {containerNo}。",
   "i18n.containers.destinationNumber": "目的仓 {number}",
   "i18n.containers.detailLoadError": "无法加载柜子 {id}。",
@@ -2080,6 +2113,13 @@ export const zhMessages = {
   "i18n.parserLearning.manualLinkUnavailable": "无法打开关联教学案例",
   "i18n.parserLearning.field.containerNo": "柜号来源",
   "i18n.parserLearning.field.destinationCode": "目的仓",
+  "i18n.parserLearning.allSheets": "读取全部可见 sheet",
+  "i18n.parserLearning.allSheetsHelp": "所有可见 sheet 的表头和柜号必须与当前 sheet 一致，各 sheet 的明细合并为一个柜。",
+  "i18n.parserLearning.skipUnlabeledTotal": "跳过只有数字的合计行",
+  "i18n.parserLearning.skipUnlabeledTotalHelp": "只有箱数、重量、体积的行，如果等于上面明细之和，就跳过。最后一行对不上时也跳过，并给出警告。",
+  "i18n.parserLearning.field.fbaShipmentId": "FBA 号 (Shipment ID)",
+  "i18n.parserLearning.field.referenceNo": "参考号 (Ref#)",
+  "i18n.parserLearning.field.weightKg": "重量 (kg)",
   "i18n.parserLearning.field.cartons": "箱数 / 件数",
   "i18n.parserLearning.field.volumeCbm": "体积",
   "i18n.parserLearning.field.waybillNo": "运单 / 参考号",
@@ -2129,6 +2169,8 @@ export const zhMessages = {
     "已保留的源工作簿不可用，请返回导入并联系管理员。",
   "i18n.parserLearning.code.workbookReadFailed":
     "无法检查已保留工作簿，原始文件不会被修改。",
+  "i18n.parserLearning.code.xlsCellError":
+    "某个 .xls 单元格是错误值（如 #N/A），这里按空值显示，请核对原始单元格。",
   "i18n.parserLearning.code.workbookUnsupported":
     "此工作簿类型无法检查，请继续使用关联手工报告。",
   "i18n.parserLearning.code.inspectionLimit":

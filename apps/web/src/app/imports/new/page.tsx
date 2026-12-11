@@ -17,7 +17,7 @@ export default async function NewImportPage() {
         </h1>
         <p className="mt-3 max-w-3xl text-sm leading-6 text-zinc-600">
           {t(
-            "Select one or more real .xlsx unloading files. Uploads are sent to the API and duplicate SHA-256 responses are shown per file.",
+            "Select one or more real .xlsx or .xls unloading files. Uploads are sent to the API and duplicate SHA-256 responses are shown per file.",
           )}
         </p>
       </section>

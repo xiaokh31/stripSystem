@@ -1,3 +1,5 @@
+import type { MessageKey } from "@/lib/i18n/catalog";
+
 export const CONTAINER_INDEX_SORT_FIELDS = [
   "createdAt",
   "containerNo",
@@ -13,12 +15,18 @@ export type ContainerIndexSortDirection =
 export interface ContainerIndexFilters {
   containerNo?: string;
   code?: string;
+  /** FILE-UPLOAD-03: "true" = consolidated only, "false" = not consolidated. */
+  consolidated?: ContainerConsolidatedFilter;
   direction: ContainerIndexSortDirection;
   from?: "dashboard";
   lifecycleStatus?: string;
   review?: string;
   sort: ContainerIndexSortField;
 }
+
+export const CONTAINER_CONSOLIDATED_FILTERS = ["true", "false"] as const;
+export type ContainerConsolidatedFilter =
+  (typeof CONTAINER_CONSOLIDATED_FILTERS)[number];
 
 export type ContainerIndexSearchParams = Record<
   string,
@@ -50,9 +58,15 @@ export function normalizeContainerIndexFilters(
       ? ("dashboard" as const)
       : undefined;
   const code = firstSearchValue(searchParams.code);
+  const consolidated = firstSearchValue(searchParams.consolidated);
 
   return {
     ...(containerNo ? { containerNo } : {}),
+    ...(CONTAINER_CONSOLIDATED_FILTERS.includes(
+      (consolidated ?? "") as ContainerConsolidatedFilter,
+    )
+      ? { consolidated: consolidated as ContainerConsolidatedFilter }
+      : {}),
     ...(from && code ? { code, from } : {}),
     ...(CONTAINER_LIFECYCLE_FILTERS.includes(
       (lifecycleStatus ?? "") as (typeof CONTAINER_LIFECYCLE_FILTERS)[number],
@@ -76,6 +90,7 @@ export function containerIndexHref(filters: ContainerIndexFilters): string {
     params.set("lifecycleStatus", filters.lifecycleStatus);
   }
   if (filters.review) params.set("review", filters.review);
+  if (filters.consolidated) params.set("consolidated", filters.consolidated);
   if (filters.from && filters.code) {
     params.set("from", filters.from);
     params.set("code", filters.code);
@@ -133,3 +148,36 @@ function firstSearchValue(
 ): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
+
+/**
+ * FILE-UPLOAD-03: badge text and tooltip key for a consolidated container.
+ * Returns null for a container that is not consolidated. Calculations
+ * (pallets, wages, pay classification) never depend on this flag.
+ */
+export function containerConsolidationBadge(
+  isConsolidated: boolean | null | undefined,
+  source: string | null | undefined,
+): { labelKey: MessageKey; titleKey: MessageKey; sourceKey: MessageKey | null } | null {
+  if (!isConsolidated) return null;
+  return {
+    labelKey: "i18n.containers.consolidated.badge",
+    titleKey: "i18n.containers.consolidated.tooltip",
+    sourceKey:
+      source === "filename"
+        ? "i18n.containers.consolidated.source.filename"
+        : source === "content"
+          ? "i18n.containers.consolidated.source.content"
+          : source === "legacy_container_no"
+            ? "i18n.containers.consolidated.source.legacyContainerNo"
+            : null,
+  };
+}
+
+export const CONTAINER_CONSOLIDATED_FILTER_OPTIONS: ReadonlyArray<{
+  value: "" | ContainerConsolidatedFilter;
+  labelKey: MessageKey;
+}> = [
+  { value: "", labelKey: "i18n.containers.consolidated.filterAll" },
+  { value: "true", labelKey: "i18n.containers.consolidated.filterOnly" },
+  { value: "false", labelKey: "i18n.containers.consolidated.filterExclude" },
+];

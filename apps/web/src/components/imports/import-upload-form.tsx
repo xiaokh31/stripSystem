@@ -59,12 +59,12 @@ export function ImportUploadForm() {
     }
 
     if (items.length === 0) {
-      setFormError(t("Select at least one .xlsx file before uploading."));
+      setFormError(t("Select at least one .xlsx or .xls file before uploading."));
       return;
     }
 
     if (validCount === 0) {
-      setFormError(t("There are no valid .xlsx files to upload."));
+      setFormError(t("There are no valid .xlsx or .xls files to upload."));
       return;
     }
 
@@ -144,7 +144,7 @@ export function ImportUploadForm() {
             {t("Excel files")}
           </label>
           <input
-            accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
             className="mt-3 block w-full border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-950 file:mr-3 file:border-0 file:bg-zinc-100 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-zinc-950 hover:file:bg-zinc-200"
             disabled={uploading}
             id="import-files"
@@ -155,7 +155,7 @@ export function ImportUploadForm() {
           />
           <p className="mt-2 text-xs leading-5 text-zinc-500">
             {t(
-              "Only .xlsx files are accepted. Selecting files stages them locally; click upload to send them to the real import API.",
+              "Only .xlsx or .xls files are accepted. Selecting files stages them locally; click upload to send them to the real import API.",
             )}
           </p>
 
@@ -413,16 +413,25 @@ function ResultCell({
   return <span className="text-xs text-zinc-500">{t("Waiting")}</span>;
 }
 
+const uploadSizeLimitMessage: MessageKey =
+  "This file is larger than the 50 MB application upload limit. Choose a smaller .xlsx or .xls file.";
+const uploadTypeMessage: MessageKey = "Only .xlsx or .xls files can be uploaded.";
+
 const uploadFailureMessageKeys: Record<string, MessageKey> = {
   API_NETWORK_ERROR: "The file could not be uploaded.",
   DUPLICATE_IMPORT: "A file with this SHA-256 already exists.",
-  HTTP_413:
-    "This file is larger than the 50 MB application upload limit. Choose a smaller .xlsx file.",
-  INVALID_FILE_TYPE: "Only .xlsx files can be uploaded.",
-  PAYLOAD_TOO_LARGE:
-    "This file is larger than the 50 MB application upload limit. Choose a smaller .xlsx file.",
-  UPLOAD_FILE_TOO_LARGE:
-    "This file is larger than the 50 MB application upload limit. Choose a smaller .xlsx file.",
+  EMPTY_IMPORT_FILE: "The selected file is empty.",
+  HTTP_413: uploadSizeLimitMessage,
+  IMPORT_FILE_CONTENT_MISMATCH:
+    "The file content does not match its extension. Upload the original .xlsx or .xls workbook without renaming it.",
+  IMPORT_FILE_ENCRYPTED:
+    "Password-protected workbooks cannot be imported. Remove the password and upload again.",
+  IMPORT_FILE_MACRO_NOT_ALLOWED:
+    "Workbooks that contain macros cannot be imported. Save a copy without macros and upload it.",
+  INVALID_FILE_TYPE: uploadTypeMessage,
+  INVALID_IMPORT_FILE_TYPE: uploadTypeMessage,
+  PAYLOAD_TOO_LARGE: uploadSizeLimitMessage,
+  UPLOAD_FILE_TOO_LARGE: uploadSizeLimitMessage,
   UPLOAD_FAILED: "The file could not be uploaded.",
   UPLOAD_UNAVAILABLE: "File uploads must be started from a browser session.",
 };

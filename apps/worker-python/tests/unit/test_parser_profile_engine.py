@@ -193,15 +193,24 @@ def test_inspection_reports_stable_limit_and_missing_formula_cache_codes(
     assert formula.cachedValueType is None
 
 
-def test_inspection_rejects_legacy_xls_with_structured_code(tmp_path: Path) -> None:
-    path = tmp_path / "legacy.xls"
-    path.write_bytes(b"not-an-ooxml-workbook")
+def test_inspection_rejects_unsupported_types_with_structured_code(tmp_path: Path) -> None:
+    # FILE-UPLOAD-02: .xls is supported (BIFF8 bytes only); other types are not.
+    path = tmp_path / "plan.csv"
+    path.write_bytes(b"a,b\n1,2\n")
 
     with pytest.raises(WorkbookInspectionError) as exc_info:
         inspect_workbook(path)
 
     assert [(issue.code, issue.path) for issue in exc_info.value.issues] == [
         ("WORKBOOK_TYPE_UNSUPPORTED", "workbook")
+    ]
+
+    fake_xls = tmp_path / "legacy.xls"
+    fake_xls.write_bytes(b"not-a-biff8-workbook")
+    with pytest.raises(WorkbookInspectionError) as fake_info:
+        inspect_workbook(fake_xls)
+    assert [(issue.code, issue.path) for issue in fake_info.value.issues] == [
+        ("IMPORT_FILE_CONTENT_MISMATCH", "workbook")
     ]
 
 
@@ -1078,6 +1087,8 @@ def test_stable_code_and_operation_registries_cover_worker_contract() -> None:
         "unit_conversion",
         "skip_blank",
         "skip_summary",
+        # FILE-UPLOAD-03, mapping contract v2 only.
+        "skip_unlabeled_total",
         "include",
         "exclude",
         "stop",

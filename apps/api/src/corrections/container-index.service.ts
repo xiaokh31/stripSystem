@@ -15,6 +15,7 @@ import { PrismaService } from '../prisma/prisma.service';
 interface ContainerIndexRow {
   containerId: string;
   containerNo: string;
+  isConsolidated: boolean;
   storedStatus: string;
   createdAt: Date | string;
   totalPallets: number;
@@ -42,10 +43,13 @@ export class ContainerIndexService {
     const searchPattern = normalizedSearch
       ? `%${escapeSqlLikePattern(normalizedSearch)}%`
       : '';
+    const consolidated =
+      query.consolidated === undefined ? null : query.consolidated === 'true';
     const rows = await this.prisma.$queryRaw<ContainerIndexRow[]>`
       SELECT
         c."id" AS "containerId",
         c."container_no" AS "containerNo",
+        c."is_consolidated" AS "isConsolidated",
         c."status"::text AS "storedStatus",
         c."created_at" AS "createdAt",
         COUNT(p."id")::int AS "totalPallets",
@@ -87,7 +91,8 @@ export class ContainerIndexService {
       LEFT JOIN "container_destinations" AS d ON d."container_id" = c."id"
       LEFT JOIN "pallets" AS p ON p."container_destination_id" = d."id"
       WHERE (${normalizedSearch.length === 0} OR LOWER(c."container_no") LIKE ${searchPattern} ESCAPE '\\')
-      GROUP BY c."id", c."container_no", c."status", c."created_at"
+        AND (${consolidated === null} OR c."is_consolidated" = ${consolidated ?? false})
+      GROUP BY c."id", c."container_no", c."is_consolidated", c."status", c."created_at"
     `;
 
     const items = rows
@@ -109,6 +114,7 @@ export class ContainerIndexService {
       cancelledPallets: Number(row.cancelledPallets),
       containerId: row.containerId,
       containerNo: row.containerNo,
+      isConsolidated: Boolean(row.isConsolidated),
       createdAt: new Date(row.createdAt).toISOString(),
       loadedPallets,
       remainingPallets: Number(row.remainingPallets),

@@ -7,6 +7,7 @@ import {
   deleteImportFile,
   generateContainerLabels,
   generateContainerReport,
+  getImportOriginalDownloadUrl,
   listCorrections,
   listImportFiles,
   updateContainer,
@@ -408,4 +409,11 @@ test("correction history API client sends container filters", async () => {
     "http://api.local/api/corrections?containerId=container+1&limit=100&offset=0&targetType=CONTAINER_DESTINATION",
   ]);
   assert.deepEqual(result, { items: [], limit: 100, offset: 0 });
+});
+
+test("original import download goes through the authenticated web proxy (FILE-UPLOAD-02)", () => {
+  assert.equal(
+    getImportOriginalDownloadUrl("import 1", "/api"),
+    "/imports/import%201/original/download",
+  );
 });

@@ -579,6 +579,8 @@ describe('ImportsService', () => {
         palletLengthM: '1.0',
         palletWidthM: '1.2',
       }),
+      // FILE-UPLOAD-03: the container rule reads the original upload name.
+      record.originalFilename,
     );
     expect(result.importFile).toMatchObject({
       id: record.id,

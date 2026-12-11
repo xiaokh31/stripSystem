@@ -107,7 +107,10 @@ def run_batch(
     task_records: list[TaskReportRecord] = []
     file_results: list[BatchFileResult] = []
 
-    for source_path in sorted(input_dir.glob("*.xlsx")):
+    source_paths = sorted(
+        path for path in input_dir.iterdir() if path.suffix.lower() in {".xlsx", ".xls"}
+    )
+    for source_path in source_paths:
         file_result, task_record = _process_file(
             source_path=source_path,
             registry=registry,
@@ -229,11 +232,15 @@ def _process_file(
         return _file_result(source_path, sha256, task_record, parsed_json_path), task_record
 
 
-def _parse_detected_file(path: Path, detection: DetectionResult) -> Any:
+def _parse_detected_file(
+    path: Path, detection: DetectionResult, original_filename: str | None = None
+) -> Any:
+    # FILE-UPLOAD-03: the container rule reads the user's original file name; the
+    # API stores uploads under a storage name, so it passes the original one in.
     if detection.format_type == FormatType.UNLOADING_PLAN_CN:
-        return parse_unloading_plan_cn(path)
+        return parse_unloading_plan_cn(path, original_filename)
     if detection.format_type == FormatType.BESTAR_RECEIVING:
-        return parse_bestar_receiving(path)
+        return parse_bestar_receiving(path, original_filename)
     raise ValueError(f"Unsupported detected format: {detection.format_type}")
 
 

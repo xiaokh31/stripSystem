@@ -273,6 +273,12 @@ const issueMessagesByCode: Record<string, MessageKey> = {
   OVERSIZE_PIECE_COUNT_REQUIRED:
     "i18n.containers.warning.oversizePieceCountRequired",
   REFERENCE_MISSING: "i18n.parserIssue.referenceMissing",
+  SUMMARY_ROW_TOTAL_MISMATCH: "i18n.parserIssue.summaryRowTotalMismatch",
+  CONTAINER_NO_FILENAME_MISMATCH: "i18n.parserIssue.containerNoFilenameMismatch",
+  CONTAINER_NO_SUFFIX_UNKNOWN: "i18n.parserIssue.containerNoSuffixUnknown",
+  REFERENCE_MULTIPLE_IN_CELL: "i18n.parserIssue.referenceMultipleInCell",
+  MAPPING_SHEET_HEADER_MISMATCH: "i18n.parserIssue.mappingSheetHeaderMismatch",
+  MAPPING_CONTAINER_CONFLICT: "i18n.parserIssue.mappingContainerConflict",
   WEIGHT_INVALID: "i18n.parserIssue.weightInvalid",
   WEIGHT_MISSING: "i18n.parserIssue.weightMissing",
   WOODEN_CRATE_PIECE_COUNT_REQUIRED:

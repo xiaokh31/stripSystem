@@ -307,6 +307,13 @@ export const PARSER_PROFILE_CONTRACT_CODES = [
   "WORKBOOK_NOT_FOUND",
   "WORKBOOK_TYPE_UNSUPPORTED",
   "WORKBOOK_READ_FAILED",
+  "IMPORT_FILE_EMPTY",
+  "IMPORT_FILE_CONTENT_MISMATCH",
+  "IMPORT_FILE_ENCRYPTED",
+  "IMPORT_FILE_MACRO_NOT_ALLOWED",
+  "XLS_CONVERSION_LIMIT_EXCEEDED",
+  "XLS_CONVERSION_TIMEOUT",
+  "XLS_CELL_ERROR",
   "WORKBOOK_ARCHIVE_ENTRY_LIMIT_EXCEEDED",
   "WORKBOOK_ARCHIVE_ENTRY_COUNT_LIMIT_EXCEEDED",
   "WORKBOOK_ARCHIVE_TOTAL_SIZE_LIMIT_EXCEEDED",
@@ -341,6 +348,13 @@ export const PARSER_PROFILE_CONTRACT_CODES = [
   "MAPPING_DIVISOR_ZERO",
   "MAPPING_CANONICAL_FIELD_UNKNOWN",
   "MAPPING_CONTAINER_CONSTANT_FORBIDDEN",
+  "MAPPING_CONTAINER_CELL_REQUIRED",
+  "MAPPING_CONTAINER_CONFLICT",
+  "MAPPING_SHEET_HEADER_MISMATCH",
+  "SUMMARY_ROW_TOTAL_MISMATCH",
+  "CONTAINER_NO_FILENAME_MISMATCH",
+  "CONTAINER_NO_SUFFIX_UNKNOWN",
+  "REFERENCE_MULTIPLE_IN_CELL",
   "MAPPING_SHEET_SELECTOR_INVALID",
   "MAPPING_SHEET_NOT_FOUND",
   "MAPPING_SHEET_LIMIT_EXCEEDED",
@@ -369,6 +383,63 @@ export type ParserProfileContractCode =
   (typeof PARSER_PROFILE_CONTRACT_CODES)[number];
 
 const parserProfileContractCodeLabels = parserProfileCodeCatalog({
+  // FILE-UPLOAD-03: multi-sheet mapping, unlabeled totals, container marker.
+  MAPPING_CONTAINER_CELL_REQUIRED: {
+    en: "Multi-sheet mappings read the container number from a fixed cell",
+    "zh-CN": "多 sheet 映射必须从固定单元格读取柜号",
+  },
+  MAPPING_CONTAINER_CONFLICT: {
+    en: "The sheets show different container numbers",
+    "zh-CN": "各 sheet 的柜号不一致",
+  },
+  MAPPING_SHEET_HEADER_MISMATCH: {
+    en: "A sheet's header does not match the mapping",
+    "zh-CN": "有 sheet 的表头与映射不一致",
+  },
+  SUMMARY_ROW_TOTAL_MISMATCH: {
+    en: "The sheet total does not equal the sum of its rows",
+    "zh-CN": "sheet 合计行与明细之和不一致",
+  },
+  CONTAINER_NO_FILENAME_MISMATCH: {
+    en: "The file name shows a different container number",
+    "zh-CN": "文件名中的柜号与表内柜号不一致",
+  },
+  CONTAINER_NO_SUFFIX_UNKNOWN: {
+    en: "The container number ends in an unknown letter",
+    "zh-CN": "柜号末尾有无法识别的字母",
+  },
+  REFERENCE_MULTIPLE_IN_CELL: {
+    en: "Several Ref# values in one cell",
+    "zh-CN": "一个单元格中有多个 Ref#",
+  },
+  IMPORT_FILE_EMPTY: {
+    en: "Workbook file is empty",
+    "zh-CN": "工作簿文件为空",
+  },
+  IMPORT_FILE_CONTENT_MISMATCH: {
+    en: "Workbook content does not match its extension",
+    "zh-CN": "工作簿内容与扩展名不一致",
+  },
+  IMPORT_FILE_ENCRYPTED: {
+    en: "Workbook is password-protected",
+    "zh-CN": "工作簿有密码保护",
+  },
+  IMPORT_FILE_MACRO_NOT_ALLOWED: {
+    en: "Workbook contains macros",
+    "zh-CN": "工作簿含宏",
+  },
+  XLS_CONVERSION_LIMIT_EXCEEDED: {
+    en: "The .xls workbook is too large to read",
+    "zh-CN": ".xls 工作簿过大，无法读取",
+  },
+  XLS_CONVERSION_TIMEOUT: {
+    en: "Reading the .xls workbook took too long",
+    "zh-CN": "读取 .xls 工作簿超时",
+  },
+  XLS_CELL_ERROR: {
+    en: "An .xls cell holds an error value and was read as empty",
+    "zh-CN": ".xls 单元格是错误值，已按空值读取",
+  },
   IMPORT_USED_BY_PARSER_LEARNING: {
     en: "Import is used by parser learning",
     "zh-CN": "导入文件正用于解析学习",

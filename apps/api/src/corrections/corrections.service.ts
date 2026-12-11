@@ -78,6 +78,8 @@ interface ContainerRecord {
   status: string;
   payClassification?: string | null;
   payTrailerNumber?: string | null;
+  isConsolidated?: boolean;
+  consolidatedSource?: string | null;
   payContainerLinks?: Array<{
     id: string;
     payContainerId: string;
@@ -1648,6 +1650,8 @@ export class CorrectionsService {
       id: record.id,
       importFileId: record.importFileId,
       containerNo: record.containerNo,
+      isConsolidated: record.isConsolidated ?? false,
+      consolidatedSource: record.consolidatedSource ?? null,
       dockNo: record.dockNo,
       company: record.company,
       sourceFormat: record.sourceFormat ?? 'UNKNOWN',

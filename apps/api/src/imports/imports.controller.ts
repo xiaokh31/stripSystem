@@ -7,6 +7,7 @@ import {
   Param,
   Post,
   Query,
+  StreamableFile,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
@@ -26,7 +27,10 @@ import { CurrentUser, RequirePermissions } from '../auth/auth.decorators';
 import type { AuthenticatedUser } from '../auth/auth-user';
 import { ROUTE_PERMISSIONS } from '../auth/route-permissions';
 import { AsyncJobType } from '../generated/prisma/enums';
-import { UTF8_MULTIPART_FILE_OPTIONS } from '../common/upload-filename';
+import {
+  contentDispositionAttachment,
+  UTF8_MULTIPART_FILE_OPTIONS,
+} from '../common/upload-filename';
 
 @Controller('imports')
 export class ImportsController {
@@ -37,9 +41,7 @@ export class ImportsController {
 
   @Post()
   @RequirePermissions(...ROUTE_PERMISSIONS.imports.upload)
-  @UseInterceptors(
-    FileInterceptor('file', UTF8_MULTIPART_FILE_OPTIONS),
-  )
+  @UseInterceptors(FileInterceptor('file', UTF8_MULTIPART_FILE_OPTIONS))
   upload(
     @UploadedFile() file: Express.Multer.File | undefined,
     @CurrentUser() actor: AuthenticatedUser,
@@ -47,7 +49,7 @@ export class ImportsController {
     if (!file) {
       throw new BadRequestException({
         code: 'IMPORT_FILE_REQUIRED',
-        message: 'An .xlsx file must be uploaded in the file field.',
+        message: 'A .xlsx or .xls file must be uploaded in the file field.',
         details: {},
       });
     }
@@ -67,6 +69,17 @@ export class ImportsController {
   @RequirePermissions(...ROUTE_PERMISSIONS.imports.getById)
   getById(@Param('id') id: string): Promise<ImportFileResponseDto> {
     return this.importsService.getById(id);
+  }
+
+  @Get(':id/original')
+  @RequirePermissions(...ROUTE_PERMISSIONS.imports.downloadOriginal)
+  async downloadOriginal(@Param('id') id: string): Promise<StreamableFile> {
+    const download = await this.importsService.downloadOriginal(id);
+    return new StreamableFile(download.buffer, {
+      type: download.contentType,
+      disposition: contentDispositionAttachment(download.filename),
+      length: download.buffer.length,
+    });
   }
 
   @Delete(':id')

@@ -7,7 +7,32 @@ export const PARSER_CANONICAL_FIELDS = [
   "deliveryMethod",
   "note",
   "packageType",
+  // AMZ-POD shipment columns, mappable through profiles (FILE-UPLOAD-03).
+  "fbaShipmentId",
+  "referenceNo",
+  "weightKg",
 ] as const;
+
+export const PARSER_MAPPING_SCHEMA_VERSION_V1 = "parser-profile-mapping-v1";
+/** FILE-UPLOAD-03: every visible sheet with the same header is one container. */
+export const PARSER_MAPPING_SCHEMA_VERSION_V2 = "parser-profile-mapping-v2";
+
+/** Mapped columns that identify a detail row (a total row leaves them empty). */
+const UNLABELED_TOTAL_IDENTITY_FIELDS = [
+  "destinationCode",
+  "waybillNo",
+  "poNumber",
+  "deliveryMethod",
+  "fbaShipmentId",
+  "referenceNo",
+] as const satisfies readonly ParserCanonicalField[];
+
+/** Numeric columns a bottom total row sums up. */
+const UNLABELED_TOTAL_SUM_FIELDS = [
+  "cartons",
+  "weightKg",
+  "volumeCbm",
+] as const satisfies readonly ParserCanonicalField[];
 
 export type ParserCanonicalField = (typeof PARSER_CANONICAL_FIELDS)[number];
 
@@ -52,6 +77,8 @@ export interface PredicateDraft {
 }
 
 export interface ParserLearningDraft {
+  /** FILE-UPLOAD-03: read every visible sheet (mapping contract v2). */
+  allSheets: boolean;
   containerCell: string;
   dataEndRow: string;
   dataStartRow: number;
@@ -65,6 +92,8 @@ export interface ParserLearningDraft {
   sheetName: string;
   skipBlank: boolean;
   skipSummary: boolean;
+  /** v2 only: skip a numbers-only total row and reconcile it with the rows above. */
+  skipUnlabeledTotal: boolean;
   stopHeader: string;
   stopValue: string;
 }
@@ -163,13 +192,16 @@ export interface ParserPreviewRow {
   cartons?: number | null;
   deliveryMethod?: string | null;
   destinationCode?: string | null;
+  fbaShipmentId?: string | null;
   note?: string | null;
   packageType?: string | null;
   poNumber?: string | null;
   provenance?: Record<string, ParserFieldProvenance>;
+  referenceNo?: string | null;
   rowNumber: number;
   volumeCbm?: number | null;
   waybillNo?: string | null;
+  weightKg?: number | string | null;
 }
 
 export interface ParserFieldProvenance {
@@ -308,6 +340,7 @@ export function createDraftFromInspection(
   }
 
   return {
+    allSheets: false,
     containerCell: "",
     dataEndRow: suggestedRange ? String(suggestedRange.endRow) : "",
     dataStartRow:
@@ -325,6 +358,7 @@ export function createDraftFromInspection(
     sheetName: firstSheet?.name ?? "",
     skipBlank: true,
     skipSummary: false,
+    skipUnlabeledTotal: false,
     stopHeader: "",
     stopValue: "",
   };
@@ -377,8 +411,15 @@ export function restoreDraftDefinition(
   const exclude = predicates.find((item) => item?.op === "exclude");
   const stop = predicates.find((item) => item?.op === "stop");
 
+  const sheets = asRecord(mapping.sheets);
+  const allSheets =
+    mapping.schemaVersion === PARSER_MAPPING_SCHEMA_VERSION_V2 &&
+    sheets?.mode === "all_visible";
+  const namedSheets = Array.isArray(sheets?.names) ? sheets.names : [];
+
   return {
     ...fallback,
+    allSheets,
     containerCell:
       typeof containerSource?.cell === "string" ? containerSource.cell : "",
     dataEndRow:
@@ -405,9 +446,16 @@ export function restoreDraftDefinition(
         ? dataRange.maxRows
         : fallback.maxRows,
     sheetName:
-      typeof sheet?.name === "string" ? sheet.name : fallback.sheetName,
+      typeof sheet?.name === "string"
+        ? sheet.name
+        : typeof namedSheets[0] === "string"
+          ? namedSheets[0]
+          : fallback.sheetName,
     skipBlank: predicates.some((item) => item?.op === "skip_blank"),
     skipSummary: predicates.some((item) => item?.op === "skip_summary"),
+    skipUnlabeledTotal:
+      allSheets &&
+      predicates.some((item) => item?.op === "skip_unlabeled_total"),
     stopHeader: sourceHeader(stop),
     stopValue: predicateValue(stop),
   };
@@ -459,6 +507,10 @@ export function serializeParserDraft(
       whenPresent: [requiredHeaders[0]],
     });
   }
+  if (draft.allSheets && draft.skipUnlabeledTotal) {
+    const predicate = unlabeledTotalPredicate(draft);
+    if (predicate) rowPredicates.push(predicate);
+  }
   appendPredicate(rowPredicates, "include", draft.includePredicate);
   appendPredicate(rowPredicates, "exclude", draft.excludePredicate);
   if (draft.stopHeader && draft.stopValue.trim()) {
@@ -470,7 +522,10 @@ export function serializeParserDraft(
     });
   }
 
-  const dataEndRow = optionalPositiveInteger(draft.dataEndRow);
+  // Sheets differ in length; an all-sheets mapping reads each one to its end.
+  const dataEndRow = draft.allSheets
+    ? null
+    : optionalPositiveInteger(draft.dataEndRow);
   const container = draft.containerCell
     ? {
         scope: "workbook",
@@ -481,10 +536,14 @@ export function serializeParserDraft(
 
   return {
     mappingDefinition: {
-      schemaVersion: "parser-profile-mapping-v1",
+      schemaVersion: draft.allSheets
+        ? PARSER_MAPPING_SCHEMA_VERSION_V2
+        : PARSER_MAPPING_SCHEMA_VERSION_V1,
       profileVersion: `learning-${caseId}`,
       formatType: draft.formatType,
-      sheet: { name: draft.sheetName },
+      ...(draft.allSheets
+        ? { sheets: { mode: "all_visible" } }
+        : { sheet: { name: draft.sheetName } }),
       header: { row: draft.headerRow, rowCount: draft.headerRowCount },
       dataRange: {
         startRow: draft.dataStartRow,
@@ -525,6 +584,20 @@ export function serializeParserDraft(
         : {}),
     },
   };
+}
+
+function unlabeledTotalPredicate(
+  draft: ParserLearningDraft,
+): Record<string, unknown> | null {
+  const headersOf = (fields: readonly ParserCanonicalField[]) => [
+    ...new Set(fields.map((field) => draft.fields[field].header).filter(Boolean)),
+  ];
+  const identityHeaders = headersOf(UNLABELED_TOTAL_IDENTITY_FIELDS);
+  const totalHeaders = headersOf(UNLABELED_TOTAL_SUM_FIELDS).filter(
+    (header) => !identityHeaders.includes(header),
+  );
+  if (identityHeaders.length === 0 || totalHeaders.length === 0) return null;
+  return { op: "skip_unlabeled_total", identityHeaders, totalHeaders };
 }
 
 export function validateParserDraft(draft: ParserLearningDraft): string[] {

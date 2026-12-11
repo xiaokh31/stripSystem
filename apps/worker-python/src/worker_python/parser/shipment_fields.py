@@ -27,6 +27,7 @@ FBA_MULTIPLE_IN_CELL = "FBA_MULTIPLE_IN_CELL"
 FBA_TEXT_TRIMMED = "FBA_TEXT_TRIMMED"
 FBA_FORMAT_INVALID = "FBA_FORMAT_INVALID"
 REFERENCE_MISSING = "REFERENCE_MISSING"
+REFERENCE_MULTIPLE_IN_CELL = "REFERENCE_MULTIPLE_IN_CELL"
 WEIGHT_MISSING = "WEIGHT_MISSING"
 WEIGHT_INVALID = "WEIGHT_INVALID"
 SHIPMENT_WARNING_CODES = frozenset(
@@ -36,6 +37,7 @@ SHIPMENT_WARNING_CODES = frozenset(
         FBA_TEXT_TRIMMED,
         FBA_FORMAT_INVALID,
         REFERENCE_MISSING,
+        REFERENCE_MULTIPLE_IN_CELL,
         WEIGHT_MISSING,
         WEIGHT_INVALID,
     }
@@ -48,6 +50,11 @@ PLACEHOLDER_VALUES = frozenset({"", "/", "-", "无"})
 # (YEG2, YYC4, YVR4, YHM1 ...), sometimes with a country prefix (CA-YYC4).
 # Private address, courier (UPS, PUR, PA/DL-1) and free-text rows never match.
 _FULFILLMENT_CENTER_PATTERN = re.compile(r"^(?:CA-)?[A-Z]{3}[0-9]$")
+# FILE-UPLOAD-03 (real .xls sample): a Ref# "to be supplied later" (PO后补) is a
+# placeholder, so the reference is missing. Several values in one cell ("1,2")
+# are kept as written and flagged for the office.
+_REFERENCE_PENDING_PATTERN = re.compile(r"后补")
+_REFERENCE_SEPARATOR_PATTERN = re.compile(r"[,，、;；]")
 _FBA_TOKEN_PATTERN = re.compile(r"(?<![0-9A-Z])FBA[0-9A-Z]+")
 _FBA_EXACT_PATTERN = re.compile(r"FBA[0-9A-Z]+")
 
@@ -103,7 +110,17 @@ def normalize_fba_shipment_id(value: Any) -> FbaNormalization:
 def normalize_reference_no(value: Any) -> str | None:
     if is_placeholder(value):
         return None
-    return str(value).strip()
+    text = str(value).strip()
+    if _REFERENCE_PENDING_PATTERN.search(text):
+        return None
+    return text
+
+
+def is_multiple_reference(reference_no: str | None) -> bool:
+    if reference_no is None:
+        return False
+    parts = [part for part in _REFERENCE_SEPARATOR_PATTERN.split(reference_no) if part.strip()]
+    return len(parts) > 1
 
 
 def shipment_field_issues(
@@ -131,6 +148,8 @@ def shipment_field_issues(
             issues.append(ShipmentFieldIssue(fba.issue_code, FIELD_FBA_SHIPMENT_ID))
     if is_fc_row and reference_declared and reference_no is None:
         issues.append(ShipmentFieldIssue(REFERENCE_MISSING, FIELD_REFERENCE_NO))
+    if reference_declared and is_multiple_reference(reference_no):
+        issues.append(ShipmentFieldIssue(REFERENCE_MULTIPLE_IN_CELL, FIELD_REFERENCE_NO))
     if weight_declared and weight_invalid:
         issues.append(ShipmentFieldIssue(WEIGHT_INVALID, FIELD_WEIGHT_KG))
     elif is_fc_row and weight_declared and weight_kg is None:

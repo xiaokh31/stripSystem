@@ -152,3 +152,12 @@ The office's manual pallet count for one container on one POD, used when one
 container's goods for one Fulfillment Center ship in several batches. It does
 not change final pallets, inventory or pallet status.
 _Avoid_: Manual pallets, inventory adjustment
+
+**Consolidated Container**:
+A container whose goods were partly unloaded in the US, with the rest carried to
+Canada by 53-foot trailer and consolidated with other cargo. The office marks it
+by appending `B` to the container number in the file name (for example
+`ECMU6316061B`). The `B` is only a marker: the container number stored in this
+system is the 11-character number without `B`, and the consolidated flag is
+stored separately.
+_Avoid_: Different container, container revision, second import, pay classification

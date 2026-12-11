@@ -149,7 +149,7 @@ function ImportHistory({
         </h2>
         <p className="mt-2 max-w-2xl leading-6">
           {t(
-            "Upload a real .xlsx unloading list to create the first import record. Once the API stores it, it will appear here after refresh.",
+            "Upload a real .xlsx or .xls unloading list to create the first import record. Once the API stores it, it will appear here after refresh.",
           )}
         </p>
         <Link

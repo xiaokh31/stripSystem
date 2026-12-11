@@ -58,6 +58,7 @@ import {
   ParserProfileWorkerService,
 } from './parser-profile-worker.service';
 import { projectCanonicalFilename } from '../common/upload-filename';
+import { importFilenameExtension } from '../common/workbook-file-format';
 
 const learningCaseInclude = {
   sourceImport: {
@@ -570,7 +571,7 @@ export class ParserLearningCasesService {
         originalFilename: record.sourceImport
           ? projectCanonicalFilename(
               record.sourceImport.originalFilename,
-              '.xlsx',
+              importFilenameExtension(record.sourceImport.originalFilename),
             ).originalFilename
           : null,
         fileSha256: record.sourceFileSha256,
@@ -672,6 +673,7 @@ export class ParserLearningCasesService {
       sourcePath,
       draft.mappingDefinition,
       replayInputHash,
+      record.sourceImport?.originalFilename,
     );
     await this.assertRevisionStillCurrent(id, dto.revision);
     this.assertExecutionSourceSha(record, executed);
@@ -1098,6 +1100,7 @@ export class ParserLearningCasesService {
         sourcePath,
         draft.mappingDefinition,
         replayInputHash,
+        record.sourceImport?.originalFilename,
       );
       this.assertExecutionSourceSha(record, execution);
       const diff = this.buildReplayDiff(execution, manualSnapshot);
@@ -2482,7 +2485,7 @@ export class ParserLearningCasesService {
             id: record.sourceImport.id,
             originalFilename: projectCanonicalFilename(
               record.sourceImport.originalFilename,
-              '.xlsx',
+              importFilenameExtension(record.sourceImport.originalFilename),
             ).originalFilename,
             format: record.sourceImport.format,
             parseStatus: record.sourceImport.parseStatus,

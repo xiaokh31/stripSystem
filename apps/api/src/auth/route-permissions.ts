@@ -5,6 +5,7 @@ export const ROUTE_PERMISSIONS = {
     upload: [PERMISSIONS.imports.create],
     list: [PERMISSIONS.imports.read],
     getById: [PERMISSIONS.imports.read],
+    downloadOriginal: [PERMISSIONS.imports.read],
     parse: [PERMISSIONS.imports.parse],
     delete: [PERMISSIONS.imports.delete],
     getParseResult: [PERMISSIONS.imports.read],

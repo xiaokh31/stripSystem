@@ -9,11 +9,15 @@ from pathlib import Path
 from typing import Any
 
 import regex as bounded_regex  # type: ignore[import-untyped]
-from openpyxl import load_workbook  # type: ignore[import-untyped]
 from openpyxl.utils import get_column_letter  # type: ignore[import-untyped]
 
 from worker_python.imports import compute_sha256
 from worker_python.pallets.rules import detect_package_type_from_values
+from worker_python.parser.container_identity import (
+    ContainerIdentity,
+    find_container_token,
+    resolve_container_identity,
+)
 from worker_python.parser.shipment_fields import (
     FIELD_FBA_SHIPMENT_ID,
     FIELD_REFERENCE_NO,
@@ -23,12 +27,9 @@ from worker_python.parser.shipment_fields import (
     normalize_reference_no,
     shipment_field_issues,
 )
-from worker_python.parser.workbook_warnings import (
-    ignore_openpyxl_conditional_formatting_warning,
-)
+from worker_python.parser.workbook_source import open_source_workbook
 from worker_python.parser_profiles.contracts import (
     FINGERPRINT_ALGORITHM_VERSION,
-    MAPPING_SCHEMA_VERSION,
     BlankOperation,
     CaseOperation,
     CoalesceOperation,
@@ -57,7 +58,11 @@ from worker_python.parser_profiles.contracts import (
     TrimOperation,
     UnitConversionOperation,
     SkipSummaryPredicate,
+    SkipUnlabeledTotalPredicate,
+    AnyMappingDefinition,
+    MappingDefinitionV2,
     WorkbookInspectionError,
+    validate_mapping_definition,
     json_value,
 )
 from worker_python.parser_profiles.inspection import inspect_workbook
@@ -68,7 +73,6 @@ MIN_VOLUME_CBM = 0.01
 MAX_REGEX_INPUT_LENGTH = 10_000
 MAX_REGEX_OPERATIONS = 1_000
 MAX_REGEX_TOTAL_SECONDS = 2.0
-CONTAINER_NUMBER_PATTERN = re.compile(r"\b[A-Z]{4}\d{7}[A-Z]?\b")
 
 
 class RegexBudgetExceeded(RuntimeError):
@@ -94,18 +98,32 @@ class RegexExecutionBudget:
 
 def execute_mapping(
     path: Path,
-    definition: MappingDefinition | dict[str, Any],
+    definition: AnyMappingDefinition | dict[str, Any],
     *,
     replay_input_hash: str,
     limits: InspectionLimits | None = None,
+    original_filename: str | None = None,
 ) -> ProfileParseResult:
-    parsed_definition = (
+    """Run a validated mapping. ``original_filename`` is the user's upload name;
+    the container rule reads it instead of the storage name (FILE-UPLOAD-03)."""
+
+    resolved_definition = (
         definition
-        if isinstance(definition, MappingDefinition)
-        else MappingDefinition.validate_definition(definition)
+        if isinstance(definition, MappingDefinition | MappingDefinitionV2)
+        else validate_mapping_definition(definition)
     )
     path = Path(path)
     limits = limits or InspectionLimits()
+    filename = original_filename or path.name
+    if isinstance(resolved_definition, MappingDefinitionV2):
+        return _execute_mapping_v2(
+            path,
+            resolved_definition,
+            replay_input_hash=replay_input_hash,
+            limits=limits,
+            filename=filename,
+        )
+    parsed_definition = resolved_definition
     errors: list[ContractIssue] = []
     warnings: list[ContractIssue] = []
     regex_budget = RegexExecutionBudget(
@@ -124,19 +142,13 @@ def execute_mapping(
         )
 
     try:
-        with ignore_openpyxl_conditional_formatting_warning():
-            workbook = load_workbook(
-                path,
-                read_only=True,
-                data_only=True,
-                keep_links=False,
-            )
-            formula_workbook = load_workbook(
-                path,
-                read_only=True,
-                data_only=False,
-                keep_links=False,
-            )
+        # .xls (FILE-UPLOAD-02) has one normalized workbook for both views.
+        workbook = open_source_workbook(
+            path, read_only=True, data_only=True, keep_links=False
+        ).workbook
+        formula_workbook = open_source_workbook(
+            path, read_only=True, data_only=False, keep_links=False
+        ).workbook
     except Exception:
         return _empty_result(
             parsed_definition,
@@ -252,23 +264,10 @@ def execute_mapping(
             workbook_provenance[field_name] = provenance
             metadata_values[field_name] = _optional_text(value)
 
-        if container_no is None:
-            filename_match = CONTAINER_NUMBER_PATTERN.search(path.name.upper())
-            if filename_match:
-                container_no = filename_match.group(0)
-                workbook_provenance["containerNo"] = FieldProvenance(
-                    field="containerNo",
-                    sourceRefs=(
-                        SourceReference(
-                            sheet="<filename>",
-                            row=None,
-                            column=None,
-                            cell=None,
-                            rawValue=path.name,
-                        ),
-                    ),
-                    transformChain=("filename_container_fallback",),
-                )
+        identity = _container_identity(
+            container_no, filename, workbook_provenance, warnings
+        )
+        container_no = identity.containerNo
 
         if container_no is None:
             errors.append(
@@ -327,114 +326,20 @@ def execute_mapping(
                     params={"observed": required_cells, "limit": limits.maxCells},
                 ),
             )
-        cached_rows = worksheet.iter_rows(
-            min_row=parsed_definition.dataRange.startRow,
-            max_row=iteration_end,
-            values_only=True,
+        lines = _map_rows(
+            parsed_definition,
+            worksheet=worksheet,
+            formula_worksheet=formula_worksheet,
+            sheet_name=sheet_name,
+            headers=headers,
+            columns=columns,
+            required_headers=required_headers,
+            start_row=parsed_definition.dataRange.startRow,
+            end_row=iteration_end,
+            regex_budget=regex_budget,
+            errors=errors,
+            warnings=warnings,
         )
-        formula_rows = formula_worksheet.iter_rows(
-            min_row=parsed_definition.dataRange.startRow,
-            max_row=iteration_end,
-            values_only=False,
-        )
-        for row_number, (row, formula_row) in enumerate(
-            zip(cached_rows, formula_rows, strict=True),
-            start=parsed_definition.dataRange.startRow,
-        ):
-            raw_json = _raw_json(headers, row)
-            errors.extend(
-                _row_formula_issues(
-                    required_headers,
-                    row_number=row_number,
-                    columns=columns,
-                    row_values=row,
-                    formula_cells=formula_row,
-                    sheet_name=sheet_name,
-                )
-            )
-            if all(value in (None, "") for value in raw_json.values()):
-                continue
-            action, predicate_issues = _predicate_action(
-                parsed_definition,
-                raw_json,
-                row_number=row_number,
-                columns=columns,
-                worksheet=worksheet,
-                formula_worksheet=formula_worksheet,
-                sheet_name=sheet_name,
-                row_values=row,
-                formula_cells=formula_row,
-                regex_budget=regex_budget,
-            )
-            errors.extend(predicate_issues)
-            if action == "stop":
-                break
-            if action == "skip":
-                continue
-
-            values: dict[str, Any] = {}
-            provenance_by_field: dict[str, FieldProvenance] = {}
-            row_errors: list[ContractIssue] = []
-            for field_name, field_mapping in parsed_definition.fields.items():
-                value, provenance, field_issues = _map_field(
-                    field_name,
-                    field_mapping,
-                    worksheet=worksheet,
-                    formula_worksheet=formula_worksheet,
-                    row_number=row_number,
-                    columns=columns,
-                    sheet_name=sheet_name,
-                    row_values=row,
-                    formula_cells=formula_row,
-                    regex_budget=regex_budget,
-                )
-                values[field_name] = value
-                provenance_by_field[field_name] = provenance
-                row_errors.extend(field_issues)
-            errors.extend(row_errors)
-
-            values = _canonicalize_values(values, raw_json)
-            row_warnings = _canonical_warnings(
-                values, row_number, parsed_definition.formatType
-            )
-            warnings.extend(row_warnings)
-            if values.get("volumeCbm") == 0 and _as_int(values.get("cartons")) not in (
-                None,
-                0,
-            ):
-                values["volumeCbm"] = MIN_VOLUME_CBM
-
-            if not _has_detail_signal(values):
-                continue
-            shipment_values = _shipment_values(
-                values,
-                declared=set(parsed_definition.fields),
-                row_number=row_number,
-            )
-            lines.append(
-                ProfileParsedLine(
-                    rowNumber=row_number,
-                    waybillNo=_optional_text(values.get("waybillNo")),
-                    fbaNo=_optional_text(values.get("fbaNo")),
-                    poNumber=_optional_text(values.get("poNumber")),
-                    itemNo=_optional_text(values.get("itemNo")),
-                    description=_optional_text(values.get("description")),
-                    cartons=_as_int(values.get("cartons")),
-                    weight=_as_float(values.get("weight")),
-                    volumeCbm=_as_float(values.get("volumeCbm")),
-                    destinationCode=_optional_text(values.get("destinationCode")),
-                    packageType=_optional_text(values.get("packageType")),
-                    deliveryMethod=_optional_text(values.get("deliveryMethod")),
-                    note=_optional_text(values.get("note")),
-                    totalSkidCount=_as_int(values.get("totalSkidCount")),
-                    fbaShipmentId=shipment_values["fbaShipmentId"],
-                    referenceNo=shipment_values["referenceNo"],
-                    weightKg=shipment_values["weightKg"],
-                    shipmentWarnings=shipment_values["shipmentWarnings"],
-                    raw_json=raw_json,
-                    provenance=provenance_by_field,
-                )
-            )
     finally:
         workbook.close()
         formula_workbook.close()
@@ -450,6 +355,8 @@ def execute_mapping(
 
     return ProfileParseResult(
         containerNo=container_no,
+        consolidated=identity.consolidated,
+        consolidatedSource=identity.consolidatedSource,
         company=metadata_values["company"],
         poNumber=metadata_values["poNumber"],
         customer=metadata_values["customer"],
@@ -467,6 +374,621 @@ def execute_mapping(
         ),
         provenance=workbook_provenance,
     )
+
+
+def _container_identity(
+    mapped_value: str | None,
+    filename: str,
+    provenance: dict[str, FieldProvenance],
+    warnings: list[ContractIssue],
+) -> ContainerIdentity:
+    """Apply the shared container rule to a mapped value and the upload name."""
+
+    if mapped_value is not None and find_container_token(mapped_value) is None:
+        # A mapped value that is not a container number stays as mapped (v1
+        # behaviour); the file name is not consulted for it.
+        return ContainerIdentity(
+            containerNo=mapped_value,
+            containerSource="content",
+            consolidated=False,
+            consolidatedSource=None,
+            issues=(),
+        )
+    identity = resolve_container_identity(mapped_value, filename)
+    if identity.containerSource == "filename":
+        provenance["containerNo"] = FieldProvenance(
+            field="containerNo",
+            sourceRefs=(
+                SourceReference(
+                    sheet="<filename>",
+                    row=None,
+                    column=None,
+                    cell=None,
+                    rawValue=filename,
+                ),
+            ),
+            transformChain=("filename_container_fallback",),
+        )
+    warnings.extend(
+        ContractIssue(code=issue.code, path="container", field="containerNo")
+        for issue in identity.issues
+    )
+    return identity
+
+
+def _selected_sheet_names(workbook: Any, definition: MappingDefinitionV2) -> list[str] | None:
+    if definition.sheets.mode == "all_visible":
+        return [
+            name
+            for name in workbook.sheetnames
+            if getattr(workbook[name], "sheet_state", "visible") == "visible"
+        ]
+    if any(name not in workbook.sheetnames for name in definition.sheets.names):
+        return None
+    # Workbook order, so the concatenation does not depend on how names were listed.
+    return [name for name in workbook.sheetnames if name in definition.sheets.names]
+
+
+def _execute_mapping_v2(
+    path: Path,
+    definition: MappingDefinitionV2,
+    *,
+    replay_input_hash: str,
+    limits: InspectionLimits,
+    filename: str,
+) -> ProfileParseResult:
+    errors: list[ContractIssue] = []
+    warnings: list[ContractIssue] = []
+    regex_budget = RegexExecutionBudget(
+        remaining_operations=MAX_REGEX_OPERATIONS,
+        deadline=time.monotonic() + MAX_REGEX_TOTAL_SECONDS,
+    )
+
+    def fail(issue: ContractIssue) -> ProfileParseResult:
+        return _empty_result(definition, replay_input_hash, path, issue)
+
+    try:
+        inspect_workbook(path, limits=limits)
+    except WorkbookInspectionError as exc:
+        return fail(exc.issues[0])
+    try:
+        workbook = open_source_workbook(
+            path, read_only=True, data_only=True, keep_links=False
+        ).workbook
+        formula_workbook = open_source_workbook(
+            path, read_only=True, data_only=False, keep_links=False
+        ).workbook
+    except Exception:
+        return fail(ContractIssue(code="MAPPING_WORKBOOK_READ_FAILED", path="workbook"))
+
+    lines: list[ProfileParsedLine] = []
+    summary_records: list[dict[str, Any]] = []
+    sheet_row_offsets: dict[str, int] = {}
+    container_values: list[tuple[str, str]] = []
+    metadata_values: dict[str, str | None] = {
+        "company": None,
+        "poNumber": None,
+        "customer": None,
+        "clearOrderNo": None,
+    }
+    workbook_provenance: dict[str, FieldProvenance] = {}
+    required_headers = _required_column_headers(definition)
+    try:
+        sheet_names = _selected_sheet_names(workbook, definition)
+        if not sheet_names:
+            return fail(ContractIssue(code="MAPPING_SHEET_NOT_FOUND", path="sheets"))
+        if len(sheet_names) > limits.maxSheets:
+            return fail(ContractIssue(code="MAPPING_SHEET_LIMIT_EXCEEDED", path="sheets"))
+
+        reference_columns: dict[str, int] | None = None
+        row_offset = 0
+        for sheet_index, sheet_name in enumerate(sheet_names):
+            worksheet = workbook[sheet_name]
+            formula_worksheet = formula_workbook[sheet_name]
+            max_row = int(worksheet.max_row or 0)
+            max_column = int(worksheet.max_column or 0)
+            if max_column > limits.maxColumnsPerSheet:
+                return fail(
+                    ContractIssue(
+                        code="MAPPING_COLUMN_LIMIT_EXCEEDED",
+                        path="limits.maxColumnsPerSheet",
+                        params={
+                            "sheet": sheet_name,
+                            "observed": max_column,
+                            "limit": limits.maxColumnsPerSheet,
+                        },
+                    )
+                )
+            if max_row and definition.header.row > max_row:
+                return fail(
+                    ContractIssue(
+                        code="MAPPING_SHEET_HEADER_MISMATCH",
+                        path=f"sheets.{sheet_index}",
+                        params={"sheet": sheet_name, "headers": []},
+                    )
+                )
+            headers, columns = _headers(
+                worksheet,
+                start_row=definition.header.row,
+                row_count=definition.header.rowCount,
+            )
+            sheet_columns = {
+                header: columns.get(_normalize(header)) for header in required_headers
+            }
+            if reference_columns is None:
+                missing = sorted(
+                    header for header, column in sheet_columns.items() if column is None
+                )
+                if missing:
+                    errors.extend(
+                        ContractIssue(
+                            code="MAPPING_SOURCE_COLUMN_NOT_FOUND",
+                            path="fields",
+                            rawValue=header,
+                        )
+                        for header in missing
+                    )
+                reference_columns = {
+                    header: column
+                    for header, column in sheet_columns.items()
+                    if column is not None
+                }
+            else:
+                differing = sorted(
+                    header
+                    for header, column in sheet_columns.items()
+                    if column != reference_columns.get(header)
+                )
+                if differing:
+                    # Every sheet must share the mapped header; never skip a sheet.
+                    return fail(
+                        ContractIssue(
+                            code="MAPPING_SHEET_HEADER_MISMATCH",
+                            path=f"sheets.{sheet_index}",
+                            params={"sheet": sheet_name, "headers": differing},
+                        )
+                    )
+
+            if definition.container is not None:
+                value, provenance, field_issues = _map_field(
+                    "containerNo",
+                    definition.container,
+                    worksheet=worksheet,
+                    formula_worksheet=formula_worksheet,
+                    row_number=None,
+                    columns=columns,
+                    sheet_name=sheet_name,
+                    row_values=None,
+                    formula_cells=None,
+                    regex_budget=regex_budget,
+                )
+                errors.extend(field_issues)
+                text = _optional_text(value)
+                if text is not None:
+                    container_values.append((sheet_name, text))
+                    workbook_provenance.setdefault("containerNo", provenance)
+            if sheet_index == 0:
+                for field_name, field_mapping in definition.metadataFields.items():
+                    value, provenance, field_issues = _map_field(
+                        field_name,
+                        field_mapping,
+                        worksheet=worksheet,
+                        formula_worksheet=formula_worksheet,
+                        row_number=None,
+                        columns=columns,
+                        sheet_name=sheet_name,
+                        row_values=None,
+                        formula_cells=None,
+                        regex_budget=regex_budget,
+                    )
+                    errors.extend(field_issues)
+                    workbook_provenance[field_name] = provenance
+                    metadata_values[field_name] = _optional_text(value)
+
+            max_end = definition.dataRange.startRow + definition.dataRange.maxRows - 1
+            if definition.dataRange.endRow is not None:
+                max_end = min(max_end, definition.dataRange.endRow)
+            if max_row > max_end and definition.dataRange.endRow is None:
+                warnings.append(
+                    ContractIssue(
+                        code="MAPPING_ROW_LIMIT_EXCEEDED",
+                        path="dataRange.maxRows",
+                        params={
+                            "sheet": sheet_name,
+                            "observed": max_row,
+                            "limitEndRow": max_end,
+                        },
+                    )
+                )
+            iteration_end = min(max_end, max_row) if max_row else max_end
+            iteration_count = max(iteration_end - definition.dataRange.startRow + 1, 0)
+            if iteration_count > limits.maxRowsPerSheet:
+                return fail(
+                    ContractIssue(
+                        code="MAPPING_ROW_BUDGET_EXCEEDED",
+                        path="limits.maxRowsPerSheet",
+                        params={
+                            "sheet": sheet_name,
+                            "observed": iteration_count,
+                            "limit": limits.maxRowsPerSheet,
+                        },
+                    )
+                )
+            if iteration_count * max_column > limits.maxCells:
+                return fail(
+                    ContractIssue(
+                        code="MAPPING_CELL_LIMIT_EXCEEDED",
+                        path="limits.maxCells",
+                        params={
+                            "sheet": sheet_name,
+                            "observed": iteration_count * max_column,
+                            "limit": limits.maxCells,
+                        },
+                    )
+                )
+
+            sheet_row_offsets[sheet_name] = row_offset
+            lines.extend(
+                _map_rows(
+                    definition,
+                    worksheet=worksheet,
+                    formula_worksheet=formula_worksheet,
+                    sheet_name=sheet_name,
+                    headers=headers,
+                    columns=columns,
+                    required_headers=required_headers,
+                    start_row=definition.dataRange.startRow,
+                    end_row=iteration_end,
+                    regex_budget=regex_budget,
+                    errors=errors,
+                    warnings=warnings,
+                    row_offset=row_offset,
+                    summary_records=summary_records,
+                )
+            )
+            row_offset += max(max_row, iteration_end)
+    finally:
+        workbook.close()
+        formula_workbook.close()
+
+    container_text: str | None = container_values[0][1] if container_values else None
+    distinct_numbers = {
+        token.system_number if token is not None else text
+        for _, text in container_values
+        for token in (find_container_token(text),)
+    }
+    if len(distinct_numbers) > 1:
+        errors.append(
+            ContractIssue(
+                code="MAPPING_CONTAINER_CONFLICT",
+                path="container",
+                field="containerNo",
+                params={"sheets": [sheet for sheet, _ in container_values]},
+            )
+        )
+        container_text = None
+        identity = ContainerIdentity(
+            containerNo=None,
+            containerSource=None,
+            consolidated=False,
+            consolidatedSource=None,
+            issues=(),
+        )
+    else:
+        # A B on any sheet counts as a content marker for the shared rule.
+        marked = next(
+            (
+                text
+                for _, text in container_values
+                if (token := find_container_token(text)) is not None
+                and token.consolidated
+            ),
+            container_text,
+        )
+        identity = _container_identity(
+            marked, filename, workbook_provenance, warnings
+        )
+    if identity.containerNo is None:
+        errors.append(
+            ContractIssue(code="MISSING_CONTAINER_NO", path="container", field="containerNo")
+        )
+    if definition.formatType == "BESTAR_RECEIVING":
+        warnings.append(
+            ContractIssue(
+                code="NEED_MANUAL_DESTINATION",
+                path="destinationSummaries",
+                field="destinationCode",
+            )
+        )
+
+    raw_metadata = _metadata(
+        definition, path, replay_input_hash, sheet_names[0], limits
+    )
+    raw_metadata.update(
+        {
+            "sourceSheets": list(sheet_names),
+            "sheetRowOffsets": sheet_row_offsets,
+            "summaryRows": summary_records,
+        }
+    )
+    return ProfileParseResult(
+        containerNo=identity.containerNo,
+        consolidated=identity.consolidated,
+        consolidatedSource=identity.consolidatedSource,
+        company=metadata_values["company"],
+        poNumber=metadata_values["poNumber"],
+        customer=metadata_values["customer"],
+        clearOrderNo=metadata_values["clearOrderNo"],
+        formatType=definition.formatType,
+        confidence=1.0 if not errors else 0.0,
+        lines=tuple(lines),
+        destinationSummaries=_destination_summaries(
+            lines, definition.groupBy, definition.formatType
+        ),
+        warnings=tuple(_deduplicate_issues(warnings)),
+        errors=tuple(_deduplicate_issues(errors)),
+        rawMetadata=raw_metadata,
+        provenance=workbook_provenance,
+    )
+
+
+def _map_rows(
+    definition: AnyMappingDefinition,
+    *,
+    worksheet: Any,
+    formula_worksheet: Any,
+    sheet_name: str,
+    headers: tuple[str, ...],
+    columns: dict[str, int],
+    required_headers: set[str],
+    start_row: int,
+    end_row: int,
+    regex_budget: RegexExecutionBudget,
+    errors: list[ContractIssue],
+    warnings: list[ContractIssue],
+    row_offset: int = 0,
+    summary_records: list[dict[str, Any]] | None = None,
+) -> list[ProfileParsedLine]:
+    """Map the data rows of one sheet.
+
+    ``row_offset`` keeps line numbers unique when several sheets are
+    concatenated (v2); the real sheet row stays in the field provenance.
+    """
+
+    lines: list[ProfileParsedLine] = []
+    total_predicate = next(
+        (
+            predicate
+            for predicate in definition.rowPredicates
+            if isinstance(predicate, SkipUnlabeledTotalPredicate)
+        ),
+        None,
+    )
+    rows = list(
+        zip(
+            worksheet.iter_rows(min_row=start_row, max_row=end_row, values_only=True),
+            formula_worksheet.iter_rows(
+                min_row=start_row, max_row=end_row, values_only=False
+            ),
+            strict=True,
+        )
+    )
+    last_non_empty_row = max(
+        (
+            row_number
+            for row_number, (row, _) in enumerate(rows, start=start_row)
+            if any(value not in (None, "") for value in row)
+        ),
+        default=None,
+    )
+    detail_totals: dict[str, Decimal] = {}
+    for row_number, (row, formula_row) in enumerate(rows, start=start_row):
+        raw_json = _raw_json(headers, row)
+        errors.extend(
+            _row_formula_issues(
+                required_headers,
+                row_number=row_number,
+                columns=columns,
+                row_values=row,
+                formula_cells=formula_row,
+                sheet_name=sheet_name,
+            )
+        )
+        if all(value in (None, "") for value in raw_json.values()):
+            continue
+        if total_predicate is not None and _is_unlabeled_total(
+            total_predicate,
+            raw_json,
+            columns=columns,
+            row_number=row_number,
+            sheet_name=sheet_name,
+            detail_totals=detail_totals,
+            is_last_row=row_number == last_non_empty_row,
+            warnings=warnings,
+            summary_records=summary_records,
+        ):
+            continue
+        action, predicate_issues = _predicate_action(
+            definition,
+            raw_json,
+            row_number=row_number,
+            columns=columns,
+            worksheet=worksheet,
+            formula_worksheet=formula_worksheet,
+            sheet_name=sheet_name,
+            row_values=row,
+            formula_cells=formula_row,
+            regex_budget=regex_budget,
+        )
+        errors.extend(predicate_issues)
+        if action == "stop":
+            break
+        if action == "skip":
+            continue
+
+        values: dict[str, Any] = {}
+        provenance_by_field: dict[str, FieldProvenance] = {}
+        row_errors: list[ContractIssue] = []
+        for field_name, field_mapping in definition.fields.items():
+            value, provenance, field_issues = _map_field(
+                field_name,
+                field_mapping,
+                worksheet=worksheet,
+                formula_worksheet=formula_worksheet,
+                row_number=row_number,
+                columns=columns,
+                sheet_name=sheet_name,
+                row_values=row,
+                formula_cells=formula_row,
+                regex_budget=regex_budget,
+            )
+            values[field_name] = value
+            provenance_by_field[field_name] = provenance
+            row_errors.extend(field_issues)
+        errors.extend(row_errors)
+
+        line_number = row_number + row_offset
+        values = _canonicalize_values(values, raw_json)
+        row_warnings = _canonical_warnings(values, line_number, definition.formatType)
+        warnings.extend(row_warnings)
+        if values.get("volumeCbm") == 0 and _as_int(values.get("cartons")) not in (
+            None,
+            0,
+        ):
+            values["volumeCbm"] = MIN_VOLUME_CBM
+
+        if not _has_detail_signal(values):
+            continue
+        if total_predicate is not None:
+            _add_detail_totals(total_predicate, raw_json, columns, detail_totals)
+        shipment_values = _shipment_values(
+            values,
+            declared=set(definition.fields),
+            row_number=line_number,
+        )
+        lines.append(
+            ProfileParsedLine(
+                rowNumber=line_number,
+                waybillNo=_optional_text(values.get("waybillNo")),
+                fbaNo=_optional_text(values.get("fbaNo")),
+                poNumber=_optional_text(values.get("poNumber")),
+                itemNo=_optional_text(values.get("itemNo")),
+                description=_optional_text(values.get("description")),
+                cartons=_as_int(values.get("cartons")),
+                weight=_as_float(values.get("weight")),
+                volumeCbm=_as_float(values.get("volumeCbm")),
+                destinationCode=_optional_text(values.get("destinationCode")),
+                packageType=_optional_text(values.get("packageType")),
+                deliveryMethod=_optional_text(values.get("deliveryMethod")),
+                note=_optional_text(values.get("note")),
+                totalSkidCount=_as_int(values.get("totalSkidCount")),
+                fbaShipmentId=shipment_values["fbaShipmentId"],
+                referenceNo=shipment_values["referenceNo"],
+                weightKg=shipment_values["weightKg"],
+                shipmentWarnings=shipment_values["shipmentWarnings"],
+                raw_json=raw_json,
+                provenance=provenance_by_field,
+            )
+        )
+    return lines
+
+
+def _numeric_cell(value: Any) -> Decimal | None:
+    if value in (None, "") or isinstance(value, bool):
+        return None
+    try:
+        return Decimal(str(value).replace(",", "").strip())
+    except InvalidOperation:
+        return None
+
+
+def _is_unlabeled_total(
+    predicate: SkipUnlabeledTotalPredicate,
+    raw_json: dict[str, Any],
+    *,
+    columns: dict[str, int],
+    row_number: int,
+    sheet_name: str,
+    detail_totals: dict[str, Decimal],
+    is_last_row: bool,
+    warnings: list[ContractIssue],
+    summary_records: list[dict[str, Any]] | None,
+) -> bool:
+    """Decide whether a numbers-only row is a sheet total and record the check."""
+
+    identity_values = [
+        raw_json.get(_raw_key(raw_json, columns, header))
+        for header in predicate.identityHeaders
+    ]
+    if any(value not in (None, "") for value in identity_values):
+        return False
+    total_keys = {
+        _raw_key(raw_json, columns, header) for header in predicate.totalHeaders
+    }
+    if any(
+        value not in (None, "")
+        for key, value in raw_json.items()
+        if key not in total_keys
+    ):
+        return False
+    row_totals = {
+        header: _numeric_cell(raw_json.get(_raw_key(raw_json, columns, header)))
+        for header in predicate.totalHeaders
+    }
+    if any(value is None for value in row_totals.values()):
+        return False
+
+    comparisons = [
+        {
+            "header": header,
+            "rowValue": float(row_value),
+            "detailSum": float(detail_totals.get(header, Decimal(0))),
+            "matched": abs(row_value - detail_totals.get(header, Decimal(0)))
+            <= predicate.tolerance,
+        }
+        for header, row_value in row_totals.items()
+        if row_value is not None
+    ]
+    matched = all(item["matched"] for item in comparisons)
+    if not matched and not is_last_row:
+        # Not a total of the rows above: keep it as a detail row.
+        return False
+    if summary_records is not None:
+        summary_records.append(
+            {
+                "sheet": sheet_name,
+                "row": row_number,
+                "matched": matched,
+                "totals": comparisons,
+            }
+        )
+    if not matched:
+        warnings.append(
+            ContractIssue(
+                code="SUMMARY_ROW_TOTAL_MISMATCH",
+                path=f"sheets.{sheet_name}",
+                row=row_number,
+                params={
+                    "sheet": sheet_name,
+                    "headers": [
+                        item["header"] for item in comparisons if not item["matched"]
+                    ],
+                },
+            )
+        )
+    return True
+
+
+def _add_detail_totals(
+    predicate: SkipUnlabeledTotalPredicate,
+    raw_json: dict[str, Any],
+    columns: dict[str, int],
+    detail_totals: dict[str, Decimal],
+) -> None:
+    for header in predicate.totalHeaders:
+        value = _numeric_cell(raw_json.get(_raw_key(raw_json, columns, header)))
+        if value is not None:
+            detail_totals[header] = detail_totals.get(header, Decimal(0)) + value
 
 
 def _sheet_name(sheet_names: list[str], definition: MappingDefinition) -> str | None:
@@ -512,7 +1034,7 @@ def _headers(
     return tuple(headers), aliases
 
 
-def _required_column_headers(definition: MappingDefinition) -> set[str]:
+def _required_column_headers(definition: AnyMappingDefinition) -> set[str]:
     headers: set[str] = set()
     mappings = list(definition.fields.values()) + list(
         definition.metadataFields.values()
@@ -529,6 +1051,9 @@ def _required_column_headers(definition: MappingDefinition) -> set[str]:
         elif isinstance(predicate, SkipSummaryPredicate):
             headers.update(predicate.whenBlank)
             headers.update(predicate.whenPresent)
+        elif isinstance(predicate, SkipUnlabeledTotalPredicate):
+            headers.update(predicate.identityHeaders)
+            headers.update(predicate.totalHeaders)
         elif isinstance(predicate.source, ColumnSource):
             headers.add(predicate.source.header)
     return headers
@@ -821,7 +1346,7 @@ def _decimal(value: Any, group_separator: str, decimal_separator: str) -> Decima
 
 
 def _predicate_action(
-    definition: MappingDefinition,
+    definition: AnyMappingDefinition,
     raw_json: dict[str, Any],
     *,
     row_number: int,
@@ -835,6 +1360,8 @@ def _predicate_action(
 ) -> tuple[str, list[ContractIssue]]:
     issues: list[ContractIssue] = []
     for predicate_index, predicate in enumerate(definition.rowPredicates):
+        if isinstance(predicate, SkipUnlabeledTotalPredicate):
+            continue  # evaluated in _map_rows before the other predicates
         if isinstance(predicate, SkipBlankPredicate):
             values = [
                 raw_json.get(_raw_key(raw_json, columns, header))
@@ -1126,7 +1653,7 @@ def _destination_summaries(
 
 
 def _metadata(
-    definition: MappingDefinition,
+    definition: AnyMappingDefinition,
     path: Path,
     replay_input_hash: str,
     sheet_name: str,
@@ -1134,7 +1661,7 @@ def _metadata(
 ) -> dict[str, Any]:
     return {
         "profileVersion": definition.profileVersion,
-        "mappingSchemaVersion": MAPPING_SCHEMA_VERSION,
+        "mappingSchemaVersion": definition.schemaVersion,
         "fingerprintVersion": FINGERPRINT_ALGORITHM_VERSION,
         "replayInputHash": replay_input_hash,
         "inputSha256": compute_sha256(path),
@@ -1146,7 +1673,7 @@ def _metadata(
 
 
 def _empty_result(
-    definition: MappingDefinition,
+    definition: AnyMappingDefinition,
     replay_input_hash: str,
     path: Path,
     issue: ContractIssue,
@@ -1165,7 +1692,7 @@ def _empty_result(
         errors=(issue,),
         rawMetadata={
             "profileVersion": definition.profileVersion,
-            "mappingSchemaVersion": MAPPING_SCHEMA_VERSION,
+            "mappingSchemaVersion": definition.schemaVersion,
             "fingerprintVersion": FINGERPRINT_ALGORITHM_VERSION,
             "replayInputHash": replay_input_hash,
             "inputSha256": compute_sha256(path) if path.is_file() else None,
