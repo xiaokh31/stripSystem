@@ -3,7 +3,7 @@
 ## 优先级与执行状态
 
 - 优先级：P1。Amazon POD 线路的收口。
-- Task-Status: OPEN
+- Task-Status: CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING
 - 前置任务：`AMZ-POD-06` DONE。
 - 本 Task 不新增功能，只做全链路回归、安全、性能和视觉门禁，并组织办公室外部验收。
   发现缺陷时只做最小修复，并在报告中记录。
@@ -66,3 +66,21 @@ scripts/healthcheck.sh
 
 自动化门禁全部通过、外部验收未完成时，状态最多为 `CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING`；
 办公室实际打印并签字后才能写为 `DONE`。
+
+## 完成记录（2026-12-11）
+
+- 终态：`CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING`。自动化门禁全部通过；办公室 US Letter 实际打印与扫码、
+  Microsoft Excel、生产主机 Warehouse List 导入与 AMZ-POD-03 回填、业务签字仍为外部验收。
+- 新增 `apps/api/test/pod-exit-gate.e2e-spec.ts`（9 例）：10 份真实样本衍生柜（只换柜号）→ 历史柜回填 →
+  1 份 10 柜 / 300 行 POD（部分勾选、托盘覆盖）→ 生成 → 打印 → revision 2 → 重打 → 作废；前后快照一致；
+  五角色 × 14 个路由矩阵；storage containment（外部路径、相对逃逸、符号链接替换）、无路径泄露、长度上限、
+  并发 idempotency 与并发编辑冲突；性能计时。
+- 扩展 `apps/web/e2e/pod-documents.spec.ts`：五角色菜单/页面/操作、无 JS 首屏单语言（无闪现）、200% 缩放、
+  布局矩阵增加 768 px（共 60 张截图逐张检查）。
+- 最小修复：`/pod/warehouses` 无权限时改为统一的 POD 403 页面（原为页内提示，无数据泄露）。
+- 实测（本地 Docker）：保存 10 柜 / 300 行 0.49–0.55 s，同步生成 PDF+Excel 7.7–8.2 s，候选每柜 23–72 ms。
+- 测试：API lint/typecheck 通过，unit 514，E2E 26 suites / 162；web lint/typecheck 通过，test 316；worker 384；
+  Playwright POD 9/9；`render-amz-pod-02-visual.sh` PASS；`verify-amz-pod-05-migration.sh` PASS；healthcheck 通过。
+  `migrate diff` 仍为 11 条旧漂移，0 条涉及 POD。
+- 手册：`docs/runbooks/warehouse-operator-manual.md` 新增 "Making An Amazon POD (制作 Amazon POD)"。
+- 报告：`docs/reports/amz-pod-07-exit-gate.md`。

@@ -1,4 +1,4 @@
-import { PodSubnav } from "@/components/pod/pod-page-chrome";
+import { PodForbidden, PodSubnav } from "@/components/pod/pod-page-chrome";
 import { WarehouseListPanel } from "@/components/pod/warehouse-list-panel";
 import {
   ApiClientError,
@@ -24,16 +24,18 @@ export default async function PodWarehouseListPage() {
   ]);
   const { t } = createTranslator(locale);
   const canRead = canReadPodWarehouses(currentUser);
+  if (!canRead) {
+    // Same 403 page as every other POD page (AMZ-POD-07 RBAC gate).
+    return <PodForbidden locale={locale} />;
+  }
 
   let initial: FulfillmentCenterListResponse | null = null;
   let loadErrorCode: string | null = null;
-  if (canRead) {
-    try {
-      initial = await listFulfillmentCenters({}, await getServerApiOptions());
-    } catch (error) {
-      loadErrorCode =
-        error instanceof ApiClientError ? error.code : "FC_LOAD_FAILED";
-    }
+  try {
+    initial = await listFulfillmentCenters({}, await getServerApiOptions());
+  } catch (error) {
+    loadErrorCode =
+      error instanceof ApiClientError ? error.code : "FC_LOAD_FAILED";
   }
 
   return (
@@ -45,7 +47,7 @@ export default async function PodWarehouseListPage() {
         active="warehouses"
         locale={locale}
         showDocuments={podDocumentAbilities(currentUser).read}
-        showWarehouses={canRead}
+        showWarehouses
       />
       <section className="border border-zinc-200 bg-white p-5 shadow-sm">
         <p className="text-sm font-semibold uppercase text-teal-700">
@@ -59,14 +61,7 @@ export default async function PodWarehouseListPage() {
         </p>
       </section>
 
-      {!canRead ? (
-        <p
-          className="border-l-4 border-amber-500 bg-amber-50 px-4 py-3 text-sm text-amber-950"
-          role="alert"
-        >
-          {t("Permission denied")}
-        </p>
-      ) : initial ? (
+      {initial ? (
         <WarehouseListPanel
           canManage={canManagePodWarehouses(currentUser)}
           initial={initial}

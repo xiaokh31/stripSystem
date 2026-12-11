@@ -8,6 +8,7 @@
 - 2026-12-10 更新：`AMZ-POD-01` DONE（shipment 字段与按行 warning，见 `docs/architecture/11-parsed-line-shipment-fields.md`）
 - 2026-12-10 更新：`AMZ-POD-02` DONE（Delivery Order 版式合同与 PDF/Excel renderer，见 `apps/worker-python/src/worker_python/pod/layout_contract.md` 和 `docs/reports/amz-pod-02-renderer-verification.md`）
 - 2026-12-10 更新：`AMZ-POD-04` DONE（Fulfillment Center Warehouse List：API+Web、RBAC `pod.warehouse.read/manage`、审计、上传→预览→确认的一次性导入；见 `docs/reports/amz-pod-04-warehouse-list-verification.md`；生产主机导入为外部步骤）
+- 2026-12-11 更新：`AMZ-POD-07` CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING（全链路、五角色 RBAC、i18n、PDF/Web 视觉、安全、10 柜/300 行性能、迁移门禁全部通过；办公室实际打印、Microsoft Excel、生产导入/回填与业务签字为外部验收；见 `docs/reports/amz-pod-07-exit-gate.md`）
 - 2026-12-11 更新：`AMZ-POD-06` DONE（POD 列表/归档、composer、生成状态、打印与重打、revision 历史、作废、RBAC 403，strict en/zh-CN；见 `docs/reports/amz-pod-06-pod-composer-web-verification.md`）
 - 2026-12-10 更新：`AMZ-POD-05` DONE（POD 文档/revision/生成/归档/打印事件/作废 API，RBAC `pod.document.*`，保存后经队列生成 PDF+Excel；见 `docs/reports/amz-pod-05-pod-document-api-verification.md`）
 - 2026-12-10 更新：`AMZ-POD-03` DONE（`ContainerLine` 新增 FBA/Ref#/重量/shipment warning 列，导入落库与幂等历史回填 CLI，见 `docs/runbooks/shipment-fields-backfill.md` 和 `docs/reports/amz-pod-03-shipment-fields-verification.md`；生产回填为外部步骤）
@@ -48,7 +49,7 @@
   FC 来自人工维护的 Warehouse List；打印时间默认 `MDT`，可以人工修改。首版输出 US Letter PDF，
   不做 `YEG2-2` 承运商版式。`POD-00` 至 `05` 已加 `Task-Status: ARCHIVED`，不得执行。
   新线路 `AMZ-POD-01` 至 `07` 按编号顺序各用一个 fresh Session 执行（`/bestar-task`）。
-  `AMZ-POD-01` 至 `AMZ-POD-05` 已于 2026-12-10 DONE，`AMZ-POD-06` 已于 2026-12-11 DONE；下一个开发 Task 是 `AMZ-POD-07`。
+  `AMZ-POD-01` 至 `AMZ-POD-05` 已于 2026-12-10 DONE，`AMZ-POD-06` 已于 2026-12-11 DONE；`AMZ-POD-07` 已于 2026-12-11 代码完成，只剩办公室外部验收与业务签字（`CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING`）。AMZ-POD 开发线路的自动化部分已全部完成。
   生产主机需在代码更新后按 `docs/runbooks/shipment-fields-backfill.md` 执行一次历史回填（外部步骤）。
 - 2026-12-10 补充决定：每个 POD revision 同时输出 PDF（正式打印件）和可编辑 Excel，Excel 由 Git 跟踪的脱敏版式
   工作簿生成，修改不回写系统（`AMZ-POD-02`、`05`、`06`）；模板中的 Warehouse List 通过有审计的

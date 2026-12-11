@@ -54,6 +54,12 @@ const warehouseUser = {
   password: "Bestar-E2E-Pod-Documents-Warehouse-123!",
   roleCodes: ["WAREHOUSE"],
 };
+const hrManagerUser = {
+  email: "e2e-pod-documents-hr@bestarcca.com",
+  name: "E2E POD Documents HR",
+  password: "Bestar-E2E-Pod-Documents-Hr-123!",
+  roleCodes: ["HR_MANAGER"],
+};
 
 interface RunContainer {
   id: string;
@@ -240,52 +246,133 @@ for (const locale of ["en", "zh-CN"] as const) {
   });
 }
 
-test("permissions hide actions and direct URLs show a 403 page", async ({ page, request }) => {
-  test.setTimeout(180_000);
+test("five roles see the POD menu, pages and actions their permissions allow (AMZ-POD-07)", async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(300_000);
   expect(voidedPod, "the flow test runs first").not.toBeNull();
   const diagnostics = attachDiagnostics(page);
   const adminToken = await loginForAccessToken(request, adminCredentials());
-  await ensureTestUser(request, adminToken, managerUser);
-  await ensureTestUser(request, adminToken, warehouseUser);
+  for (const user of [managerUser, warehouseUser, hrManagerUser]) {
+    await ensureTestUser(request, adminToken, user);
+  }
   await page.setViewportSize({ width: 1366, height: 900 });
+  const detailUrl = `/pod/${voidedPod!.id}`;
+
+  // ADMIN and OFFICE: menu, list, composer, Warehouse List and detail.
+  for (const credentials of [adminCredentials(), officeUser]) {
+    await loginWithCredentials(page, request, credentials);
+    await setCookies(page, { locale: "en", theme: "light" });
+    await page.goto("/pod");
+    await expect(page.getByRole("link", { name: "POD", exact: true })).toBeVisible();
+    await expect(page.locator('[data-pod-new="true"]')).toBeVisible();
+    await page.goto("/pod/new");
+    await expect(page.getByRole("heading", { level: 1, name: "New POD" })).toBeVisible();
+    await page.goto("/pod/warehouses");
+    await expect(page.locator('[data-pod-forbidden="403"]')).toHaveCount(0);
+    await page.goto(detailUrl);
+    await expect(page.locator("[data-pod-detail]")).toBeVisible();
+  }
 
   // WAREHOUSE_MANAGER: read + print only.
   await loginWithCredentials(page, request, managerUser);
   await setCookies(page, { locale: "en", theme: "light" });
   await page.goto("/pod");
   await expect(page.getByRole("heading", { level: 1, name: "POD list" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "POD", exact: true })).toBeVisible();
   await expect(page.locator('[data-pod-new="true"]')).toHaveCount(0);
   await page.goto("/pod/new");
   await expect(page.locator('[data-pod-forbidden="403"]')).toBeVisible();
-  await page.goto(`/pod/${voidedPod!.id}/edit`);
+  await page.goto(`${detailUrl}/edit`);
   await expect(page.locator('[data-pod-forbidden="403"]')).toBeVisible();
-  await page.goto(`/pod/${voidedPod!.id}`);
+  await page.goto(detailUrl);
   await expect(page.locator("[data-pod-detail]")).toBeVisible();
   await expect(page.locator('[data-pod-void-open="true"]')).toHaveCount(0);
   await expect(page.locator('[data-pod-edit="true"]')).toHaveCount(0);
+  await page.goto("/pod/warehouses");
+  await expect(page.locator('[data-pod-forbidden="403"]')).toHaveCount(0);
 
-  // WAREHOUSE: no POD permission at all.
-  await loginWithCredentials(page, request, warehouseUser);
-  await setCookies(page, { locale: "zh-CN", theme: "light" });
-  for (const url of ["/pod", "/pod/new", `/pod/${voidedPod!.id}`]) {
-    await page.goto(url);
-    await expect(page.locator('[data-pod-forbidden="403"]')).toBeVisible();
-    await expect(page.getByRole("heading", { level: 1, name: "权限不足" })).toBeVisible();
+  // WAREHOUSE and HR_MANAGER: no POD permission at all, in both languages.
+  for (const [user, locale] of [
+    [warehouseUser, "zh-CN"],
+    [hrManagerUser, "en"],
+  ] as const) {
+    await loginWithCredentials(page, request, user);
+    await setCookies(page, { locale, theme: "light" });
+    for (const url of ["/pod", "/pod/new", detailUrl, `${detailUrl}/edit`, "/pod/warehouses"]) {
+      await page.goto(url);
+      await expect(page.locator('[data-pod-forbidden="403"]'), url).toBeVisible();
+      await expectSingleLanguage(page, locale);
+    }
+    await expect(page.getByRole("link", { name: "POD", exact: true })).toHaveCount(0);
   }
-  await expect(page.getByRole("link", { name: "POD", exact: true })).toHaveCount(0);
   await expectNoPageError(page);
   diagnostics.expectClean();
 });
 
-test("POD pages fit 390, 1366 and 1920 px in light and dark themes", async ({ page, request }, testInfo) => {
+test("the first paint is already in the chosen language (no flash, AMZ-POD-07)", async ({ browser, request }) => {
+  test.setTimeout(180_000);
+  expect(voidedPod, "the flow test runs first").not.toBeNull();
+  // Without JavaScript the page is exactly the server render the browser paints first.
+  const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1366, height: 900 } });
+  const page = await context.newPage();
+  await loginWithCredentials(page, request, officeUser);
+  for (const locale of ["en", "zh-CN"] as const) {
+    await setCookies(page, { locale, theme: "light" });
+    for (const url of ["/pod", "/pod/new", `/pod/${voidedPod!.id}`, "/pod/warehouses"]) {
+      await page.goto(url);
+      await expect(page.locator("main")).toBeVisible();
+      await expect(page.locator("html")).toHaveAttribute("lang", locale);
+      await expectSingleLanguage(page, locale);
+    }
+  }
+  await context.close();
+});
+
+test("POD pages stay usable at 200% browser zoom (AMZ-POD-07)", async ({ browser, request }, testInfo) => {
   test.setTimeout(600_000);
+  expect(voidedPod, "the flow test runs first").not.toBeNull();
+  // A 1366 x 900 window at 200% zoom: half the CSS pixels, twice the device pixels.
+  const context = await browser.newContext({ deviceScaleFactor: 2, viewport: { width: 683, height: 450 } });
+  const page = await context.newPage();
+  const diagnostics = attachDiagnostics(page);
+  await loginWithCredentials(page, request, officeUser);
+  const [a, b] = voidedPod!.containers;
+  for (const locale of ["en", "zh-CN"] as const) {
+    for (const theme of ["light", "dark"] as const) {
+      await setCookies(page, { locale, theme });
+      const tag = `zoom200-${locale}-${theme}`;
+      await page.goto("/pod");
+      await expect(page.locator('[data-pod-list-page="true"]')).toBeVisible();
+      await expectThemed(page, theme);
+      await checkLayout(page, locale, testInfo, `list-${tag}`);
+      await page.goto(`/pod/${voidedPod!.id}`);
+      await expect(page.locator("[data-pod-detail]")).toBeVisible();
+      await checkLayout(page, locale, testInfo, `detail-${tag}`);
+      await page.goto("/pod/new");
+      await page.locator('select[name="fulfillmentCenterId"]').selectOption({ label: FC_CODE });
+      const card = await addContainer(page, a.containerNo);
+      await addContainer(page, b.containerNo);
+      await card.locator("tr[data-pod-line]").last().getByRole("checkbox").uncheck();
+      await expect(card.locator("tr[data-pod-line]").last()).toHaveAttribute("data-pod-line-selected", "false");
+      await page.locator('input[name="isaId"]').fill("8800112233");
+      await checkLayout(page, locale, testInfo, `composer-${tag}`);
+    }
+  }
+  diagnostics.expectClean();
+  await context.close();
+});
+
+test("POD pages fit 390, 768, 1366 and 1920 px in light and dark themes", async ({ page, request }, testInfo) => {
+  test.setTimeout(900_000);
   expect(voidedPod, "the flow test runs first").not.toBeNull();
   const diagnostics = attachDiagnostics(page);
   await loginWithCredentials(page, request, officeUser);
   const [a, b] = voidedPod!.containers;
   for (const locale of ["en", "zh-CN"] as const) {
     for (const theme of ["light", "dark"] as const) {
-      for (const width of [390, 1366, 1920]) {
+      for (const width of [390, 768, 1366, 1920]) {
         await setCookies(page, { locale, theme });
         await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
         const tag = `${locale}-${theme}-${width}`;

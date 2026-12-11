@@ -103,6 +103,49 @@ Do not rely on handwritten-only changes because:
 If a container or destination is manually created, confirm the final container
 number, destination code, cartons, pallets, and notes before printing labels.
 
+## Making An Amazon POD (制作 Amazon POD)
+
+Who: `ADMIN` and `OFFICE` create, edit and void PODs. `WAREHOUSE_MANAGER` can open,
+download and print them. Other roles do not see the `POD` menu.
+
+Before the first POD on a host, the office imports the Warehouse List once:
+`POD` → `Warehouse List` → `Import Warehouse List`, upload the office POD workbook,
+check the preview counts, confirm, then add any row reported as invalid by hand.
+
+A container can be added only after its unloading list was imported and parsed and
+its Unloading Completion was recorded.
+
+1. Open `POD` → `New POD`.
+2. Choose the Fulfillment Center (search by code). It locks after the first
+   container; remove all containers to change it.
+3. Type a container number and press `Add container`. Every line of that container
+   for this Fulfillment Center appears, ticked. The pallet box shows the default:
+   the container's pallets for this Fulfillment Center minus the pallets already on
+   other PODs.
+4. Untick the lines that are not on this truck. Change the pallet count, cartons,
+   Ref# or weight when the truck differs from the plan. Changed values show
+   "Source: …" and are recorded; they never change the container, inventory,
+   loading or wages.
+5. Read the warnings: FBA missing (enter it), several FBA IDs in one cell, Ref# or
+   weight missing, and "Already on POD …" (the FBA ID is on another POD that is not
+   voided; open the link to check before you save).
+6. Enter the ISA ID (digits only) and the appointment time. The printed time text
+   fills in as `MM/DD/YYYY HH:mm MDT`; edit it if needed, or press `Restore default`.
+7. Check the totals and press `Save and generate`. The POD gets its number.
+8. On the POD page wait for `Generated`, then press `Print` and print on US Letter,
+   portrait, 100% scale. If the browser cannot show the PDF, it downloads the PDF;
+   open it and print from the PDF viewer.
+9. `Download Excel` gives an editable copy for a last-minute change. Changes made in
+   Excel are **not** saved in the system; edit the POD in the system instead.
+10. To change a saved POD press `Edit`; saving creates a new revision. Older
+    revisions keep their own PDF and Excel and can be reprinted from
+    `Revision history`.
+11. A wrong POD is voided with a reason, never deleted. A voided POD stays readable
+    and no longer counts for pallet defaults or duplicate FBA warnings.
+
+If generation shows `Failed`, press `Retry generation`. If it fails again, note the
+code shown on the page and contact support.
+
 ## Label Printing Rules
 
 - Label paper size must be 150mm x 100mm.

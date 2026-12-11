@@ -4,60 +4,80 @@
 
 ## 交接元数据
 
-- Generated at: `2026-12-11T16:45:00Z`
-- Source: `claude-code /bestar-task AMZ-POD-06`
+- Generated at: `2026-12-11T18:10:00Z`
+- Source: `claude-code /bestar-task AMZ-POD-07`
 - Active route: **Route A**. The new Windows production host runs steps 0–11 (see "运维进度"); the `PUBLIC-DEPLOY-04` and
   `PUBLIC-DEPLOY-02` field gates come next on the ops side.
-- **Task `AMZ-POD-06`: `DONE`.** **Next development Task: `AMZ-POD-07`** (fresh session, `/bestar-task AMZ-POD-07`).
-  `AMZ-POD-01`…`05` are DONE and committed (`1b13cf8`). `POD-00`…`05` are ARCHIVED. OCI line unchanged (`PUBLIC-DEPLOY-10` `ON_HOLD`).
+- **Task `AMZ-POD-07`: `CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING`.** Every automated gate passed. Only the office
+  acceptance remains: a real print, Microsoft Excel, the production import and backfill, and business sign-off.
+  `AMZ-POD-01`…`06` are DONE (06 committed in `7eb1b29`). `POD-00`…`05` are ARCHIVED. The OCI line is unchanged
+  (`PUBLIC-DEPLOY-10` `ON_HOLD`).
 - Session: `not supervised`.
-- Git HEAD: `87270a2`. This session's AMZ-POD-06 changes are **uncommitted**.
+- Git HEAD: `7eb1b29`. This session's AMZ-POD-07 changes are **uncommitted**.
 
 ## 现在在做什么
 
-`AMZ-POD-06` POD Composer, Print and Archive Web is done (Web only; the API is unchanged from AMZ-POD-05).
-Report: `docs/reports/amz-pod-06-pod-composer-web-verification.md` (behaviour, decisions, tests, manual steps).
+`AMZ-POD-07` exit gate. The report is `docs/reports/amz-pod-07-exit-gate.md`. It maps every scope item to evidence and
+records the measured times.
 
-### What was implemented
+### What was done
 
-- `/pod` is now the POD list and archive. Users who have only `pod.warehouse.read` are redirected to `/pod/warehouses`.
-  The other pages are `/pod/new`, `/pod/[id]` and `/pod/[id]/edit`, plus the download route `/pod/[id]/revisions/[n]/pdf|xlsx`.
-  Every POD page shows the POD list / Warehouse List sub-navigation, and a URL opened without permission shows a 403 page.
-- The composer rules live in `apps/web/src/components/pod/pod-flow.ts` and are unit tested.
-- Print uses a hidden same-origin frame with the PDF blob. The Web CSP gained `frame-src 'self' blob:`, and that is the only
-  CSP change. When the browser has no PDF viewer, Print downloads the PDF instead.
-- There are 176 new en/zh keys. `admin-labels.ts` now has the `pod.document` resource and the `print`/`void` actions.
+- New API gate `apps/api/test/pod-exit-gate.e2e-spec.ts` (9 cases):
+  - Inputs: copies of 10 real plans with only the container number changed (`TSGU…`).
+  - Chain: a historical container is backfilled → one POD with 10 containers and 300 lines → generate → print →
+    revision 2 → reprint → void.
+  - Side effects: the before/after snapshots are equal.
+  - RBAC: a five-role × 14-route matrix.
+  - Security: storage containment, including an outside path, a relative escape and a symlink swap; no path
+    appears in any response; input length limits.
+  - Concurrency: concurrent idempotent saves and concurrent edits.
+  - Timings: save 0.5 s, generate PDF+Excel ≈ 8 s.
+- `apps/web/e2e/pod-documents.spec.ts` gained:
+  - a five-role menu/page/403 test;
+  - a JavaScript-disabled first-paint single-language test (no flash);
+  - a 200% zoom test;
+  - 768 px in the layout matrix.
+  - The run produced 60 screenshots, all reviewed.
+- Minimal fix: `apps/web/src/app/pod/warehouses/page.tsx` now returns the shared POD 403 page without
+  `pod.warehouse.read`. Before, it showed an inline alert; no data leaked.
+- Docs:
+  - the operator manual gained the section "Making An Amazon POD (制作 Amazon POD)";
+  - the report was written and whitelisted in `.gitignore`;
+  - the Task file, the Task Index and the completion report were updated.
+- Confirmed, not changed: a replay with the same idempotency key but a different body returns the original POD and
+  stores nothing new (the AMZ-POD-05 design).
 
 ### Changed files (uncommitted)
 
-- Web src:
-  - `app/pod/{page.tsx,new/,[id]/}` (new pages and route; `page.tsx` is no longer a redirect) and `app/pod/warehouses/page.tsx`
-  - `components/pod/{pod-flow.ts,pod-composer.tsx,pod-detail-panel.tsx,pod-page-chrome.tsx,pod-styles.ts}` (new)
-  - `components/layout/office-shell.tsx` and `middleware.ts`
-  - `lib/{api-client,date-time,permissions}.ts` and `lib/i18n/{admin-labels.ts,locales/en.ts,locales/zh.ts}`
-- Web tests:
-  - `tests/pod-flow.test.ts` (new), plus changes to `tests/i18n.test.ts` and `tsconfig.test.json`
-  - `e2e/pod-documents.spec.ts` (new), plus changes to `e2e/pod-warehouse-list.spec.ts` and `e2e/real-workbook-fixture.ts`
-- Infra: `infra/docker/web.Dockerfile` now copies `apps/api/src/pod-documents/pod-rules.ts` for the code-coverage unit test.
-- Docs:
-  - the report above, whitelisted in `.gitignore`
-  - the Task file (DONE), the Task Index and `docs/reports/project-completion-status.html`
-  - `HANDOFF.md`
+- `apps/api/test/pod-exit-gate.e2e-spec.ts` (new)
+- `apps/web/e2e/pod-documents.spec.ts`
+- `apps/web/src/app/pod/warehouses/page.tsx`
+- `docs/reports/amz-pod-07-exit-gate.md` (new) and `.gitignore`
+- `docs/runbooks/warehouse-operator-manual.md`
+- `prompts/tasks/AMZ-POD-07Full Stack Print Exit Gate.md`, `prompts/tasks/OPEN-FUNCTIONS-20260707Task Index.md`
+  and `docs/reports/project-completion-status.html`
+- `HANDOFF.md`
 
-### Tests actually run (Docker, rebuilt `web` and `e2e-web` images)
+### Tests actually run (Docker, rebuilt `api`, `web` and `e2e-web` images)
 
-- `web lint` exit 0; `web typecheck` exit 0; `web test` 316/316.
-- Playwright `pod-documents.spec.ts` and `pod-warehouse-list.spec.ts` (chromium): 7/7 passed.
-  - The full flow ran in both en and zh-CN.
-  - RBAC and 403 checks passed.
-  - The layout matrix produced 36 screenshots: 390, 1366 and 1920 px, light and dark, en and zh. They were reviewed, and
-    three layout fixes were made.
-  - Browser errors: 0.
-- Regression `core-pages.spec.ts`, `brand-shell.spec.ts` and `locale-switch.spec.ts`: passed. Two cases first got login `429`
-  from the rate limit and passed when rerun after the window.
-- `scripts/healthcheck.sh` passed; `git diff --check` is clean.
-- After cleanup: 0 POD rows, 0 POD files, 0 run containers or pay containers, and no synthetic FC.
-- API and worker tests were not rerun: there was no API or worker change this session.
+- API:
+  - `lint` exit 0; `typecheck` exit 0.
+  - unit 60 suites / 514 passed.
+  - `test:e2e --runInBand` 26 suites / 162 passed.
+- Web: `lint` exit 0; `typecheck` exit 0; `test` 316/316.
+- Worker: `uv run pytest` 384 passed.
+- Playwright (chromium):
+  - `pod-documents.spec.ts` + `pod-warehouse-list.spec.ts`: 9/9.
+  - Regression `brand-shell`, `core-pages` and `locale-switch`: 12/12. Two cases first got login `429` and passed
+    when rerun after the window.
+- Scripts:
+  - `scripts/render-amz-pod-02-visual.sh` PASS; the sample comparison was reviewed again.
+  - `scripts/verify-amz-pod-05-migration.sh` PASS on an empty database and on a copy of the populated one.
+  - `migrate diff` still shows the same 11 legacy drift statements; none touches POD.
+  - `scripts/healthcheck.sh` passed; `git diff --check` is clean.
+- After cleanup: 0 POD rows or files, 0 `TSGU` containers, 0 run users or pay containers, and 0 FCs.
+- A local-only E2E admin (`e2e-admin-amzpod07@…`) was created through the seed, as the owner approved for the local
+  stack. Its password is only in the session scratchpad.
 
 ## 运维进度：新 Windows 生产主机（2026-12-10，单独的 Claude Code 运维会话）
 
@@ -122,36 +142,51 @@ operator **reported**. The agent had no access to the host or to Cloudflare, so 
 
 ## 卡在哪里
 
-- Remaining implementation: `AMZ-POD-07` (`OPEN`).
-- External verification:
-  1. From AMZ-POD-04 (unchanged): on the production host, after the code update, import the Warehouse List once.
-  2. From AMZ-POD-03 (unchanged): run the shipment-field backfill (`docs/runbooks/shipment-fields-backfill.md`).
-  3. A real printer and the in-browser print dialog are covered by AMZ-POD-07. Headless E2E covers only the download fallback.
+- Remaining implementation: none for the AMZ-POD line.
+- External verification (AMZ-POD-07; the office does these; details are in the report's "External acceptance"):
+  1. Print a real-data POD on the office printer at US Letter, scan the ISA barcode, and compare it with the
+     hand-made POD. Confirm that per-page totals on multi-page PODs are acceptable.
+  2. Open the Excel export in Microsoft Excel: no repair or external-link prompt, totals recalculate, and printing
+     from Excel is acceptable.
+  3. On the production host, import the Warehouse List once (AMZ-POD-04).
+  4. On the production host, run the shipment backfill (AMZ-POD-03, `docs/runbooks/shipment-fields-backfill.md`).
+  5. Business sign-off. After that, mark AMZ-POD-07 as `DONE` in the Task file, the index and the completion report.
 - Blockers: none.
-- Known, not fixed: `migrate diff --exit-code` = 2 because of 11 pre-existing drift statements. A separate corrective Task is
-  still recommended.
+- Known, not fixed: `migrate diff --exit-code` = 2 from 11 pre-existing drift statements. A separate corrective Task is
+  still recommended; it does not exist yet.
 
 ## 下一步
 
-- Development: run `/bestar-task AMZ-POD-07` in a fresh session.
-  - Prerequisite: the `web` image is rebuilt with this diff. The owner may commit first.
+- Office/ops: run the AMZ-POD-07 external acceptance above. The production host first needs the code update that
+  contains this diff, using `scripts\update-production.cmd`.
+- Development: no OPEN development Task is queued. Candidates, both of which need a `/bestar-plan` session first:
+  - the migration-drift corrective Task;
+  - the deferred AI-assisted parsing, which the index says may be planned once the AMZ-POD line is complete.
 
 ## 不要再踩的坑
 
-- The Web CSP (`apps/web/src/middleware.ts`) allows frames only from `'self'` and `blob:`. Before this Task it had no
-  `frame-src`, so blob frames fell back to `default-src 'self'` and were blocked. Do not relax `object-src` or
-  `frame-ancestors`.
-- Headless Chromium has `navigator.pdfViewerEnabled === false`, so POD Print downloads the PDF there. E2E must expect that
-  branch.
-- The Web image only has the API sources it copies explicitly (see `web.Dockerfile`). A Web test that reads API source must
-  add a `COPY` line.
-- The i18n source guard forbids `document.body` in runtime code. Click a detached `<a download>` instead.
-- POD `POST …/print` returns 201, not 200.
-- POD E2E copies real plans and changes only the container number (`createDerivedSampleWorkbook`). Cleanup deletes POD rows,
-  `storage/pod-documents/<podId>` and the run's pay containers before `DELETE /api/imports`.
-- Back-to-back Playwright runs can hit the login rate limit (429). Wait for the window instead of changing the limit.
+- The API gate derives workbooks by replacing the container number in the XML. Four of the ten plans carry it only in
+  the file name, so each copy gets a ZIP archive comment instead. Otherwise the SHA-256 equals the original and the
+  upload can fail as `DUPLICATE_IMPORT`.
+- `api` lint (`--fix`) reformats only inside the container. Copy the file back with `docker compose cp` after linting.
+- The local database has no Fulfillment Centers. The gates create a synthetic `YYC4`/`YEG2` row and delete it.
+- About 54 old `TSPU…` containers (from July E2E runs) are in the local database. They are not POD data; leave them.
+- Back-to-back Playwright runs hit the login rate limit (429). Wait instead of changing the limit.
+- LAN access to the dev Mac (diagnosed 2026-12-11, read-only): `http://<Mac-LAN-IP>/` gets a TCP reset inside Docker
+  Desktop's port forwarder before nginx sees it, while a plain host server on the same IP answers 200. Confirmed cause:
+  `com.docker.backend.log` shows `rejected connection ... on fallback listener for loopback`; the privileged helper
+  `com.docker.vmnetd` is not installed, so port 80 is loopback-only. Fix: Docker Desktop Settings → Advanced → "Allow
+  privileged port mapping", or use a high `HTTP_PORT` such as 8088. Separately, the local API only allows the localhost
+  `CORS_ORIGINS`, so a LAN origin must be added in `.env` (the owner edits it) and `api` recreated.
+- The `test-results/amz-pod-02/png` sample rasters contain real business data. They are git-ignored; never copy them
+  into tracked files.
 - Unchanged from before:
-  - Never quote real FC codes, addresses, FBA IDs, Ref#, ISA or container numbers in tracked files.
+  - The Web CSP allows frames only from `'self'` and `blob:`.
+  - Headless Chromium downloads the PDF instead of printing it.
+  - The Web image only has the API sources that `web.Dockerfile` copies.
+  - The i18n guard forbids `document.body`.
+  - POD `POST …/print` returns 201.
+  - Never quote real FC codes, addresses, FBA IDs, Ref#, ISA or container numbers in tracked docs.
   - On the production host, the first `up` needs `--env-file .env`; never run `down -v`.
   - Do not "fix" UTC-6 back to MST.
   - After any Cloudflare Access change, check that anonymous `curl` gets a 302.
@@ -159,16 +194,17 @@ operator **reported**. The agent had no access to the host or to Cloudflare, so 
 ## 新会话启动清单
 
 1. Read `AGENTS.md` and `.codex/skills/bestar-handoff/SKILL.md` (Claude Code: `/bestar-start`).
-2. Check `git status`. Keep the uncommitted AMZ-POD-06 changes unless the owner has committed them.
-3. For development, start `AMZ-POD-07`.
+2. Check `git status`. Keep the uncommitted AMZ-POD-07 changes unless the owner has committed them.
+3. For development, no Task is queued; plan first with `/bestar-plan`.
 4. For operations, the next items are:
+   - the AMZ-POD-07 office acceptance;
    - the step-12 backup routine;
    - the `PUBLIC-DEPLOY-04` and `PUBLIC-DEPLOY-02` field gates;
-   - after a code update, the Warehouse List import and the shipment backfill.
+   - the Warehouse List import and the shipment backfill.
 
 ## 权威参考
 
-- `prompts/tasks/AMZ-POD-07Full Stack Print Exit Gate.md`, `docs/product/08-amazon-pod-delivery-order.md`
-- `docs/reports/amz-pod-06-pod-composer-web-verification.md`, `docs/reports/amz-pod-05-pod-document-api-verification.md`
+- `docs/reports/amz-pod-07-exit-gate.md`, `prompts/tasks/AMZ-POD-07Full Stack Print Exit Gate.md`
+- `docs/product/08-amazon-pod-delivery-order.md`, `docs/runbooks/warehouse-operator-manual.md`
 - `prompts/tasks/OPEN-FUNCTIONS-20260707Task Index.md`, `docs/reports/project-completion-status.html`
 - `docs/runbooks/fresh-windows-production-host.md`, `docs/runbooks/production-startup-troubleshooting.md`
