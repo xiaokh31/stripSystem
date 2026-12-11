@@ -30,17 +30,34 @@ function Invoke-NativeChecked {
     [switch]$Capture
   )
 
-  if ($Capture) {
-    $captured = @(& $FilePath @Arguments 2>&1)
-    if ($LASTEXITCODE -ne 0) {
-      Stop-ProductionUpdate $FailureCode
+  # Native success is decided by the exit code only. Windows PowerShell 5.1
+  # turns every redirected native stderr line into an ErrorRecord, and with the
+  # script-wide 'Stop' preference the first informational line (for example
+  # Prisma's "Loaded Prisma config" replayed by `docker logs`) aborted the
+  # update after the stack had already been replaced. Relax the preference only
+  # around the native call and turn captured ErrorRecords back into plain text.
+  $previousPreference = $ErrorActionPreference
+  $exitCode = 0
+  $captured = @()
+  try {
+    $ErrorActionPreference = 'Continue'
+    if ($Capture) {
+      $captured = @(& $FilePath @Arguments 2>&1 | ForEach-Object { $_.ToString() })
     }
-    return $captured
+    else {
+      & $FilePath @Arguments
+    }
+    $exitCode = $LASTEXITCODE
+  }
+  finally {
+    $ErrorActionPreference = $previousPreference
   }
 
-  & $FilePath @Arguments
-  if ($LASTEXITCODE -ne 0) {
+  if ($exitCode -ne 0) {
     Stop-ProductionUpdate $FailureCode
+  }
+  if ($Capture) {
+    return $captured
   }
 }
 
@@ -109,8 +126,18 @@ function Get-ComposeConfig {
       '--profile', 'public-tunnel',
       'config', '--format', 'json'
     )
-    $json = (& docker @arguments 2> $stderrPath | Out-String)
-    if ($LASTEXITCODE -ne 0) {
+    # Compose prints warnings on stderr; see Invoke-NativeChecked for why the
+    # preference is relaxed around the native call.
+    $previousPreference = $ErrorActionPreference
+    try {
+      $ErrorActionPreference = 'Continue'
+      $json = (& docker @arguments 2> $stderrPath | Out-String)
+      $configExitCode = $LASTEXITCODE
+    }
+    finally {
+      $ErrorActionPreference = $previousPreference
+    }
+    if ($configExitCode -ne 0) {
       Stop-ProductionUpdate 'COMPOSE_CONFIG_INVALID'
     }
     try {
@@ -305,7 +332,8 @@ try {
     'TRUSTED_PROXY_CIDRS',
     'AUTH_RATE_LIMIT_FAIL_CLOSED',
     'JWT_SECRET',
-    'CLOUDFLARE_TUNNEL_TOKEN_FILE'
+    'CLOUDFLARE_TUNNEL_TOKEN_FILE',
+    'LAN_BROWSER_ORIGINS'
   )
   foreach ($key in $requiredKeys) {
     if (-not $envValues.ContainsKey($key) -or [string]::IsNullOrWhiteSpace($envValues[$key])) {
@@ -332,6 +360,13 @@ try {
     $envValues['CORS_ORIGINS'] -ne $envValues['PUBLIC_BASE_URL']
   ) {
     Stop-ProductionUpdate 'PUBLIC_ORIGIN_INVALID'
+  }
+  # In public mode nginx listens only on the LAN address and on loopback 8080
+  # for the Tunnel, so http://localhost/ no longer answers. The post-update
+  # healthcheck must use the approved exact LAN browser origin instead.
+  $lanHealthOrigin = ($envValues['LAN_BROWSER_ORIGINS'].Split(',')[0]).Trim().TrimEnd('/')
+  if ($lanHealthOrigin -notmatch '^http://[^/*\s,]+$') {
+    Stop-ProductionUpdate 'LAN_BROWSER_ORIGIN_INVALID'
   }
   foreach ($ignoredPath in @('.env', '.secrets/cloudflare-tunnel-token')) {
     & git check-ignore -q -- $ignoredPath
@@ -514,11 +549,31 @@ try {
     -Arguments @('--profile', 'public-tunnel', 'exec', '-T', 'api', 'pnpm', '--filter', 'api', 'prisma', 'migrate', 'status') `
     -FailureCode 'PRISMA_MIGRATION_STATUS_FAILED'
 
-  Write-UpdateStep 'running full local healthcheck'
-  Invoke-NativeChecked `
-    -FilePath $gitBash `
-    -Arguments @('scripts/healthcheck.sh') `
-    -FailureCode 'HEALTHCHECK_FAILED'
+  Write-UpdateStep "running full local healthcheck via the LAN origin"
+  $previousApiHealthUrl = $env:API_HEALTH_URL
+  $previousWebUrl = $env:WEB_URL
+  try {
+    $env:API_HEALTH_URL = "$lanHealthOrigin/api/health"
+    $env:WEB_URL = "$lanHealthOrigin/"
+    Invoke-NativeChecked `
+      -FilePath $gitBash `
+      -Arguments @('scripts/healthcheck.sh') `
+      -FailureCode 'HEALTHCHECK_FAILED'
+  }
+  finally {
+    if ($null -eq $previousApiHealthUrl) {
+      Remove-Item Env:API_HEALTH_URL -ErrorAction SilentlyContinue
+    }
+    else {
+      $env:API_HEALTH_URL = $previousApiHealthUrl
+    }
+    if ($null -eq $previousWebUrl) {
+      Remove-Item Env:WEB_URL -ErrorAction SilentlyContinue
+    }
+    else {
+      $env:WEB_URL = $previousWebUrl
+    }
+  }
 
   Write-UpdateStep 'probing the Tunnel origin network'
   Invoke-BestarCompose `

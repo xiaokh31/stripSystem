@@ -70,7 +70,7 @@
 - `git diff --check` → clean.
 - Cleanup check afterwards: 0 POD rows, 0 POD files and 0 leftover queue keys. The real `storage/` was untouched.
 
-## 运维进度：新 Windows 生产主机（2026-12-10，单独的 Claude Code 运维会话，未改任何代码）
+## 运维进度：新 Windows 生产主机（2026-12-10，单独的 Claude Code 运维会话）
 
 The operator ran the runbook on the host, and this session guided them step by step. Everything below is what the
 operator **reported**. The agent had no access to the host or to Cloudflare, so none of it is agent-verified evidence.
@@ -93,7 +93,32 @@ operator **reported**. The agent had no access to the host or to Cloudflare, so 
   - The repo is at `C:\bestar\stripSystem` (Git Bash: `/c/bestar/stripSystem`), not the runbook's
     `C:\bestar-unloading`.
   - Backups go to `C:\bestar-backups`.
-  - The deployed Git commit was not recorded. Check it with `git log -1` on the host before the next update.
+  - The host now runs `1b13cf8`, which includes the AMZ-POD-03/04/05 migrations. `migrate status` reports
+    42 migrations, up to date.
+- First production update (`1b13cf8`), operator-reported:
+  - The new stack started and all 7 containers were healthy, but `update-production.ps1` stopped right after the
+    start. The red line was `Loaded Prisma config from prisma.config.ts.` and no `PRODUCTION_UPDATE_FAILED` code was
+    printed.
+  - Root cause: Windows PowerShell 5.1 with `$ErrorActionPreference='Stop'` turns `docker logs ... 2>&1` stderr into a
+    terminating error. A second latent bug: the healthcheck defaulted to `http://localhost/`, which public mode no
+    longer serves.
+  - The remaining gates were finished by hand and passed: no error keywords in the API logs, `migrate status`
+    (exit 0), `healthcheck.sh` with the LAN URLs, `probe`, and public `curl` = 302 (Access).
+  - Business was resumed.
+- Script fix (this session, **uncommitted**):
+  - `scripts/update-production.ps1`: `Invoke-NativeChecked` and `Get-ComposeConfig` now relax the preference only
+    around the native call, judge success by exit code alone, and turn captured stderr into text. The healthcheck
+    uses the first `LAN_BROWSER_ORIGINS` origin (new code `LAN_BROWSER_ORIGIN_INVALID`).
+  - `scripts/test-update-production-contract.ps1`: adds a behavioural check that loads the real helper from the AST,
+    feeds it a `cmd.exe` stderr line with exit 0 and then exit 3, and confirms the preference is restored.
+  - `docs/runbooks/cloudflare-named-tunnel-deployment.md` §13.2 (zh and en): adds a note on both changes.
+  - Verification so far:
+    - pwsh (Linux, `mcr.microsoft.com/powershell:lts-alpine-3.20`) parses both files with 0 errors.
+    - A behavioural run of the helper with `sh` passed: stderr was captured as text, a nonzero exit failed with the
+      code, and the preference was restored.
+  - **External gate: Windows PowerShell 5.1 on the host.** Run `test-update-production-contract.ps1`, then
+    `-ValidateOnly` and one real `-BusinessPaused` run that ends in `PRODUCTION_UPDATE:PASS`. The status of this fix
+    is `CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING`.
 - Owner question, answered: the owner asked how to disable Access or use a shared passphrase.
   - Access has no shared-password mode.
   - Recommended instead: add people's emails to the Allow policy, and let warehouse staff use the LAN URL.
@@ -103,9 +128,10 @@ operator **reported**. The agent had no access to the host or to Cloudflare, so 
 - Not done yet:
   - Step 12: the daily backup routine and an off-machine backup copy.
   - The `PUBLIC-DEPLOY-04` and `PUBLIC-DEPLOY-02` field gates (redacted evidence goes into their reports).
-  - The post-update steps from AMZ-POD-03/04: the shipment backfill and the Warehouse List import, done once the host
-    runs code that includes them.
-- Changed files in this session: `HANDOFF.md` only. Tests run: none. The commands given to the operator were checked
+  - The post-update steps from AMZ-POD-03/04: the shipment backfill and the Warehouse List import. They are **now
+    due**, because the host runs `1b13cf8`.
+- Changed files in this session: `HANDOFF.md` and the three script/runbook files listed above. The commands given to
+  the operator were checked
   against `.env.example`, `compose.local.yml`, `scripts/cloudflare-tunnel-local.sh`,
   `scripts/verify-cloudflare-tunnel-contract.sh`, `apps/api/prisma/seed.ts` and the backup scripts.
 

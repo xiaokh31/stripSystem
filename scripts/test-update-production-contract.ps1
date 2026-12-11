@@ -53,6 +53,9 @@ foreach ($requiredText in @(
     "'up', '-d', '--no-build', '--wait'",
     "'prisma', 'migrate', 'status'",
     'scripts/healthcheck.sh',
+    '$env:API_HEALTH_URL = "$lanHealthOrigin/api/health"',
+    '$env:WEB_URL = "$lanHealthOrigin/"',
+    'LAN_BROWSER_ORIGIN_INVALID',
     'tunnel-origin-probe',
     'Assert-NoRuntimeHostPort',
     'PRODUCTION_UPDATE:PASS'
@@ -79,8 +82,54 @@ Assert-Contract ($stopIndex -ge 0 -and $stopIndex -lt $upIndex) 'STOP_MUST_PRECE
 Assert-Contract ($cmdSource.Contains('update-production.ps1')) 'CMD_TARGET'
 Assert-Contract ($cmdSource.Contains('%*')) 'CMD_ARGUMENT_FORWARDING'
 
-$failureOutput = @(& powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File $updateScript 2>&1)
-Assert-Contract ($LASTEXITCODE -ne 0) 'PAUSE_GATE_EXIT'
+# Behavioural check of the native-command helper under the same strict
+# settings as the update script. On Windows PowerShell 5.1 a redirected
+# native stderr line used to abort the update even when the command exited 0.
+$scriptAst = [System.Management.Automation.Language.Parser]::ParseFile($updateScript, [ref]$null, [ref]$null)
+$helperAsts = @($scriptAst.FindAll({
+      param($node)
+      $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+      @('Stop-ProductionUpdate', 'Invoke-NativeChecked') -contains $node.Name
+    }, $true))
+Assert-Contract ($helperAsts.Count -eq 2) 'HELPER_FUNCTIONS_MISSING'
+foreach ($helperAst in $helperAsts) {
+  . ([scriptblock]::Create($helperAst.Extent.Text))
+}
+
+$stderrLine = 'contract-informational-stderr-line'
+$capturedStderr = @(Invoke-NativeChecked `
+    -FilePath 'cmd.exe' `
+    -Arguments @('/d', '/c', "echo $stderrLine 1>&2") `
+    -FailureCode 'CONTRACT_STDERR_CAPTURE' `
+    -Capture)
+Assert-Contract (($capturedStderr | Out-String).Contains($stderrLine)) 'STDERR_CAPTURE_TEXT'
+Assert-Contract (@($capturedStderr | Where-Object { $_ -isnot [string] }).Count -eq 0) 'STDERR_CAPTURE_NOT_TEXT'
+Assert-Contract ($ErrorActionPreference -eq 'Stop') 'ERROR_PREFERENCE_NOT_RESTORED'
+
+Invoke-NativeChecked `
+  -FilePath 'cmd.exe' `
+  -Arguments @('/d', '/c', "echo $stderrLine 1>&2") `
+  -FailureCode 'CONTRACT_STDERR_STREAM' 2>&1 | Out-Null
+
+$nonZeroMessage = ''
+try {
+  Invoke-NativeChecked -FilePath 'cmd.exe' -Arguments @('/d', '/c', 'exit 3') -FailureCode 'CONTRACT_EXIT' -Capture | Out-Null
+}
+catch {
+  $nonZeroMessage = $_.Exception.Message
+}
+Assert-Contract ($nonZeroMessage -eq 'PRODUCTION_UPDATE_FAILED:CONTRACT_EXIT') 'NONZERO_EXIT_NOT_FAILED'
+
+$previousPreference = $ErrorActionPreference
+try {
+  $ErrorActionPreference = 'Continue'
+  $failureOutput = @(& powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File $updateScript 2>&1 | ForEach-Object { $_.ToString() })
+  $pauseGateExitCode = $LASTEXITCODE
+}
+finally {
+  $ErrorActionPreference = $previousPreference
+}
+Assert-Contract ($pauseGateExitCode -ne 0) 'PAUSE_GATE_EXIT'
 Assert-Contract (($failureOutput | Out-String).Contains('PRODUCTION_UPDATE_FAILED:BUSINESS_NOT_PAUSED')) 'PAUSE_GATE_CODE'
 
 Write-Output 'Update production contract: PASS'

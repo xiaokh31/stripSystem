@@ -732,11 +732,18 @@ scripts\update-production.cmd -BusinessPaused
    Compose 检测到配置确实变化时才会被重建。
 8. 更新后验证七个容器 healthy、API restart count 0、PostgreSQL/Redis 无主机端口、
    API 日志无 `P1000/P3009/P3018/error`、Prisma migrations up to date、完整 healthcheck、
-   Tunnel origin probe 和公网 HTTPS 2xx/3xx。
+   Tunnel origin probe 和公网 HTTPS 2xx/3xx。完整 healthcheck 使用 `.env` 中
+   `LAN_BROWSER_ORIGINS` 的第一个 origin（公网模式下 `http://localhost/` 不再监听）。
 
 成功输出以 `PRODUCTION_UPDATE:PASS` 结尾，并打印 commit 及两份备份路径。失败输出使用
 `PRODUCTION_UPDATE_FAILED:<CODE>`，业务必须继续暂停；先检查第一项失败，不要反复重试、
 删除 volume 或盲目轮换密码。
+
+外部命令是否成功只看退出码；它们写到 stderr 的提示（例如 Prisma 的
+`Loaded Prisma config from prisma.config.ts.`）不算失败。2026-12-10 之前的脚本在
+Windows PowerShell 5.1 上会把这类提示当作致命错误，红字只显示这句提示，没有
+`PRODUCTION_UPDATE_FAILED:` 错误码，而此时新版本其实已经启动。遇到旧脚本的这种输出时，
+按 `migrate status`、带 LAN 地址的 `healthcheck.sh`、`probe` 和公网 `curl` 手工补完剩余检查。
 
 `-AllowDirtyWorktreeForValidation` 只供此脚本尚未提交时的开发测试；正式生产不得使用。
 脚本契约测试：
@@ -1606,12 +1613,21 @@ The real update enforces these gates in order:
 8. Post-update gates require seven healthy containers, API restart count 0, no
    PostgreSQL/Redis host bindings, no new `P1000/P3009/P3018/error`, current
    Prisma migrations, full healthcheck, Tunnel origin probe, and public HTTPS
-   2xx/3xx.
+   2xx/3xx. The full healthcheck uses the first origin in `LAN_BROWSER_ORIGINS`
+   from `.env`, because `http://localhost/` no longer listens in public mode.
 
 Success ends with `PRODUCTION_UPDATE:PASS` and prints the commit plus both backup
 paths. Failure uses `PRODUCTION_UPDATE_FAILED:<CODE>`; keep business operations
 paused and inspect the first failure. Do not repeatedly retry, delete volumes,
 or guess/rotate credentials.
+
+Native commands are judged by exit code only. Informational stderr lines, such
+as Prisma's `Loaded Prisma config from prisma.config.ts.`, are not failures.
+Before 2026-12-10 the script treated them as fatal on Windows PowerShell 5.1. It
+printed only that line in red, with no `PRODUCTION_UPDATE_FAILED:` code, after
+the new stack had already started. If an older script stops that way, finish the
+remaining gates by hand: `migrate status`, `healthcheck.sh` with the LAN URLs,
+`probe`, and the public `curl`.
 
 `-AllowDirtyWorktreeForValidation` exists only to test an uncommitted version of
 the script and is forbidden for normal production use. Contract test:
