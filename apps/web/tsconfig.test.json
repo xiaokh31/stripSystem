@@ -21,6 +21,7 @@
     "src/components/load-jobs/load-job-planning-flow.ts",
     "src/components/mobile/load-job-flow.ts",
     "src/components/mobile/offline-scan-queue.ts",
+    "src/components/pod/pod-flow.ts",
     "src/components/pod/warehouse-list-flow.ts",
     "src/components/reports/inventory-report-flow.ts",
     "src/components/wage/employee-attendance-review.ts",

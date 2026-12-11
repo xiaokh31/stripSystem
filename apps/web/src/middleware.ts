@@ -91,6 +91,9 @@ function securityPolicy(request: NextRequest): SecurityPolicy {
       "font-src 'self'",
       "connect-src 'self'",
       "worker-src 'self' blob:",
+      // AMZ-POD-06 print: a hidden frame shows the POD PDF bytes this page fetched
+      // (blob: of this origin) and opens the browser print dialog.
+      "frame-src 'self' blob:",
       "manifest-src 'self'",
       "object-src 'none'",
       "base-uri 'none'",

@@ -4,71 +4,60 @@
 
 ## 交接元数据
 
-- Generated at: `2026-12-10T23:45:00Z`
-- Source: `claude-code /bestar-task AMZ-POD-05`
-- Active route: **Route A**. The new Windows production host completed `fresh-windows-production-host.md` steps 0–11
-  on 2026-12-10 (see "运维进度" below). Next come the `PUBLIC-DEPLOY-04` and `PUBLIC-DEPLOY-02` field gates.
-- **Task `AMZ-POD-05`: `DONE`.** **Next development Task: `AMZ-POD-06`** (fresh session, `/bestar-task AMZ-POD-06`).
-  `AMZ-POD-01`…`04` are DONE and committed (`f866dc6`). `POD-00`…`05` are ARCHIVED. OCI line unchanged
-  (`PUBLIC-DEPLOY-10` `ON_HOLD`).
+- Generated at: `2026-12-11T16:45:00Z`
+- Source: `claude-code /bestar-task AMZ-POD-06`
+- Active route: **Route A**. The new Windows production host runs steps 0–11 (see "运维进度"); the `PUBLIC-DEPLOY-04` and
+  `PUBLIC-DEPLOY-02` field gates come next on the ops side.
+- **Task `AMZ-POD-06`: `DONE`.** **Next development Task: `AMZ-POD-07`** (fresh session, `/bestar-task AMZ-POD-07`).
+  `AMZ-POD-01`…`05` are DONE and committed (`1b13cf8`). `POD-00`…`05` are ARCHIVED. OCI line unchanged (`PUBLIC-DEPLOY-10` `ON_HOLD`).
 - Session: `not supervised`.
-- Git HEAD: `f866dc6`. This session's changes are **uncommitted**.
+- Git HEAD: `87270a2`. This session's AMZ-POD-06 changes are **uncommitted**.
 
 ## 现在在做什么
 
-`AMZ-POD-05` POD Document, Revision and Generation API is done (backend only). The Task file ends with a completion record.
-
-- Report: `docs/reports/amz-pod-05-pod-document-api-verification.md`. It lists the routes, every stable code for
-  AMZ-POD-06, the rules→tests mapping and the decisions taken.
+`AMZ-POD-06` POD Composer, Print and Archive Web is done (Web only; the API is unchanged from AMZ-POD-05).
+Report: `docs/reports/amz-pod-06-pod-composer-web-verification.md` (behaviour, decisions, tests, manual steps).
 
 ### What was implemented
 
-- Migration `20261212090000_pod_documents`:
-  - 6 tables: `pod_documents`, `pod_revisions`, `pod_revision_containers`, `pod_revision_lines`, `pod_print_events`
-    and `pod_audit_events`.
-  - New enum values: `GeneratedFileType` `POD_DELIVERY_ORDER_PDF`/`_XLSX` and `AsyncJobType` `POD_DOCUMENT_GENERATION`.
-  - Grants `pod.document.read/create/update/print/void`: ADMIN/OFFICE get all five; WAREHOUSE_MANAGER gets read and print.
-- API module `apps/api/src/pod-documents/` under `/api/pod-documents`:
-  - Endpoints: candidates, create, revise (`expectedRevision`), generate/regenerate, archive list/detail/revision,
-    PDF/XLSX download, print (event + bytes) and void.
-  - The rules live in `pod-rules.ts`.
-- Generation: the save transaction writes an outbox `AsyncJob` that is dispatched after commit. The processor runs
-  `unloading-worker pod-render` inside the api container and links the two `GeneratedFile` rows only when both are written.
-- `infra/docker/api.Dockerfile` now installs `fonts-liberation`. Without it the renderer returns
-  `POD_RENDER_FONT_UNAVAILABLE` inside the api container.
+- `/pod` is now the POD list and archive. Users who have only `pod.warehouse.read` are redirected to `/pod/warehouses`.
+  The other pages are `/pod/new`, `/pod/[id]` and `/pod/[id]/edit`, plus the download route `/pod/[id]/revisions/[n]/pdf|xlsx`.
+  Every POD page shows the POD list / Warehouse List sub-navigation, and a URL opened without permission shows a 403 page.
+- The composer rules live in `apps/web/src/components/pod/pod-flow.ts` and are unit tested.
+- Print uses a hidden same-origin frame with the PDF blob. The Web CSP gained `frame-src 'self' blob:`, and that is the only
+  CSP change. When the browser has no PDF viewer, Print downloads the PDF instead.
+- There are 176 new en/zh keys. `admin-labels.ts` now has the `pod.document` resource and the `print`/`void` actions.
 
 ### Changed files (uncommitted)
 
-- API:
-  - `prisma/schema.prisma` and the new migration directory
-  - `src/pod-documents/**` (new)
-  - `src/app.module.ts`
-  - `src/async-jobs/{async-jobs.module,async-jobs.processor,async-jobs.types}.ts` and `async-jobs.processor.pod.spec.ts` (new)
-  - `src/auth/{permissions,default-rbac,default-rbac.spec,route-permissions}.ts`
-  - `src/common/operational-time{,.spec}.ts` (new `operationalUsDateTimeText`)
-  - `test/pod-documents.e2e-spec.ts` and `test/pod-documents-queue.e2e-spec.ts` (new)
-- Infra: `infra/docker/api.Dockerfile`
-- Scripts: `scripts/verify-amz-pod-05-migration.sh` (new)
+- Web src:
+  - `app/pod/{page.tsx,new/,[id]/}` (new pages and route; `page.tsx` is no longer a redirect) and `app/pod/warehouses/page.tsx`
+  - `components/pod/{pod-flow.ts,pod-composer.tsx,pod-detail-panel.tsx,pod-page-chrome.tsx,pod-styles.ts}` (new)
+  - `components/layout/office-shell.tsx` and `middleware.ts`
+  - `lib/{api-client,date-time,permissions}.ts` and `lib/i18n/{admin-labels.ts,locales/en.ts,locales/zh.ts}`
+- Web tests:
+  - `tests/pod-flow.test.ts` (new), plus changes to `tests/i18n.test.ts` and `tsconfig.test.json`
+  - `e2e/pod-documents.spec.ts` (new), plus changes to `e2e/pod-warehouse-list.spec.ts` and `e2e/real-workbook-fixture.ts`
+- Infra: `infra/docker/web.Dockerfile` now copies `apps/api/src/pod-documents/pod-rules.ts` for the code-coverage unit test.
 - Docs:
-  - the report above (whitelisted in `.gitignore`)
-  - the Task file (DONE), `prompts/tasks/OPEN-FUNCTIONS-20260707Task Index.md` and
-    `docs/reports/project-completion-status.html`
+  - the report above, whitelisted in `.gitignore`
+  - the Task file (DONE), the Task Index and `docs/reports/project-completion-status.html`
   - `HANDOFF.md`
 
-### Tests actually run (Docker, rebuilt images)
+### Tests actually run (Docker, rebuilt `web` and `e2e-web` images)
 
-- Red first: before the implementation, `pod-documents.e2e-spec.ts` failed (module not found).
-- API:
-  - `lint` → exit 0; `typecheck` → clean.
-  - `test --runInBand` → 60 suites, 514 passed.
-  - `test:e2e --runInBand` → 25 suites, 153 passed. This includes 13 cases on real samples and 1 case on the real
-    Redis queue.
-- Worker: `uv run pytest` → 384 passed (no worker change).
-- `scripts/verify-amz-pod-05-migration.sh` → PASS. It covers the empty DB and a pre-migration copy of local data;
-  every existing table is unchanged and the grants are exact.
-- `scripts/healthcheck.sh` → passed.
-- `git diff --check` → clean.
-- Cleanup check afterwards: 0 POD rows, 0 POD files and 0 leftover queue keys. The real `storage/` was untouched.
+- `web lint` exit 0; `web typecheck` exit 0; `web test` 316/316.
+- Playwright `pod-documents.spec.ts` and `pod-warehouse-list.spec.ts` (chromium): 7/7 passed.
+  - The full flow ran in both en and zh-CN.
+  - RBAC and 403 checks passed.
+  - The layout matrix produced 36 screenshots: 390, 1366 and 1920 px, light and dark, en and zh. They were reviewed, and
+    three layout fixes were made.
+  - Browser errors: 0.
+- Regression `core-pages.spec.ts`, `brand-shell.spec.ts` and `locale-switch.spec.ts`: passed. Two cases first got login `429`
+  from the rate limit and passed when rerun after the window.
+- `scripts/healthcheck.sh` passed; `git diff --check` is clean.
+- After cleanup: 0 POD rows, 0 POD files, 0 run containers or pay containers, and no synthetic FC.
+- API and worker tests were not rerun: there was no API or worker change this session.
 
 ## 运维进度：新 Windows 生产主机（2026-12-10，单独的 Claude Code 运维会话）
 
@@ -105,7 +94,7 @@ operator **reported**. The agent had no access to the host or to Cloudflare, so 
   - The remaining gates were finished by hand and passed: no error keywords in the API logs, `migrate status`
     (exit 0), `healthcheck.sh` with the LAN URLs, `probe`, and public `curl` = 302 (Access).
   - Business was resumed.
-- Script fix (this session, **uncommitted**):
+- Script fix (committed in `87270a2`):
   - `scripts/update-production.ps1`: `Invoke-NativeChecked` and `Get-ComposeConfig` now relax the preference only
     around the native call, judge success by exit code alone, and turn captured stderr into text. The healthcheck
     uses the first `LAN_BROWSER_ORIGINS` origin (new code `LAN_BROWSER_ORIGIN_INVALID`).
@@ -130,67 +119,56 @@ operator **reported**. The agent had no access to the host or to Cloudflare, so 
   - The `PUBLIC-DEPLOY-04` and `PUBLIC-DEPLOY-02` field gates (redacted evidence goes into their reports).
   - The post-update steps from AMZ-POD-03/04: the shipment backfill and the Warehouse List import. They are **now
     due**, because the host runs `1b13cf8`.
-- Changed files in this session: `HANDOFF.md` and the three script/runbook files listed above. The commands given to
-  the operator were checked
-  against `.env.example`, `compose.local.yml`, `scripts/cloudflare-tunnel-local.sh`,
-  `scripts/verify-cloudflare-tunnel-contract.sh`, `apps/api/prisma/seed.ts` and the backup scripts.
 
 ## 卡在哪里
 
-- Remaining implementation: `AMZ-POD-06` and `07` (both `OPEN`, in order).
+- Remaining implementation: `AMZ-POD-07` (`OPEN`).
 - External verification:
-  1. Unchanged from AMZ-POD-04: on the new production host, after the code update, import the Warehouse List once.
-  2. Unchanged from AMZ-POD-03: run the shipment-field backfill (`docs/runbooks/shipment-fields-backfill.md`).
-  3. The production update must rebuild the api image because of the font package. `scripts\update-production.cmd`
-     already does this.
+  1. From AMZ-POD-04 (unchanged): on the production host, after the code update, import the Warehouse List once.
+  2. From AMZ-POD-03 (unchanged): run the shipment-field backfill (`docs/runbooks/shipment-fields-backfill.md`).
+  3. A real printer and the in-browser print dialog are covered by AMZ-POD-07. Headless E2E covers only the download fallback.
 - Blockers: none.
-- Known, not fixed: `migrate diff --exit-code` = 2 because of the same 11 pre-existing drift statements. None of them
-  touches POD objects. A separate corrective Task is still recommended.
+- Known, not fixed: `migrate diff --exit-code` = 2 because of 11 pre-existing drift statements. A separate corrective Task is
+  still recommended.
 
 ## 下一步
 
-- Development: run `/bestar-task AMZ-POD-06` in a fresh session.
-  - Prerequisite: images rebuilt with this diff. The owner may commit first.
+- Development: run `/bestar-task AMZ-POD-07` in a fresh session.
+  - Prerequisite: the `web` image is rebuilt with this diff. The owner may commit first.
 
 ## 不要再踩的坑
 
-- AMZ-POD-06 must add `en.ts`/`zh.ts` copy for every code in the report's "Stable codes" section.
-  - The role page also needs a `pod.document` resource and `print`/`void` action labels in `admin-labels.ts`.
-    Until then the role page shows the generic "description unavailable" text for these permissions.
-- The composer must send `idempotencyKey` (8–128 characters, `[A-Za-z0-9._:-]`) once per save attempt and reuse it on retry.
-  - Edits must send `expectedRevision` = current revision number. `POD_REVISION_CONFLICT` means another save happened.
-  - Clients must not send `totals`: the API rejects the field.
-- When the composer edits a POD, call candidates with `excludePodDocumentId` so the POD's own pallets and FBA IDs are
-  not counted as "used elsewhere".
-- The API invokes the worker CLI inside the **api** container. Any new worker system dependency (fonts, native libs)
-  must go into both `api.Dockerfile` and `worker-python.Dockerfile`.
-- E2E with the queue enabled must use a run-owned `QUEUE_NAME`. With the default queue, the running api container
-  consumes the job and writes into the real `storage/`.
-- Never quote real FC codes or addresses, FBA IDs, Ref#, ISA IDs or container numbers in tracked files.
-- On the production host, the first `up` must include `--env-file .env` (otherwise `P1000`). Never run `down -v`.
-  Do not "fix" UTC-6 back to MST.
-- Cloudflare Access: the "Add application" wizard creates nothing until its final **Save**. After any Access change,
-  confirm with an anonymous `curl` that the response is a 302 to `*.cloudflareaccess.com`, and test in a private
-  window. A PWA-cached Bestar page can make it look as if Access is missing.
-- If the Tunnel is up while Access is missing, the public hostname has no edge gate. Stop `cloudflared`
-  (`scripts/cloudflare-tunnel-local.sh stop`; the LAN is unaffected) until Access is saved.
-- Preflight `CORS_ORIGIN_MISMATCH`: `CORS_ORIGINS` must be byte-identical to `PUBLIC_BASE_URL`. A shell variable with
-  the same name overrides `.env`.
+- The Web CSP (`apps/web/src/middleware.ts`) allows frames only from `'self'` and `blob:`. Before this Task it had no
+  `frame-src`, so blob frames fell back to `default-src 'self'` and were blocked. Do not relax `object-src` or
+  `frame-ancestors`.
+- Headless Chromium has `navigator.pdfViewerEnabled === false`, so POD Print downloads the PDF there. E2E must expect that
+  branch.
+- The Web image only has the API sources it copies explicitly (see `web.Dockerfile`). A Web test that reads API source must
+  add a `COPY` line.
+- The i18n source guard forbids `document.body` in runtime code. Click a detached `<a download>` instead.
+- POD `POST …/print` returns 201, not 200.
+- POD E2E copies real plans and changes only the container number (`createDerivedSampleWorkbook`). Cleanup deletes POD rows,
+  `storage/pod-documents/<podId>` and the run's pay containers before `DELETE /api/imports`.
+- Back-to-back Playwright runs can hit the login rate limit (429). Wait for the window instead of changing the limit.
+- Unchanged from before:
+  - Never quote real FC codes, addresses, FBA IDs, Ref#, ISA or container numbers in tracked files.
+  - On the production host, the first `up` needs `--env-file .env`; never run `down -v`.
+  - Do not "fix" UTC-6 back to MST.
+  - After any Cloudflare Access change, check that anonymous `curl` gets a 302.
 
 ## 新会话启动清单
 
 1. Read `AGENTS.md` and `.codex/skills/bestar-handoff/SKILL.md` (Claude Code: `/bestar-start`).
-2. Check `git status`. Preserve the uncommitted AMZ-POD-05 changes unless the owner has committed them.
-3. For development, start `AMZ-POD-06`. For operations, the new host is live (steps 0–11 done). Next:
+2. Check `git status`. Keep the uncommitted AMZ-POD-06 changes unless the owner has committed them.
+3. For development, start `AMZ-POD-07`.
+4. For operations, the next items are:
    - the step-12 backup routine;
    - the `PUBLIC-DEPLOY-04` and `PUBLIC-DEPLOY-02` field gates;
    - after a code update, the Warehouse List import and the shipment backfill.
 
 ## 权威参考
 
-- `docs/product/08-amazon-pod-delivery-order.md`, `prompts/tasks/AMZ-POD-0*.md`
-- `docs/reports/amz-pod-05-pod-document-api-verification.md`, `docs/reports/amz-pod-04-warehouse-list-verification.md`
-- `apps/worker-python/src/worker_python/pod/layout_contract.md`, `docs/reports/amz-pod-02-renderer-verification.md`
-- `docs/runbooks/shipment-fields-backfill.md`
+- `prompts/tasks/AMZ-POD-07Full Stack Print Exit Gate.md`, `docs/product/08-amazon-pod-delivery-order.md`
+- `docs/reports/amz-pod-06-pod-composer-web-verification.md`, `docs/reports/amz-pod-05-pod-document-api-verification.md`
 - `prompts/tasks/OPEN-FUNCTIONS-20260707Task Index.md`, `docs/reports/project-completion-status.html`
 - `docs/runbooks/fresh-windows-production-host.md`, `docs/runbooks/production-startup-troubleshooting.md`

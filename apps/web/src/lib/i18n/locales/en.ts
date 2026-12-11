@@ -2827,6 +2827,358 @@ export const enMessages = {
     "This code appears earlier in the same file.",
   "i18n.pod.warehouseList.rowResult.unknown":
     "Not imported.",
+  "i18n.admin.permissionAction.print":
+    "Print",
+  "i18n.admin.permissionAction.void":
+    "Void",
+  "i18n.admin.permissionResource.podDocument":
+    "POD documents",
+  "i18n.pod.nav.documents":
+    "POD list",
+  "i18n.pod.nav.label":
+    "POD sections",
+  "i18n.pod.forbiddenDescription":
+    "Your account does not have the permission this POD page needs. Ask an administrator if you need access.",
+  "i18n.pod.loadFailed":
+    "POD data could not be loaded",
+  "i18n.pod.podNumber":
+    "POD number",
+  "i18n.pod.fulfillmentCenter":
+    "Fulfillment Center",
+  "i18n.pod.fba":
+    "FBA Shipment ID",
+  "i18n.pod.reference":
+    "Ref#",
+  "i18n.pod.weightKg":
+    "Weight (kg)",
+  "i18n.pod.isa":
+    "ISA",
+  "i18n.pod.appointment":
+    "Appointment time",
+  "i18n.pod.deliveryText":
+    "Printed time text",
+  "i18n.pod.totalPallets":
+    "Total pallets",
+  "i18n.pod.totalCartons":
+    "Total cartons",
+  "i18n.pod.totals":
+    "Totals",
+  "i18n.pod.totalsValue":
+    "{pallets} pallets · {cartons} cartons",
+  "i18n.pod.revisionLabel":
+    "Revision {revision}",
+  "i18n.pod.status.active":
+    "Active",
+  "i18n.pod.status.voided":
+    "Voided",
+  "i18n.pod.generation.queued":
+    "Queued",
+  "i18n.pod.generation.generated":
+    "Generated",
+  "i18n.pod.generation.failed":
+    "Generation failed",
+  "i18n.pod.generation.unknown":
+    "Not generated",
+  "i18n.pod.list.title":
+    "POD list",
+  "i18n.pod.list.description":
+    "Every saved POD with its revisions. Voided PODs stay here and can still be read and downloaded.",
+  "i18n.pod.list.new":
+    "New POD",
+  "i18n.pod.list.anyFc":
+    "All Fulfillment Centers",
+  "i18n.pod.list.anyStatus":
+    "All statuses",
+  "i18n.pod.list.dateFrom":
+    "Appointment from",
+  "i18n.pod.list.dateTo":
+    "Appointment to",
+  "i18n.pod.list.search":
+    "Search",
+  "i18n.pod.list.reset":
+    "Clear filters",
+  "i18n.pod.list.count":
+    "{count} PODs",
+  "i18n.pod.list.empty":
+    "No POD matches these filters.",
+  "i18n.pod.list.generation":
+    "Files",
+  "i18n.pod.list.pagination":
+    "POD list pages",
+  "i18n.pod.composer.newTitle":
+    "New POD",
+  "i18n.pod.composer.newDescription":
+    "Choose one Fulfillment Center, add the containers on this truck and tick the lines to deliver. The server checks every value and computes the totals when you save.",
+  "i18n.pod.composer.editTitle":
+    "Edit {pod}",
+  "i18n.pod.composer.editDescription":
+    "Values start from revision {revision}. Saving creates a new revision; earlier revisions and their files stay unchanged.",
+  "i18n.pod.composer.fcSection":
+    "Fulfillment Center",
+  "i18n.pod.composer.fcSearch":
+    "Search by code",
+  "i18n.pod.composer.fcSearchPlaceholder":
+    "For example YEG2",
+  "i18n.pod.composer.fcChoose":
+    "Choose a Fulfillment Center",
+  "i18n.pod.composer.fcLockedHint":
+    "Locked while containers are added. Remove all containers to change it.",
+  "i18n.pod.composer.fcLockedEdit":
+    "A saved POD keeps its Fulfillment Center.",
+  "i18n.pod.composer.noActiveFc":
+    "No active Fulfillment Center. Add one in the Warehouse List first.",
+  "i18n.pod.composer.containersSection":
+    "Containers",
+  "i18n.pod.composer.addContainer":
+    "Add container",
+  "i18n.pod.composer.adding":
+    "Loading lines…",
+  "i18n.pod.composer.noContainers":
+    "No container added yet.",
+  "i18n.pod.composer.candidatesFallback":
+    "Current lines could not be loaded for {containers}; only the saved lines are shown.",
+  "i18n.pod.composer.systemPallets":
+    "System pallets",
+  "i18n.pod.composer.usedPallets":
+    "Used on other PODs",
+  "i18n.pod.composer.defaultPallets":
+    "Default",
+  "i18n.pod.composer.palletAdjusted":
+    "Manually adjusted: {value} (default {defaultValue})",
+  "i18n.pod.composer.removeContainer":
+    "Remove container",
+  "i18n.pod.composer.selectAll":
+    "Select all lines",
+  "i18n.pod.composer.selectedOf":
+    "{selected} of {total} lines",
+  "i18n.pod.composer.include":
+    "Include",
+  "i18n.pod.composer.includeLine":
+    "Include line {line}",
+  "i18n.pod.composer.lineLabel":
+    "Line {line}",
+  "i18n.pod.composer.lineNo":
+    "Line",
+  "i18n.pod.composer.warnings":
+    "Warnings",
+  "i18n.pod.composer.sourceValue":
+    "Source: {value}",
+  "i18n.pod.composer.sourceEmpty":
+    "Source: empty",
+  "i18n.pod.composer.deliverySection":
+    "Appointment",
+  "i18n.pod.composer.isaPlaceholder":
+    "Digits only",
+  "i18n.pod.composer.restoreDefault":
+    "Restore default",
+  "i18n.pod.composer.deliveryDefaultHint":
+    "Generated from the appointment time.",
+  "i18n.pod.composer.deliveryCustomHint":
+    "Edited by hand. Restore default to follow the appointment time again.",
+  "i18n.pod.composer.selectedLines":
+    "Ticked lines",
+  "i18n.pod.composer.totalsHint":
+    "Totals are shown for checking only; the saved POD uses the totals computed by the server.",
+  "i18n.pod.composer.save":
+    "Save and generate",
+  "i18n.pod.composer.saveRevision":
+    "Save new revision",
+  "i18n.pod.composer.saving":
+    "Saving…",
+  "i18n.pod.composer.reload":
+    "Reload the latest revision",
+  "i18n.pod.detail.headline":
+    "Fulfillment Center {fc} · current revision {revision}",
+  "i18n.pod.detail.edit":
+    "Edit",
+  "i18n.pod.detail.void":
+    "Void POD",
+  "i18n.pod.detail.voidReasonLabel":
+    "Reason for voiding (required)",
+  "i18n.pod.detail.voidContinue":
+    "Continue",
+  "i18n.pod.detail.voidConfirmText":
+    "Void {pod}? It stays readable and downloadable but can no longer be edited or printed.",
+  "i18n.pod.detail.voidConfirm":
+    "Confirm void",
+  "i18n.pod.detail.voidedAt":
+    "Voided {time}",
+  "i18n.pod.detail.voidReason":
+    "Reason:",
+  "i18n.pod.detail.voided":
+    "The POD was voided.",
+  "i18n.pod.detail.printed":
+    "Revision {revision} was sent to the print dialog. The print request is recorded.",
+  "i18n.pod.detail.regenerated":
+    "Revision {revision} was generated again.",
+  "i18n.pod.detail.currentRevision":
+    "Current revision {revision}",
+  "i18n.pod.detail.queuedHint":
+    "The PDF and Excel files are being generated. This page refreshes on its own.",
+  "i18n.pod.detail.retry":
+    "Retry generation",
+  "i18n.pod.detail.print":
+    "Print",
+  "i18n.pod.detail.downloadPdf":
+    "Download PDF",
+  "i18n.pod.detail.downloadXlsx":
+    "Download Excel",
+  "i18n.pod.detail.xlsxNote":
+    "Changes made in Excel are not synced back to the system. Edit the POD here to keep the record correct.",
+  "i18n.pod.detail.defaultText":
+    "Default text",
+  "i18n.pod.detail.customText":
+    "Edited text",
+  "i18n.pod.detail.containerPallets":
+    "{pallets} pallets",
+  "i18n.pod.detail.overridden":
+    "(edited)",
+  "i18n.pod.detail.revisions":
+    "Revision history",
+  "i18n.pod.detail.revision":
+    "Revision",
+  "i18n.pod.detail.savedAt":
+    "Saved at",
+  "i18n.pod.detail.pdf":
+    "PDF",
+  "i18n.pod.detail.xlsx":
+    "Excel",
+  "i18n.pod.detail.reprint":
+    "Reprint",
+  "i18n.pod.detail.printEvents":
+    "Print requests",
+  "i18n.pod.detail.noPrintEvents":
+    "Not printed yet.",
+  "i18n.pod.detail.auditEvents":
+    "Audit trail",
+  "i18n.pod.detail.printFrame":
+    "POD print preview",
+  "i18n.pod.audit.created":
+    "Created",
+  "i18n.pod.audit.revised":
+    "New revision saved",
+  "i18n.pod.audit.generated":
+    "Files generated",
+  "i18n.pod.audit.generationFailed":
+    "Generation failed",
+  "i18n.pod.audit.pdfDownloaded":
+    "PDF downloaded",
+  "i18n.pod.audit.xlsxDownloaded":
+    "Excel downloaded",
+  "i18n.pod.audit.printRequested":
+    "Print requested",
+  "i18n.pod.audit.voided":
+    "Voided",
+  "i18n.pod.audit.other":
+    "Other event",
+  "i18n.pod.warning.fbaMissing":
+    "FBA missing",
+  "i18n.pod.warning.fbaMultiple":
+    "Several FBA IDs in one cell",
+  "i18n.pod.warning.fbaTextTrimmed":
+    "Extra text removed from the FBA cell",
+  "i18n.pod.warning.fbaFormatInvalid":
+    "FBA format looks wrong",
+  "i18n.pod.warning.referenceMissing":
+    "Ref# missing",
+  "i18n.pod.warning.weightMissing":
+    "Weight missing",
+  "i18n.pod.warning.fbaOnOtherPod":
+    "Already on POD",
+  "i18n.pod.warning.unknown":
+    "Check this line",
+  "i18n.pod.error.requestFailed":
+    "The request failed. Try again.",
+  "i18n.pod.error.fcRequired":
+    "Choose a Fulfillment Center first.",
+  "i18n.pod.error.containerNoRequired":
+    "Enter a container number.",
+  "i18n.pod.error.fcNotFound":
+    "The Fulfillment Center was not found.",
+  "i18n.pod.error.fcInactive":
+    "The Fulfillment Center is inactive and cannot be used for a new POD.",
+  "i18n.pod.error.fcLocked":
+    "A saved POD keeps its Fulfillment Center.",
+  "i18n.pod.error.containerNotFound":
+    "No container with this number.",
+  "i18n.pod.error.containerNoLinesForFc":
+    "This container has no lines for this Fulfillment Center.",
+  "i18n.pod.error.containerNotUnloaded":
+    "This container has no Unloading Completion yet.",
+  "i18n.pod.error.containerAlreadyAdded":
+    "This container is already on the POD.",
+  "i18n.pod.error.containersRequired":
+    "Add at least one container.",
+  "i18n.pod.error.containerNoSelectedLines":
+    "Every container needs at least one ticked line.",
+  "i18n.pod.error.tooManyLines":
+    "Too many lines on one POD.",
+  "i18n.pod.error.lineNotInContainerFc":
+    "A line does not belong to this container and Fulfillment Center. Reload the container.",
+  "i18n.pod.error.lineDuplicate":
+    "A line was sent twice.",
+  "i18n.pod.error.lineShipmentIdRequired":
+    "Every ticked line needs an FBA Shipment ID.",
+  "i18n.pod.error.lineShipmentIdInvalid":
+    "An FBA Shipment ID is not valid.",
+  "i18n.pod.error.lineReferenceInvalid":
+    "A Ref# is too long or contains invalid characters.",
+  "i18n.pod.error.lineCartonsInvalid":
+    "Cartons must be a whole number of 0 or more.",
+  "i18n.pod.error.lineWeightInvalid":
+    "Weight must be a number of 0 or more with up to 3 decimals.",
+  "i18n.pod.error.palletCountInvalid":
+    "Pallets must be a whole number of 0 or more.",
+  "i18n.pod.error.isaInvalid":
+    "ISA must be 1 to 20 digits.",
+  "i18n.pod.error.appointmentInvalid":
+    "Enter a valid appointment time.",
+  "i18n.pod.error.deliveryTextInvalid":
+    "The printed time text is too long (40 characters at most).",
+  "i18n.pod.error.idempotencyKeyInvalid":
+    "The save request was malformed. Reload the page and try again.",
+  "i18n.pod.error.idempotencyKeyReused":
+    "This save was already used for different content. Save again.",
+  "i18n.pod.error.expectedRevisionInvalid":
+    "The revision number is not valid. Reload the page.",
+  "i18n.pod.error.notFound":
+    "The POD was not found.",
+  "i18n.pod.error.revisionNotFound":
+    "The revision was not found.",
+  "i18n.pod.error.revisionConflict":
+    "Someone saved this POD after you opened it. Reload to see the latest revision, then make your change again.",
+  "i18n.pod.error.voided":
+    "This POD is voided and cannot be changed or printed.",
+  "i18n.pod.error.voidReasonRequired":
+    "Enter a reason for voiding.",
+  "i18n.pod.error.voidReasonInvalid":
+    "The reason is too long (500 characters at most).",
+  "i18n.pod.error.revisionNotGenerated":
+    "This revision has no files yet.",
+  "i18n.pod.error.fileMissing":
+    "The stored file is missing. Generate the revision again.",
+  "i18n.pod.error.filterInvalid":
+    "A filter value is not valid.",
+  "i18n.pod.error.generationWorkerFailed":
+    "The POD generator failed. Retry generation.",
+  "i18n.pod.error.generationStorageFailed":
+    "The generated files could not be stored. Retry generation.",
+  "i18n.pod.error.renderFailed":
+    "The POD document could not be rendered. Retry generation.",
+  "i18n.pod.error.renderFontUnavailable":
+    "The font for the POD is missing on the server. Ask the administrator to update the server.",
+  "i18n.pod.error.renderLayoutInvalid":
+    "The POD layout template is not valid. Ask the administrator.",
+  "i18n.pod.error.renderPayloadInvalid":
+    "The POD content could not be rendered. Check the values and save again.",
+  "i18n.pod.error.renderTextOverflow":
+    "A value is too long to fit on the POD. Shorten it and save again.",
+  "i18n.pod.error.renderTotalMismatch":
+    "The POD totals did not match during rendering. Retry generation.",
+  "i18n.pod.composer.lineFieldLabel":
+    "{line} {field}",
+  "i18n.pod.detail.printDownloaded":
+    "This browser cannot show PDFs, so revision {revision} was downloaded. Open the file and print it. The print request is recorded.",
 } as const;
 
 export type MessageKey = keyof typeof enMessages;

@@ -54,7 +54,9 @@ test("office manages the Warehouse List and imports a synthetic workbook at 1366
   await loginWithCredentials(page, request, officeUser);
   await setLocale(page, "en");
 
+  // AMZ-POD-06: the POD menu opens the POD list; the Warehouse List is its sub-item.
   await page.goto("/pod");
+  await page.locator('[data-pod-subnav="true"]').getByRole("link", { name: "Warehouse List" }).click();
   await expect(page).toHaveURL(/\/pod\/warehouses$/);
   await expect(
     page.getByRole("link", { name: "POD", exact: true }).filter({ visible: true }).first(),

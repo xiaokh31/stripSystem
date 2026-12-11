@@ -229,3 +229,29 @@ export function canReadPodWarehouses(user: AuthUserResponse | null): boolean {
 export function canManagePodWarehouses(user: AuthUserResponse | null): boolean {
   return hasPermission(user, POD_WAREHOUSE_MANAGE_PERMISSION);
 }
+
+export const POD_DOCUMENT_READ_PERMISSION = "pod.document.read";
+export const POD_DOCUMENT_CREATE_PERMISSION = "pod.document.create";
+export const POD_DOCUMENT_UPDATE_PERMISSION = "pod.document.update";
+export const POD_DOCUMENT_PRINT_PERMISSION = "pod.document.print";
+export const POD_DOCUMENT_VOID_PERMISSION = "pod.document.void";
+
+export interface PodDocumentAbilities {
+  read: boolean;
+  create: boolean;
+  update: boolean;
+  print: boolean;
+  void: boolean;
+}
+
+export function podDocumentAbilities(
+  user: AuthUserResponse | null,
+): PodDocumentAbilities {
+  return {
+    read: hasPermission(user, POD_DOCUMENT_READ_PERMISSION),
+    create: hasPermission(user, POD_DOCUMENT_CREATE_PERMISSION),
+    update: hasPermission(user, POD_DOCUMENT_UPDATE_PERMISSION),
+    print: hasPermission(user, POD_DOCUMENT_PRINT_PERMISSION),
+    void: hasPermission(user, POD_DOCUMENT_VOID_PERMISSION),
+  };
+}

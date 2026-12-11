@@ -3,7 +3,7 @@
 ## 优先级与执行状态
 
 - 优先级：P1。
-- Task-Status: OPEN
+- Task-Status: DONE
 - 前置任务：`AMZ-POD-05` DONE。
 - 后续任务：`AMZ-POD-07`。
 - 本 Task 交付 Web：`POD` 菜单下的 POD 列表（归档）、新建/编辑 composer、详情（revision 历史）、打印和作废。
@@ -81,3 +81,19 @@ $C --profile e2e run --rm -T e2e-web <新增的 pod spec> --project=chromium
 ## 终态规则
 
 全部自动化验收通过后可写为 `DONE`。实际打印机打印留到 `AMZ-POD-07`。
+
+## 完成记录（2026-12-11）
+
+- 终态：`DONE`。实际打印机打印按 Task 留到 `AMZ-POD-07`。
+- 页面：`/pod`（POD 列表/归档，替代原来的重定向）、`/pod/new`、`/pod/[id]`、`/pod/[id]/edit`，下载 route
+  `/pod/[id]/revisions/[n]/pdf|xlsx`；POD 子菜单（POD 列表 / 仓库列表）；无权限访问显示 403 页面。
+- 规则集中在 `apps/web/src/components/pod/pod-flow.ts`（覆盖值判定、实时警告、显示用合计、保存 payload、
+  idempotency key、校验 path 回映到行）。新增 176 个 `en.ts`/`zh.ts` key；`admin-labels.ts` 增加 `pod.document`
+  资源与 `print`/`void` 动作。
+- 打印：`POST …/print` 记录事件并返回 PDF，页面放进隐藏的同源 frame，加载后调用浏览器打印对话框；为此 Web CSP
+  增加 `frame-src 'self' blob:`（只此一项）。浏览器没有内置 PDF 查看器时改为下载同一份 PDF 并提示。
+- 测试（Docker）：web lint/typecheck 通过，web test 316/316；Playwright `pod-documents.spec.ts` 4 例（中英文完整流程、
+  RBAC/403、390/1366/1920 × light/dark × en/zh 的 36 张截图矩阵）+ `pod-warehouse-list.spec.ts` 3 例全部通过，
+  console/pageerror/failed request/hydration/missing translation 均为 0；回归 core-pages、brand-shell、locale-switch 通过；
+  healthcheck 通过。运行后 POD 数据、文件和样本柜全部清理。
+- 报告：`docs/reports/amz-pod-06-pod-composer-web-verification.md`。

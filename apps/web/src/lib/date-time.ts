@@ -137,6 +137,20 @@ export function formatLocalizedOperationalDateTime(
   return formatter.format(date);
 }
 
+/**
+ * US business text `MM/DD/YYYY HH:mm ZONE` in operational time, for example
+ * `12/15/2026 10:30 MDT`: the default POD printed time. Mirrors
+ * `operationalUsDateTimeText` in apps/api/src/common/operational-time.ts.
+ */
+export function operationalUsDateTimeText(value: string | Date): string {
+  const date = parseDate(value);
+  if (!date) return "";
+  const values = partValues(
+    operationalDateTimeFormatterCache.get().formatToParts(date),
+  );
+  return `${values.month}/${values.day}/${values.year} ${values.hour}:${values.minute} ${values.timeZoneName}`;
+}
+
 export function operationalMonthValue(value: string | Date): string {
   const date = parseDate(value);
   if (!date) {

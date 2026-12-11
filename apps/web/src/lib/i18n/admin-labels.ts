@@ -11,6 +11,7 @@ const permissionResourceKeys: Record<string, MessageKey> = {
   load_jobs: "i18n.admin.permissionResource.loadJobs",
   parser_profiles: "i18n.admin.permissionResource.parserProfiles",
   pod: "i18n.admin.permissionResource.pod",
+  "pod.document": "i18n.admin.permissionResource.podDocument",
   "pod.warehouse": "i18n.admin.permissionResource.podWarehouse",
   reports: "i18n.admin.permissionResource.reports",
   roles: "i18n.admin.permissionResource.roles",
@@ -32,6 +33,7 @@ const permissionActionKeys: Record<string, MessageKey> = {
   generate: "i18n.admin.permissionAction.generate",
   manage: "i18n.admin.permissionAction.manage",
   parse: "i18n.admin.permissionAction.parse",
+  print: "i18n.admin.permissionAction.print",
   read: "i18n.admin.permissionAction.read",
   review: "i18n.admin.permissionAction.review",
   reprint: "i18n.admin.permissionAction.reprint",
@@ -40,6 +42,7 @@ const permissionActionKeys: Record<string, MessageKey> = {
   settle: "i18n.admin.permissionAction.settle",
   train: "i18n.admin.permissionAction.train",
   update: "i18n.admin.permissionAction.update",
+  void: "i18n.admin.permissionAction.void",
 };
 
 export function permissionCategoryLabel(

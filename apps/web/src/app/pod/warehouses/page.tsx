@@ -1,3 +1,4 @@
+import { PodSubnav } from "@/components/pod/pod-page-chrome";
 import { WarehouseListPanel } from "@/components/pod/warehouse-list-panel";
 import {
   ApiClientError,
@@ -9,6 +10,7 @@ import { createTranslator } from "@/lib/i18n/translator";
 import {
   canManagePodWarehouses,
   canReadPodWarehouses,
+  podDocumentAbilities,
 } from "@/lib/permissions";
 import { getServerApiOptions, getServerCurrentUser } from "@/lib/server-auth";
 import { warehouseListErrorKey } from "@/components/pod/warehouse-list-flow";
@@ -39,6 +41,12 @@ export default async function PodWarehouseListPage() {
       className="office-main-content flex flex-1 flex-col gap-4 py-6"
       data-pod-warehouse-list="true"
     >
+      <PodSubnav
+        active="warehouses"
+        locale={locale}
+        showDocuments={podDocumentAbilities(currentUser).read}
+        showWarehouses={canRead}
+      />
       <section className="border border-zinc-200 bg-white p-5 shadow-sm">
         <p className="text-sm font-semibold uppercase text-teal-700">
           {t("POD")}

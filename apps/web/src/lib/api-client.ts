@@ -3444,6 +3444,322 @@ export function confirmFulfillmentCenterImport(
   );
 }
 
+// AMZ-POD-06 POD documents (API contract: AMZ-POD-05).
+export type PodDocumentStatus = "ACTIVE" | "VOIDED";
+export type PodGenerationStatus = "FAILED" | "GENERATED" | "QUEUED";
+export type PodDocumentStatusFilter = "ACTIVE" | "VOIDED" | "all";
+
+export interface PodLineWarning {
+  code: string;
+  field?: string;
+  podNumbers?: string[];
+}
+
+export interface PodCandidateLine {
+  containerLineId: string;
+  lineNo: number;
+  fbaShipmentId: string | null;
+  referenceNo: string | null;
+  cartons: number | null;
+  weightKg: string | null;
+  warnings: PodLineWarning[];
+}
+
+export interface PodCandidatesResponse {
+  container: { id: string; containerNo: string };
+  fulfillmentCenter: { id: string; code: string };
+  systemPallets: number;
+  usedPallets: number;
+  defaultPallets: number;
+  lines: PodCandidateLine[];
+}
+
+export interface PodLineValues {
+  fbaShipmentId: string | null;
+  referenceNo: string | null;
+  cartons: number | null;
+  weightKg: string | null;
+}
+
+export interface PodRevisionLine {
+  containerLineId: string;
+  lineNo: number;
+  position: number;
+  source: PodLineValues;
+  override: PodLineValues;
+  fbaShipmentId: string;
+  referenceNo: string | null;
+  cartons: number;
+  weightKg: string | null;
+  warnings: PodLineWarning[];
+}
+
+export interface PodRevisionContainer {
+  containerId: string;
+  containerNo: string;
+  position: number;
+  systemPallets: number;
+  usedPallets: number;
+  defaultPallets: number;
+  palletOverride: number | null;
+  palletCount: number;
+  lines: PodRevisionLine[];
+}
+
+export interface PodRevisionFile {
+  kind: "PDF" | "XLSX";
+  generatedFileId: string;
+  sha256: string | null;
+  sizeBytes: number | null;
+  mimeType: string | null;
+}
+
+export interface PodRevisionSummary {
+  id: string;
+  revisionNo: number;
+  isaId: string;
+  appointmentAt: string;
+  deliveryDateText: string;
+  deliveryDateTextIsDefault: boolean;
+  fulfillmentCenterSnapshot: { code: string; address: string };
+  totals: { pallets: number; cartons: number };
+  warnings: unknown[];
+  generationStatus: PodGenerationStatus | string;
+  generationErrorCode: string | null;
+  generatedAt: string | null;
+  files: PodRevisionFile[];
+  createdById: string | null;
+  createdAt: string;
+}
+
+export interface PodRevision extends PodRevisionSummary {
+  podDocumentId: string;
+  containers: PodRevisionContainer[];
+}
+
+export interface PodDocument {
+  id: string;
+  podNumber: string;
+  status: PodDocumentStatus | string;
+  fulfillmentCenter: { id: string; code: string; active: boolean };
+  currentRevisionNo: number;
+  voidReason: string | null;
+  voidedById: string | null;
+  voidedAt: string | null;
+  createdById: string | null;
+  createdAt: string;
+  updatedAt: string;
+  currentRevision: PodRevision | null;
+  generationJobId?: string | null;
+}
+
+export interface PodAuditEvent {
+  id: string;
+  eventCode: string;
+  revisionNo: number | null;
+  details: unknown;
+  actorUserId: string | null;
+  actorDisplaySnapshot: string;
+  occurredAt: string;
+}
+
+export interface PodPrintEvent {
+  id: string;
+  revisionNo: number;
+  actorUserId: string | null;
+  actorDisplaySnapshot: string;
+  requestedAt: string;
+}
+
+export interface PodDocumentDetail extends PodDocument {
+  revisions: PodRevisionSummary[];
+  auditEvents: PodAuditEvent[];
+  printEvents: PodPrintEvent[];
+}
+
+export interface PodDocumentListItem {
+  id: string;
+  podNumber: string;
+  status: PodDocumentStatus | string;
+  fulfillmentCenter: { id: string; code: string };
+  currentRevisionNo: number;
+  isaId: string | null;
+  appointmentAt: string | null;
+  deliveryDateText: string | null;
+  totals: { pallets: number; cartons: number } | null;
+  generationStatus: PodGenerationStatus | string | null;
+  containerNos: string[];
+  createdAt: string;
+  voidedAt: string | null;
+}
+
+export interface PodDocumentListResponse {
+  items: PodDocumentListItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface PodDocumentListFilters {
+  podNumber?: string;
+  fulfillmentCenterId?: string;
+  containerNo?: string;
+  fbaShipmentId?: string;
+  isaId?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  status?: PodDocumentStatusFilter;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface PodLineSelectionInput {
+  containerLineId: string;
+  overrideFbaShipmentId?: string;
+  overrideReferenceNo?: string;
+  overrideCartons?: number;
+  overrideWeightKg?: string;
+}
+
+export interface PodContainerSelectionInput {
+  containerId: string;
+  palletOverride?: number;
+  lines: PodLineSelectionInput[];
+}
+
+export interface SavePodDocumentInput {
+  fulfillmentCenterId: string;
+  isaId: string;
+  appointmentAt: string;
+  deliveryDateText?: string | null;
+  idempotencyKey: string;
+  containers: PodContainerSelectionInput[];
+}
+
+export interface SavePodRevisionInput extends SavePodDocumentInput {
+  expectedRevision: number;
+}
+
+export function listPodDocuments(
+  filters: PodDocumentListFilters = {},
+  options: ApiClientOptions = {},
+): Promise<PodDocumentListResponse> {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) {
+    if (value === undefined || value === null) continue;
+    const text = String(value).trim();
+    if (text) params.set(key, text);
+  }
+  const query = params.toString();
+  return createApiClient(options).get<PodDocumentListResponse>(
+    `/pod-documents${query ? `?${query}` : ""}`,
+  );
+}
+
+export function getPodCandidates(
+  query: {
+    fulfillmentCenterId: string;
+    containerNo: string;
+    excludePodDocumentId?: string;
+  },
+  options: ApiClientOptions = {},
+): Promise<PodCandidatesResponse> {
+  const params = new URLSearchParams({
+    fulfillmentCenterId: query.fulfillmentCenterId,
+    containerNo: query.containerNo,
+  });
+  if (query.excludePodDocumentId) {
+    params.set("excludePodDocumentId", query.excludePodDocumentId);
+  }
+  return createApiClient(options).get<PodCandidatesResponse>(
+    `/pod-documents/candidates?${params.toString()}`,
+  );
+}
+
+export function createPodDocument(
+  body: SavePodDocumentInput,
+  options: ApiClientOptions = {},
+): Promise<PodDocument> {
+  return createApiClient(options).post<PodDocument>("/pod-documents", {
+    ...body,
+  });
+}
+
+export function revisePodDocument(
+  id: string,
+  body: SavePodRevisionInput,
+  options: ApiClientOptions = {},
+): Promise<PodDocument> {
+  return createApiClient(options).post<PodDocument>(
+    `/pod-documents/${encodeURIComponent(id)}/revisions`,
+    { ...body },
+  );
+}
+
+export function getPodDocument(
+  id: string,
+  options: ApiClientOptions = {},
+): Promise<PodDocumentDetail> {
+  return createApiClient(options).get<PodDocumentDetail>(
+    `/pod-documents/${encodeURIComponent(id)}`,
+  );
+}
+
+export function getPodRevision(
+  id: string,
+  revisionNo: number,
+  options: ApiClientOptions = {},
+): Promise<PodRevision> {
+  return createApiClient(options).get<PodRevision>(
+    `/pod-documents/${encodeURIComponent(id)}/revisions/${revisionNo}`,
+  );
+}
+
+export function generatePodRevision(
+  id: string,
+  revisionNo: number,
+  options: ApiClientOptions = {},
+): Promise<PodRevision> {
+  return createApiClient(options).post<PodRevision>(
+    `/pod-documents/${encodeURIComponent(id)}/revisions/${revisionNo}/generate`,
+  );
+}
+
+/** Records a print request and returns the stored PDF bytes of that revision. */
+export function printPodRevision(
+  id: string,
+  revisionNo: number,
+  options: ApiClientOptions = {},
+): Promise<Blob> {
+  return createApiClient(options).post<Blob>(
+    `/pod-documents/${encodeURIComponent(id)}/revisions/${revisionNo}/print`,
+  );
+}
+
+export function voidPodDocument(
+  id: string,
+  reason: string,
+  options: ApiClientOptions = {},
+): Promise<PodDocument> {
+  return createApiClient(options).post<PodDocument>(
+    `/pod-documents/${encodeURIComponent(id)}/void`,
+    { reason },
+  );
+}
+
+/** Same-origin Web route that streams one revision's stored PDF or Excel bytes. */
+export function getPodRevisionDownloadUrl(
+  id: string,
+  revisionNo: number,
+  kind: "pdf" | "xlsx",
+  baseUrl = getPublicApiBaseUrl(),
+): string {
+  return buildWebUrl(
+    `/pod/${encodeURIComponent(id)}/revisions/${revisionNo}/${kind}`,
+    apiBaseToWebBaseUrl(baseUrl),
+  );
+}
+
 export class ApiClient {
   private readonly authToken: string | null;
   private readonly baseUrl: string;
@@ -3903,6 +4219,13 @@ async function parseResponseBody(response: Response): Promise<unknown> {
 
   if (contentType.includes("application/json")) {
     return response.json();
+  }
+  if (
+    contentType.includes("application/pdf") ||
+    contentType.includes("spreadsheetml") ||
+    contentType.includes("application/octet-stream")
+  ) {
+    return response.blob();
   }
 
   return response.text();

@@ -2627,4 +2627,356 @@ export const zhMessages = {
     "该代码在同一文件前面已出现。",
   "i18n.pod.warehouseList.rowResult.unknown":
     "未导入。",
+  "i18n.admin.permissionAction.print":
+    "打印",
+  "i18n.admin.permissionAction.void":
+    "作废",
+  "i18n.admin.permissionResource.podDocument":
+    "POD 单据",
+  "i18n.pod.nav.documents":
+    "POD 列表",
+  "i18n.pod.nav.label":
+    "POD 子菜单",
+  "i18n.pod.forbiddenDescription":
+    "你的账号没有此 POD 页面所需的权限。如需访问，请联系管理员。",
+  "i18n.pod.loadFailed":
+    "无法加载 POD 数据",
+  "i18n.pod.podNumber":
+    "POD 编号",
+  "i18n.pod.fulfillmentCenter":
+    "亚马逊仓库",
+  "i18n.pod.fba":
+    "FBA 货件 ID",
+  "i18n.pod.reference":
+    "Ref# 参考号",
+  "i18n.pod.weightKg":
+    "重量（kg）",
+  "i18n.pod.isa":
+    "ISA 预约号",
+  "i18n.pod.appointment":
+    "预约时间",
+  "i18n.pod.deliveryText":
+    "打印时间文本",
+  "i18n.pod.totalPallets":
+    "托盘合计",
+  "i18n.pod.totalCartons":
+    "总箱数",
+  "i18n.pod.totals":
+    "合计",
+  "i18n.pod.totalsValue":
+    "{pallets} 托 · {cartons} 箱",
+  "i18n.pod.revisionLabel":
+    "第 {revision} 版",
+  "i18n.pod.status.active":
+    "有效",
+  "i18n.pod.status.voided":
+    "已作废",
+  "i18n.pod.generation.queued":
+    "排队生成中",
+  "i18n.pod.generation.generated":
+    "已生成",
+  "i18n.pod.generation.failed":
+    "生成失败",
+  "i18n.pod.generation.unknown":
+    "未生成",
+  "i18n.pod.list.title":
+    "POD 列表",
+  "i18n.pod.list.description":
+    "所有已保存的 POD 及其版本。已作废的 POD 仍保留在这里，可以查看和下载。",
+  "i18n.pod.list.new":
+    "新建 POD",
+  "i18n.pod.list.anyFc":
+    "全部亚马逊仓库",
+  "i18n.pod.list.anyStatus":
+    "全部状态",
+  "i18n.pod.list.dateFrom":
+    "预约日期从",
+  "i18n.pod.list.dateTo":
+    "预约日期至",
+  "i18n.pod.list.search":
+    "搜索",
+  "i18n.pod.list.reset":
+    "清除筛选",
+  "i18n.pod.list.count":
+    "共 {count} 个 POD",
+  "i18n.pod.list.empty":
+    "没有符合筛选条件的 POD。",
+  "i18n.pod.list.generation":
+    "文件",
+  "i18n.pod.list.pagination":
+    "POD 列表分页",
+  "i18n.pod.composer.newTitle":
+    "新建 POD",
+  "i18n.pod.composer.newDescription":
+    "选择一个亚马逊仓库，加入本车的柜子，勾选要送的明细行。保存时由服务端校验所有数值并计算合计。",
+  "i18n.pod.composer.editTitle":
+    "编辑 {pod}",
+  "i18n.pod.composer.editDescription":
+    "内容从第 {revision} 版预填。保存后生成新版本，之前的版本及其文件保持不变。",
+  "i18n.pod.composer.fcSection":
+    "亚马逊仓库",
+  "i18n.pod.composer.fcSearch":
+    "按代码搜索",
+  "i18n.pod.composer.fcSearchPlaceholder":
+    "例如 YEG2",
+  "i18n.pod.composer.fcChoose":
+    "请选择亚马逊仓库",
+  "i18n.pod.composer.fcLockedHint":
+    "已加入柜子，仓库已锁定。移除全部柜子后才能更换。",
+  "i18n.pod.composer.fcLockedEdit":
+    "已保存的 POD 不能更换亚马逊仓库。",
+  "i18n.pod.composer.noActiveFc":
+    "没有启用的亚马逊仓库。请先在仓库列表中新增。",
+  "i18n.pod.composer.containersSection":
+    "柜子",
+  "i18n.pod.composer.addContainer":
+    "加入柜子",
+  "i18n.pod.composer.adding":
+    "正在加载明细…",
+  "i18n.pod.composer.noContainers":
+    "还没有加入柜子。",
+  "i18n.pod.composer.candidatesFallback":
+    "无法加载 {containers} 的当前明细，只显示已保存的行。",
+  "i18n.pod.composer.systemPallets":
+    "系统托盘数",
+  "i18n.pod.composer.usedPallets":
+    "其他 POD 已用",
+  "i18n.pod.composer.defaultPallets":
+    "默认值",
+  "i18n.pod.composer.palletAdjusted":
+    "已人工调整：{value}（默认 {defaultValue}）",
+  "i18n.pod.composer.removeContainer":
+    "移除柜子",
+  "i18n.pod.composer.selectAll":
+    "全选明细行",
+  "i18n.pod.composer.selectedOf":
+    "已选 {selected} / {total} 行",
+  "i18n.pod.composer.include":
+    "勾选",
+  "i18n.pod.composer.includeLine":
+    "勾选第 {line} 行",
+  "i18n.pod.composer.lineLabel":
+    "第 {line} 行",
+  "i18n.pod.composer.lineNo":
+    "行号",
+  "i18n.pod.composer.warnings":
+    "提示",
+  "i18n.pod.composer.sourceValue":
+    "原值：{value}",
+  "i18n.pod.composer.sourceEmpty":
+    "原值：空",
+  "i18n.pod.composer.deliverySection":
+    "预约信息",
+  "i18n.pod.composer.isaPlaceholder":
+    "只填数字",
+  "i18n.pod.composer.restoreDefault":
+    "恢复默认",
+  "i18n.pod.composer.deliveryDefaultHint":
+    "根据预约时间自动生成。",
+  "i18n.pod.composer.deliveryCustomHint":
+    "已手动修改。点“恢复默认”可重新按预约时间生成。",
+  "i18n.pod.composer.selectedLines":
+    "已勾选行数",
+  "i18n.pod.composer.totalsHint":
+    "合计仅供核对，保存后的 POD 以服务端计算的合计为准。",
+  "i18n.pod.composer.save":
+    "保存并生成",
+  "i18n.pod.composer.saveRevision":
+    "保存为新版本",
+  "i18n.pod.composer.saving":
+    "正在保存…",
+  "i18n.pod.composer.reload":
+    "重新加载最新版本",
+  "i18n.pod.detail.headline":
+    "亚马逊仓库 {fc} · 当前第 {revision} 版",
+  "i18n.pod.detail.edit":
+    "编辑",
+  "i18n.pod.detail.void":
+    "作废 POD",
+  "i18n.pod.detail.voidReasonLabel":
+    "作废原因（必填）",
+  "i18n.pod.detail.voidContinue":
+    "继续",
+  "i18n.pod.detail.voidConfirmText":
+    "确定作废 {pod}？作废后仍可查看和下载，但不能再编辑或打印。",
+  "i18n.pod.detail.voidConfirm":
+    "确认作废",
+  "i18n.pod.detail.voidedAt":
+    "已于 {time} 作废",
+  "i18n.pod.detail.voidReason":
+    "原因：",
+  "i18n.pod.detail.voided":
+    "POD 已作废。",
+  "i18n.pod.detail.printed":
+    "第 {revision} 版已打开打印对话框，打印请求已记录。",
+  "i18n.pod.detail.regenerated":
+    "第 {revision} 版已重新生成。",
+  "i18n.pod.detail.currentRevision":
+    "当前版本：第 {revision} 版",
+  "i18n.pod.detail.queuedHint":
+    "正在生成 PDF 和 Excel 文件，本页会自动刷新。",
+  "i18n.pod.detail.retry":
+    "重试生成",
+  "i18n.pod.detail.print":
+    "打印",
+  "i18n.pod.detail.downloadPdf":
+    "下载 PDF",
+  "i18n.pod.detail.downloadXlsx":
+    "下载 Excel",
+  "i18n.pod.detail.xlsxNote":
+    "在 Excel 中的修改不会同步回系统。如需修改，请在这里编辑 POD。",
+  "i18n.pod.detail.defaultText":
+    "默认文本",
+  "i18n.pod.detail.customText":
+    "手动修改的文本",
+  "i18n.pod.detail.containerPallets":
+    "{pallets} 托",
+  "i18n.pod.detail.overridden":
+    "（已修改）",
+  "i18n.pod.detail.revisions":
+    "版本历史",
+  "i18n.pod.detail.revision":
+    "版本",
+  "i18n.pod.detail.savedAt":
+    "保存时间",
+  "i18n.pod.detail.pdf":
+    "PDF 文件",
+  "i18n.pod.detail.xlsx":
+    "Excel 文件",
+  "i18n.pod.detail.reprint":
+    "重新打印",
+  "i18n.pod.detail.printEvents":
+    "打印记录",
+  "i18n.pod.detail.noPrintEvents":
+    "还没有打印记录。",
+  "i18n.pod.detail.auditEvents":
+    "审计记录",
+  "i18n.pod.detail.printFrame":
+    "POD 打印预览",
+  "i18n.pod.audit.created":
+    "已创建",
+  "i18n.pod.audit.revised":
+    "已保存新版本",
+  "i18n.pod.audit.generated":
+    "文件已生成",
+  "i18n.pod.audit.generationFailed":
+    "生成失败",
+  "i18n.pod.audit.pdfDownloaded":
+    "已下载 PDF",
+  "i18n.pod.audit.xlsxDownloaded":
+    "已下载 Excel",
+  "i18n.pod.audit.printRequested":
+    "已请求打印",
+  "i18n.pod.audit.voided":
+    "已作废",
+  "i18n.pod.audit.other":
+    "其他事件",
+  "i18n.pod.warning.fbaMissing":
+    "缺少 FBA",
+  "i18n.pod.warning.fbaMultiple":
+    "一个单元格有多个 FBA",
+  "i18n.pod.warning.fbaTextTrimmed":
+    "已去除 FBA 单元格中的多余文字",
+  "i18n.pod.warning.fbaFormatInvalid":
+    "FBA 格式可能有误",
+  "i18n.pod.warning.referenceMissing":
+    "缺少 Ref#",
+  "i18n.pod.warning.weightMissing":
+    "缺少重量",
+  "i18n.pod.warning.fbaOnOtherPod":
+    "已在 POD 中",
+  "i18n.pod.warning.unknown":
+    "请核对此行",
+  "i18n.pod.error.requestFailed":
+    "请求失败，请重试。",
+  "i18n.pod.error.fcRequired":
+    "请先选择亚马逊仓库。",
+  "i18n.pod.error.containerNoRequired":
+    "请输入柜号。",
+  "i18n.pod.error.fcNotFound":
+    "找不到该亚马逊仓库。",
+  "i18n.pod.error.fcInactive":
+    "该亚马逊仓库已停用，不能用于新 POD。",
+  "i18n.pod.error.fcLocked":
+    "已保存的 POD 不能更换亚马逊仓库。",
+  "i18n.pod.error.containerNotFound":
+    "没有找到该柜号。",
+  "i18n.pod.error.containerNoLinesForFc":
+    "该柜子没有发往此亚马逊仓库的明细。",
+  "i18n.pod.error.containerNotUnloaded":
+    "该柜子还没有登记已拆完。",
+  "i18n.pod.error.containerAlreadyAdded":
+    "该柜子已在 POD 中。",
+  "i18n.pod.error.containersRequired":
+    "请至少加入一个柜子。",
+  "i18n.pod.error.containerNoSelectedLines":
+    "每个柜子至少要勾选一行。",
+  "i18n.pod.error.tooManyLines":
+    "一个 POD 的明细行太多。",
+  "i18n.pod.error.lineNotInContainerFc":
+    "有明细行不属于该柜子和亚马逊仓库，请重新加载柜子。",
+  "i18n.pod.error.lineDuplicate":
+    "有明细行重复提交。",
+  "i18n.pod.error.lineShipmentIdRequired":
+    "每个勾选的行都需要 FBA 货件 ID。",
+  "i18n.pod.error.lineShipmentIdInvalid":
+    "有 FBA 货件 ID 无效。",
+  "i18n.pod.error.lineReferenceInvalid":
+    "有 Ref# 过长或包含无效字符。",
+  "i18n.pod.error.lineCartonsInvalid":
+    "箱数必须是大于等于 0 的整数。",
+  "i18n.pod.error.lineWeightInvalid":
+    "重量必须是大于等于 0 的数字，最多 3 位小数。",
+  "i18n.pod.error.palletCountInvalid":
+    "托盘数必须是大于等于 0 的整数。",
+  "i18n.pod.error.isaInvalid":
+    "ISA 必须是 1 到 20 位数字。",
+  "i18n.pod.error.appointmentInvalid":
+    "请填写有效的预约时间。",
+  "i18n.pod.error.deliveryTextInvalid":
+    "打印时间文本过长（最多 40 个字符）。",
+  "i18n.pod.error.idempotencyKeyInvalid":
+    "保存请求格式有误，请刷新页面后重试。",
+  "i18n.pod.error.idempotencyKeyReused":
+    "此次保存已用于不同的内容，请重新保存。",
+  "i18n.pod.error.expectedRevisionInvalid":
+    "版本号无效，请刷新页面。",
+  "i18n.pod.error.notFound":
+    "找不到该 POD。",
+  "i18n.pod.error.revisionNotFound":
+    "找不到该版本。",
+  "i18n.pod.error.revisionConflict":
+    "在你打开之后，已有人保存了此 POD。请重新加载最新版本，再修改一次。",
+  "i18n.pod.error.voided":
+    "此 POD 已作废，不能修改或打印。",
+  "i18n.pod.error.voidReasonRequired":
+    "请填写作废原因。",
+  "i18n.pod.error.voidReasonInvalid":
+    "原因过长（最多 500 个字符）。",
+  "i18n.pod.error.revisionNotGenerated":
+    "该版本还没有生成文件。",
+  "i18n.pod.error.fileMissing":
+    "存储的文件缺失，请重新生成该版本。",
+  "i18n.pod.error.filterInvalid":
+    "筛选条件无效。",
+  "i18n.pod.error.generationWorkerFailed":
+    "POD 生成程序失败，请重试生成。",
+  "i18n.pod.error.generationStorageFailed":
+    "生成的文件无法保存，请重试生成。",
+  "i18n.pod.error.renderFailed":
+    "POD 文件渲染失败，请重试生成。",
+  "i18n.pod.error.renderFontUnavailable":
+    "服务器缺少 POD 所需字体，请联系管理员更新服务器。",
+  "i18n.pod.error.renderLayoutInvalid":
+    "POD 版式模板无效，请联系管理员。",
+  "i18n.pod.error.renderPayloadInvalid":
+    "POD 内容无法渲染，请核对后重新保存。",
+  "i18n.pod.error.renderTextOverflow":
+    "有内容太长，POD 上放不下。请缩短后重新保存。",
+  "i18n.pod.error.renderTotalMismatch":
+    "渲染时 POD 合计不一致，请重试生成。",
+  "i18n.pod.composer.lineFieldLabel":
+    "{line}{field}",
+  "i18n.pod.detail.printDownloaded":
+    "此浏览器无法直接显示 PDF，第 {revision} 版已下载。请打开文件后打印，打印请求已记录。",
 } satisfies Record<MessageKey, string>;

@@ -24,6 +24,39 @@ export async function createDerivedRealWorkbook(
   testInfo: TestInfo,
   containerNo: string,
 ): Promise<string> {
+  return createDerivedWorkbookFrom(
+    testInfo,
+    SOURCE_WORKBOOK,
+    SOURCE_CONTAINER_NO,
+    containerNo,
+  );
+}
+
+/**
+ * Copies one real unloading plan under `samples/unloading-plans/` and replaces
+ * only its container number, so a test owns a unique container and SHA-256
+ * while every line, destination, FBA and weight stays the real business input.
+ */
+export async function createDerivedSampleWorkbook(
+  testInfo: TestInfo,
+  sampleFileName: string,
+  sourceContainerNo: string,
+  containerNo: string,
+): Promise<string> {
+  return createDerivedWorkbookFrom(
+    testInfo,
+    path.resolve(__dirname, "../../..", "samples/unloading-plans", sampleFileName),
+    sourceContainerNo,
+    containerNo,
+  );
+}
+
+async function createDerivedWorkbookFrom(
+  testInfo: TestInfo,
+  sourceWorkbook: string,
+  sourceContainerNo: string,
+  containerNo: string,
+): Promise<string> {
   const workbookPath = testInfo.outputPath(`${containerNo} UNLOADING PLAN.xlsx`);
   await mkdir(path.dirname(workbookPath), { recursive: true });
 
@@ -53,9 +86,9 @@ export async function createDerivedRealWorkbook(
         "if hits == 0:",
         "    raise SystemExit(f'container number {old} was not found in source workbook')",
       ].join("\n"),
-      SOURCE_WORKBOOK,
+      sourceWorkbook,
       workbookPath,
-      SOURCE_CONTAINER_NO,
+      sourceContainerNo,
       containerNo,
     ],
     { timeout: 30_000 },

@@ -30,3 +30,5 @@ RUN pnpm --filter web build
 # Copy only that contract source after the production build so API changes do not
 # invalidate the Web dependency or build layers.
 COPY apps/api/src/dashboard/dashboard.service.ts apps/api/src/dashboard/dashboard.service.ts
+# AMZ-POD-06: the Web unit test checks every POD stable code has a localized message.
+COPY apps/api/src/pod-documents/pod-rules.ts apps/api/src/pod-documents/pod-rules.ts
