@@ -196,7 +196,7 @@ async function verifyContainerInventoryInteraction(
   const prefix = fixture.containerNo.slice(0, -1);
   await page.goto(`/containers?containerNo=${prefix}&sort=status&direction=asc`);
   const containerSearch = page.getByRole("combobox", {
-    name: "Search container index",
+    name: "Container or FBA number",
   });
   await containerSearch.fill("");
   await containerSearch.fill(prefix);
@@ -216,7 +216,7 @@ async function verifyContainerInventoryInteraction(
   await expect(page.getByRole("option", { name: fixture.containerNo })).toBeVisible();
   await containerSearch.press("ArrowDown");
   await containerSearch.press("Enter");
-  await expect(page).toHaveURL(new RegExp(`/containers/${fixture.containerId}$`));
+  await expect(page).toHaveURL(new RegExp(`/containers/${fixture.containerId}\\?returnTo=`));
   await expect(
     page.getByRole("heading", {
       exact: true,
@@ -757,7 +757,7 @@ async function verifyRealBrowserZoom(
       const search = zoomPage.getByRole("combobox", {
         name:
           route.name === "containers"
-            ? locale === "en" ? "Search container index" : "搜索柜号索引"
+            ? locale === "en" ? "Container or FBA number" : "柜号或 FBA 号"
             : locale === "en" ? "Container No." : "柜号",
       });
       await search.fill(fixture.containerNo.slice(0, -1));

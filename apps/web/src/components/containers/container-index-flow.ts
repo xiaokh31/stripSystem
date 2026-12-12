@@ -100,6 +100,14 @@ export function containerIndexHref(filters: ContainerIndexFilters): string {
   return `/containers?${params.toString()}`;
 }
 
+/** WEB-OPS-12: the list URL to return to; the default list state has no query. */
+export function containerIndexReturnHref(filters: ContainerIndexFilters): string {
+  const href = containerIndexHref(filters);
+  return href === containerIndexHref(normalizeContainerIndexFilters({}))
+    ? "/containers"
+    : href;
+}
+
 const CONTAINER_LIFECYCLE_FILTERS = [
   "PARSED",
   "REPORT_GENERATED",

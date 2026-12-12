@@ -4,6 +4,7 @@ import {
   CONTAINER_CONSOLIDATED_FILTER_OPTIONS,
   CONTAINER_INDEX_SORT_FIELDS,
   containerIndexHref,
+  containerIndexReturnHref,
   normalizeContainerIndexFilters,
   type ContainerIndexFilters,
   type ContainerIndexSortDirection,
@@ -11,6 +12,7 @@ import {
 } from "@/components/containers/container-index-flow";
 import { ConsolidatedBadge } from "@/components/containers/consolidated-badge";
 import { ContainerQuickOpenCombobox } from "@/components/containers/container-search-controls";
+import { ContainerFbaMatchDetail } from "@/components/containers/container-fba-match";
 import {
   ApiClientError,
   listContainers,
@@ -20,6 +22,7 @@ import { formatLocalizedOperationalDateTime } from "@/lib/date-time";
 import type { Locale, MessageKey } from "@/lib/i18n/catalog";
 import { getServerLocale } from "@/lib/i18n/server";
 import { createTranslator } from "@/lib/i18n/translator";
+import { withReturnTo } from "@/lib/return-to";
 import { getServerApiOptions } from "@/lib/server-auth";
 import { DashboardFilterContext } from "@/components/dashboard/dashboard-filter-context";
 import { normalizeDashboardDrilldownContext } from "@/components/dashboard/drilldown-flow";
@@ -95,7 +98,10 @@ export default async function ContainersPage({
           className="grid gap-4 lg:grid-cols-[minmax(16rem,1fr)_minmax(12rem,16rem)_minmax(10rem,14rem)_auto] lg:items-end"
         >
           <div className="min-w-0">
-            <ContainerQuickOpenCombobox initialValue={filters.containerNo} />
+            <ContainerQuickOpenCombobox
+              initialValue={filters.containerNo}
+              listHref={containerIndexReturnHref(filters)}
+            />
           </div>
           <label className="grid gap-2 text-sm font-semibold text-zinc-800">
             <span>{t("Sort field")}</span>
@@ -223,6 +229,7 @@ function ContainerTable({
   locale: Locale;
 }) {
   const { format, t } = createTranslator(locale);
+  const listHref = containerIndexReturnHref(filters);
 
   if (containers.length === 0) {
     return (
@@ -285,7 +292,7 @@ function ContainerTable({
                 data-record-id={container.containerId}
                 key={container.containerId}
               >
-                <td className="px-3 py-4 font-semibold text-zinc-950">
+                <td className="max-w-[22rem] px-3 py-4 font-semibold text-zinc-950">
                   <span className="inline-flex flex-wrap items-center gap-2">
                     {container.containerNo}
                     <ConsolidatedBadge
@@ -293,6 +300,12 @@ function ContainerTable({
                       locale={locale}
                     />
                   </span>
+                  <ContainerFbaMatchDetail
+                    className="mt-1"
+                    item={container}
+                    locale={locale}
+                    query={filters.containerNo ?? ""}
+                  />
                 </td>
                 <td className="whitespace-nowrap px-3 py-4 text-zinc-700">
                   <time dateTime={container.createdAt}>
@@ -304,7 +317,7 @@ function ContainerTable({
                 <td className="px-3 py-4 text-right font-medium">{container.loadedPallets}</td>
                 <td className="px-3 py-4 text-right font-medium">{container.remainingPallets}</td>
                 <td className="px-3 py-4">
-                  <Link className="font-semibold text-teal-700 underline hover:text-teal-900" href={`/containers/${container.containerId}`}>
+                  <Link className="font-semibold text-teal-700 underline hover:text-teal-900" href={withReturnTo(`/containers/${container.containerId}`, listHref)}>
                     {t("Open")}
                   </Link>
                 </td>

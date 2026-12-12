@@ -10,6 +10,7 @@ import { formatOperationalDateTime } from "@/lib/date-time";
 import type { Locale, MessageKey } from "@/lib/i18n/catalog";
 import { getServerLocale } from "@/lib/i18n/server";
 import { createTranslator } from "@/lib/i18n/translator";
+import { resolveReturnTo, withReturnTo } from "@/lib/return-to";
 import { getServerApiOptions } from "@/lib/server-auth";
 import { firstValue } from "@/components/dashboard/drilldown-flow";
 
@@ -34,15 +35,26 @@ export default async function ContainerCorrectionHistoryPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { id } = await params;
-  const selectedCorrectionId = firstValue(
-    (await searchParams).correctionId,
-  )?.trim();
+  const query = await searchParams;
+  const selectedCorrectionId = firstValue(query.correctionId)?.trim();
+  // Keeps the container list state for the next step back.
+  const detailHref = withReturnTo(
+    `/containers/${id}`,
+    resolveReturnTo(query.returnTo, "/containers"),
+  );
   const locale = await getServerLocale();
   const { format, t } = createTranslator(locale);
   const state = await loadCorrectionHistory(id);
 
   if (!state.ok) {
-    return <CorrectionHistoryError error={state.error} id={id} locale={locale} />;
+    return (
+      <CorrectionHistoryError
+        detailHref={detailHref}
+        error={state.error}
+        id={id}
+        locale={locale}
+      />
+    );
   }
 
   return (
@@ -65,7 +77,7 @@ export default async function ContainerCorrectionHistoryPage({
           </div>
           <Link
             className="inline-flex min-h-10 items-center border border-zinc-300 bg-white px-4 text-sm font-semibold text-zinc-950 hover:bg-zinc-50"
-            href={`/containers/${state.container.id}`}
+            href={detailHref}
           >
             {t("Container detail")}
           </Link>
@@ -218,10 +230,12 @@ function targetId(correction: CorrectionFeedbackResponse): string {
 }
 
 function CorrectionHistoryError({
+  detailHref,
   error,
   id,
   locale,
 }: {
+  detailHref: string;
   error: ApiClientError;
   id: string;
   locale: Locale;
@@ -246,7 +260,7 @@ function CorrectionHistoryError({
       </section>
       <Link
         className="inline-flex min-h-10 w-fit items-center border border-zinc-300 bg-white px-4 text-sm font-semibold text-zinc-950 hover:bg-zinc-50"
-        href={`/containers/${id}`}
+        href={detailHref}
       >
         {t("Container detail")}
       </Link>

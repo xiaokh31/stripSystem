@@ -330,11 +330,14 @@ test("localized component key boundaries retain their MessageKey contracts", () 
 test("rendered web modules import an explicit translator", () => {
   const exemptFiles = new Set([
     "src/app/admin/page.tsx",
-    // This route is an exact alias of the localized parser-profile detail page.
+    // Both routes only choose the back target of the localized shared detail view.
+    "src/app/parser-profiles/[id]/page.tsx",
     "src/app/parser-profiles/[id]/review/page.tsx",
-    // Composes localized POD components and renders no copy of its own.
-    "src/app/pod/[id]/page.tsx",
     "src/app/reports/inventory/page.tsx",
+    // Decorative aria-hidden SVG shapes only; labels come from office-navigation.
+    "src/components/layout/office-nav-icons.tsx",
+    // Receives an already localized label from each page.
+    "src/components/layout/back-link.tsx",
   ]);
   const files = renderedSourceFiles();
   const missingTranslator = files

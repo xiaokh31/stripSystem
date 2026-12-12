@@ -1,6 +1,9 @@
 # 执行 WEB-OPS-11：Collapsible Office Sidebar
 
-Task-Status: OPEN
+Task-Status: DONE
+
+> 2026-12-11 完成：桌面侧栏可收起成 64px 图标栏，状态存 cookie `bestar_sidebar`，服务端首屏即按状态渲染。只改 Web，
+> 无新依赖。报告：`docs/reports/web-ops-11-collapsible-sidebar-verification.md`。
 
 ## 优先级与前置任务
 

@@ -1,13 +1,24 @@
 import { ImportUploadForm } from "@/components/imports/import-upload-form";
+import { BackLink } from "@/components/layout/back-link";
 import { getServerLocale } from "@/lib/i18n/server";
 import { createTranslator } from "@/lib/i18n/translator";
+import { resolveReturnTo } from "@/lib/return-to";
 
-export default async function NewImportPage() {
+export default async function NewImportPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const { returnTo } = await searchParams;
   const locale = await getServerLocale();
   const { t } = createTranslator(locale);
 
   return (
     <main className="office-main-content flex flex-1 flex-col gap-4 py-6">
+      <BackLink
+        href={resolveReturnTo(returnTo, "/imports")}
+        label={t("Back to imports")}
+      />
       <section className="border border-zinc-200 bg-white p-5 shadow-sm">
         <p className="text-sm font-semibold uppercase text-teal-700">
           {t("New import")}

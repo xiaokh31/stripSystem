@@ -28,9 +28,11 @@ describe('Shared container suggestions API (e2e)', () => {
   beforeEach(async () => {
     configureAuthTestEnv();
     prisma = {
-      $queryRaw: jest.fn().mockResolvedValue([
-        { containerId: 'container-1', containerNo: 'CSNU8877228' },
-      ]),
+      $queryRaw: jest
+        .fn()
+        .mockResolvedValue([
+          { containerId: 'container-1', containerNo: 'CSNU8877228' },
+        ]),
     };
     installAuthMock(prisma, [containersReader, inventoryReader]);
 
@@ -55,7 +57,8 @@ describe('Shared container suggestions API (e2e)', () => {
       .get('/api/containers/suggestions?query=csnu&limit=10')
       .set('Authorization', authHeaderFor(containersReader))
       .expect(200);
-    expect(containersResponse.body).toEqual({
+    // WEB-OPS-10 adds stable match fields on the containers surface only.
+    expect(containersResponse.body).toMatchObject({
       items: [{ containerId: 'container-1', containerNo: 'CSNU8877228' }],
     });
 
@@ -81,6 +84,43 @@ describe('Shared container suggestions API (e2e)', () => {
       .get('/api/containers/suggestions?query=csnu')
       .set('Authorization', authHeaderFor(inventoryReader))
       .expect(403);
+  });
+
+  it('keeps the inventory endpoint free of FBA matching even for an FBA-shaped query (WEB-OPS-10)', async () => {
+    await request(app.getHttpServer())
+      .get('/api/inventory/container-suggestions?query=FBA19QX4ZK2M')
+      .set('Authorization', authHeaderFor(inventoryReader))
+      .expect(200);
+    const statement = (prisma.$queryRaw.mock.calls[0]?.[0] as string[]).join(
+      '?',
+    );
+    expect(statement).not.toContain('container_lines');
+
+    prisma.$queryRaw.mockResolvedValueOnce([
+      {
+        containerId: 'container-1',
+        containerNo: 'CSNU8877228',
+        containerNoMatched: false,
+        fbaMatched: true,
+        matchedFbaShipmentIds: ['FBA19QX4ZK2M'],
+        matchedFbaShipmentCount: 1,
+      },
+    ]);
+    const containers = await request(app.getHttpServer())
+      .get('/api/containers/suggestions?query=qx4zk2m')
+      .set('Authorization', authHeaderFor(containersReader))
+      .expect(200);
+    expect(containers.body).toEqual({
+      items: [
+        {
+          containerId: 'container-1',
+          containerNo: 'CSNU8877228',
+          matchedBy: ['FBA_SHIPMENT_ID'],
+          matchedFbaShipmentIds: ['FBA19QX4ZK2M'],
+          matchedFbaShipmentCount: 1,
+        },
+      ],
+    });
   });
 
   it('validates query length and limit boundaries and treats whitespace as empty', async () => {

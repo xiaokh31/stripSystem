@@ -2115,7 +2115,14 @@ export const enMessages = {
   "i18n.inventorySync.actualPallets": "Actual pallets",
   "i18n.inventorySync.createdPallets": "New pallets",
   "i18n.inventorySync.reusedPallets": "Existing labels",
-  "Search container index": "Search container index",
+  "i18n.containers.backToList": "Back to containers",
+  "i18n.containers.search.label": "Container or FBA number",
+  "i18n.containers.search.placeholder": "Enter a container number or FBA number",
+  "i18n.containers.search.instructions":
+    "Search by container number or FBA number (at least 4 characters for FBA). Use the up and down arrow keys to review suggestions.",
+  "i18n.containers.search.fbaPrefix": "FBA No.",
+  "i18n.containers.search.moreFba": "+{count} more",
+  "i18n.containers.search.fbaTitle": "Matched FBA number: {value}",
   "Enter a container number": "Enter a container number",
   "Loading container suggestions": "Loading container suggestions",
   "No matching containers": "No matching containers",
@@ -2126,7 +2133,9 @@ export const enMessages = {
   "Use the up and down arrow keys to review container suggestions.":
     "Use the up and down arrow keys to review container suggestions.",
   "i18n.containerCombobox.resultCount": "{count} matching container(s)",
+  "Collapse menu": "Collapse menu",
   "Collapse unloading wage section": "Collapse unloading wage section",
+  "Expand menu": "Expand menu",
   "Expand unloading wage section": "Expand unloading wage section",
   "i18n.parserLearning.entryTitle": "Teach this workbook layout",
   "i18n.parserLearning.entryDescription":
@@ -2396,6 +2405,7 @@ export const enMessages = {
   "i18n.parserProfiles.open": "Open review",
   "i18n.parserProfiles.detail": "Profile review",
   "i18n.parserProfiles.back": "Back to profiles",
+  "i18n.parserProfiles.backToDetail": "Back to profile detail",
   "i18n.parserProfiles.structuralAnchors": "Structural anchors",
   "i18n.parserProfiles.mappingSummary": "Mapping summary",
   "i18n.parserProfiles.mappedFields": "Mapped fields",
@@ -2874,6 +2884,8 @@ export const enMessages = {
     "Void",
   "i18n.admin.permissionResource.podDocument":
     "POD documents",
+  "i18n.pod.backToList": "Back to POD list",
+  "i18n.pod.backToDetail": "Back to POD detail",
   "i18n.pod.nav.documents":
     "POD list",
   "i18n.pod.nav.label":

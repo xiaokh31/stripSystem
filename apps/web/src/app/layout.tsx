@@ -12,6 +12,10 @@ import { getServerLocale } from "@/lib/i18n/server";
 import { createTranslator } from "@/lib/i18n/translator";
 import { getServerCurrentUser } from "@/lib/server-auth";
 import {
+  normalizeSidebarPreference,
+  SIDEBAR_COOKIE_NAME,
+} from "@/lib/sidebar";
+import {
   normalizeThemePreference,
   THEME_COOKIE_NAME,
 } from "@/lib/theme";
@@ -36,6 +40,9 @@ export default async function RootLayout({
   const cookieStore = await cookies();
   const locale = await getServerLocale();
   const theme = normalizeThemePreference(cookieStore.get(THEME_COOKIE_NAME)?.value);
+  const sidebar = normalizeSidebarPreference(
+    cookieStore.get(SIDEBAR_COOKIE_NAME)?.value,
+  );
   const [currentUser, shellHealth] = await Promise.all([
     getServerCurrentUser(),
     getShellHealth(),
@@ -55,6 +62,7 @@ export default async function RootLayout({
             currentUser={currentUser}
             health={shellHealth}
             locale={locale}
+            sidebar={sidebar}
             theme={theme}
           >
             {children}

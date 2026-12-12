@@ -54,6 +54,17 @@
 - 2026-12-10 补充决定：每个 POD revision 同时输出 PDF（正式打印件）和可编辑 Excel，Excel 由 Git 跟踪的脱敏版式
   工作簿生成，修改不回写系统（`AMZ-POD-02`、`05`、`06`）；模板中的 Warehouse List 通过有审计的
   上传→预览→确认功能一次性导入，不做 seed（`AMZ-POD-04`）。
+- 2026-12-11 `WEB-OPS-12` 已 DONE：导入详情（含加载失败）、上传页、模板详情/审核、柜详情、POD 详情/新建/编辑统一使用
+  "← 返回 xxx"链接；导入、柜、POD 列表的筛选、排序和页码经 `returnTo` 恢复，只接受固定上一级路径，其他值退回默认列表。
+  不用浏览器后退，只改 Web。报告 `docs/reports/web-ops-12-back-navigation-verification.md`。没有后续开发 Task。
+- 2026-12-11 `WEB-OPS-11` 已 DONE：桌面侧栏可在 256px 和 64px 图标栏之间切换，cookie `bestar_sidebar` 按浏览器记住，
+  服务端首屏按状态渲染；收起时悬停或聚焦显示本地化菜单名；12 个内联 SVG 图标，无新依赖；窄屏菜单、权限、API 不变。
+  报告 `docs/reports/web-ops-11-collapsible-sidebar-verification.md`。下一个开发 Task：`WEB-OPS-12`。
+- 2026-12-11 `WEB-OPS-10` 已 DONE：柜子页搜索框（联想和 `?containerNo=` 列表）同时匹配柜号与
+  `container_lines.fba_shipment_id`（去空白、转大写、子串；少于 4 个字符只匹配柜号），返回 stable 字段 `matchedBy`、
+  `matchedFbaShipmentIds`（最多 3 个）、`matchedFbaShipmentCount`；一个 FBA 多柜全部列出；列表仍为单条 SQL；
+  库存页联想 response 不变。10 万行 p95：联想 102.8 ms、列表 164.7 ms，未加 `pg_trgm` 索引。生产历史柜需先跑
+  AMZ-POD-03 backfill。报告 `docs/reports/web-ops-10-container-fba-search-verification.md`。下一个开发 Task：`WEB-OPS-11`。
 - 2026-12-11 `FILE-UPLOAD-03` 代码完成（`CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING`）：共享柜号规则（系统柜号不带 `B`，
   `B` 为拼柜标记，来源 filename/content，`CONTAINER_NO_FILENAME_MISMATCH`、`CONTAINER_NO_SUFFIX_UNKNOWN`），worker 收到原始文件名；
   mapping 合同 v2（全部可见 sheet、表头/柜号一致性、无标签合计行核对 `SUMMARY_ROW_TOTAL_MISMATCH`）；`containers.is_consolidated`
@@ -71,13 +82,20 @@
   业务确认：文件名柜号末尾的 `B` 只是拼柜标记（美国陆运、53 尺柜、与其他货拼柜），与表内不带 `B` 的柜号是同一个柜。
   03 统一所有 parser：系统柜号存不带 `B` 的 11 位柜号，另存拼柜标记并在页面显示"拼柜"标签；不改托盘、工资分类
   或计算；已有带 `B` 的历史柜（如 `ZCSU9025988B`）不自动改名。
-- 2026-12-11 新增 `WEB-OPS-10Container Search by FBA Shipment Id.md`（`OPEN`）：柜子页搜索框同时按柜号和
+- 2026-12-11 新增 `WEB-OPS-10Container Search by FBA Shipment Id.md`（规划时 `OPEN`，已 DONE）：柜子页搜索框同时按柜号和
   FBA Shipment ID 检索（去空白、不区分大小写、子串匹配，少于 4 个字符只匹配柜号），联想和列表显示命中的 FBA，
   一个 FBA 对应多柜时全部列出；库存页联想不变。必须在 `FILE-UPLOAD-03` 达到终态后执行（两者都改柜列表筛选）。
   生产库历史数据要先跑 AMZ-POD-03 的 shipment backfill 才能查到。
-- 2026-12-11 新增 `WEB-OPS-11Collapsible Office Sidebar.md`（`OPEN`）：桌面左侧菜单可收起成图标栏（用户确认），
+- 2026-12-11 新增 `WEB-OPS-11Collapsible Office Sidebar.md`（规划时 `OPEN`，已 DONE）：桌面左侧菜单可收起成图标栏（用户确认），
   状态按浏览器 cookie 记住，服务端首屏即按状态渲染。不改窄屏菜单、权限或 API。等 `FILE-UPLOAD-03` 达到终态后执行，
   与 `WEB-OPS-10` 互不依赖但不要同时执行。
+- 2026-12-11 新增 `WEB-OPS-12Consistent Back Navigation from Detail Pages.md`（规划时 `OPEN`，已 DONE）：用户报告导入详情没有返回按钮；
+  检查 21 个子页面后，统一给导入详情、上传页、模板审核、柜详情、POD 详情/新建/编辑加"← 返回 xxx"链接，
+  从列表进入时用校验过的 `returnTo` 恢复筛选和页码。只改 Web。在 `WEB-OPS-10` 和 `WEB-OPS-11` 都达到终态后执行。
+- 2026-12-11 新增 `WEB-E2E-01Stale Playwright Spec Repair.md` 与 `WEB-E2E-02Full Playwright Baseline and Runner.md`
+  （均为 `OPEN`）：01 按根因修好过时的 Playwright spec（除已报告的 4 个外，读代码又找到 7 个同类文件），只改测试，
+  不恢复 API 已移除的 `storedPath`/`storagePath`；02 跑全部 spec 的基线，修好其余过时项，并新增统一的
+  `scripts/run-web-e2e.sh`。按 01 → 02 顺序执行。发现的产品缺陷另立 Task，不改断言迁就。
 - 2026-12-10 待办（已推迟，未规划）：AI 辅助解析原始清单。要求做成与模型厂商无关的接口，并提供开关，
   将来可能接入本地部署的千问模型。必须符合 ADR 0004：AI 只提出 parser profile 草稿，由人工批准。
   AMZ-POD 线路完成前不规划、不实现。

@@ -325,6 +325,150 @@ body:has([data-parser-profile-workspace="true"]) {
   transform: translate(-50%, 0);
 }
 
+/* WEB-OPS-11: collapsible desktop office rail. One variable drives both the
+   rail width and the content offset so they can never disagree. */
+[data-office-shell] {
+  --office-sidebar-width: 16rem;
+}
+
+[data-office-shell][data-sidebar="collapsed"] {
+  --office-sidebar-width: 4rem;
+}
+
+.office-sidebar-rail {
+  transition: width 180ms ease;
+}
+
+.office-shell-content {
+  transition: padding-left 180ms ease;
+}
+
+.office-sidebar-collapsed-only {
+  display: none;
+}
+
+[data-sidebar="collapsed"] .office-sidebar-expanded-only {
+  display: none;
+}
+
+[data-sidebar="collapsed"] .office-sidebar-collapsed-only {
+  display: block;
+}
+
+.office-sidebar-rail .brand-logo-icon {
+  width: 40px;
+}
+
+.office-nav-rail-link {
+  position: relative;
+}
+
+.office-nav-icon {
+  flex: none;
+}
+
+[data-sidebar="collapsed"] .office-nav-rail-link {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+[data-sidebar="collapsed"] .office-nav-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.office-nav-rail-link:focus-visible,
+.office-sidebar-toggle:focus-visible {
+  outline: 2px solid var(--forklift-amber);
+  outline-offset: -2px;
+}
+
+.office-nav-tooltip {
+  position: fixed;
+  left: calc(var(--office-sidebar-width) + 8px);
+  z-index: 60;
+  padding: 6px 8px;
+  background: var(--surface-raised);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 20%);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  pointer-events: none;
+  transform: translateY(-50%);
+  white-space: nowrap;
+}
+
+.office-sidebar-toggle {
+  position: relative;
+  display: flex;
+  width: 100%;
+  min-height: 40px;
+  align-items: center;
+  gap: 12px;
+  border: 0;
+  padding-inline: 14px;
+  background: transparent;
+  color: rgb(228 228 231);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.office-sidebar-toggle:hover {
+  background: rgb(255 255 255 / 6%);
+  color: #fff;
+}
+
+.office-sidebar-toggle svg {
+  flex: none;
+}
+
+[data-sidebar="collapsed"] .office-sidebar-toggle {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+[data-sidebar="collapsed"] .office-sidebar-toggle-label {
+  display: none;
+}
+
+.office-sidebar-toggle::after {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 20px);
+  z-index: 60;
+  display: none;
+  padding: 6px 8px;
+  background: var(--surface-raised);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 20%);
+  color: var(--text);
+  content: attr(data-tooltip);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  pointer-events: none;
+  transform: translateY(-50%);
+  white-space: nowrap;
+}
+
+[data-sidebar="collapsed"] .office-sidebar-toggle:hover::after,
+[data-sidebar="collapsed"] .office-sidebar-toggle:focus-visible::after {
+  display: block;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .office-sidebar-rail,
+  .office-shell-content {
+    transition: none;
+  }
+}
+
 html:root .bg-white {
   background-color: var(--surface-raised) !important;
 }

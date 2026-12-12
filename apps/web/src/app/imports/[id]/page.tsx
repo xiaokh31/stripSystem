@@ -23,11 +23,13 @@ import {
   statusTone,
   toParseResultSummary,
 } from "@/components/imports/import-detail-flow";
+import { BackLink } from "@/components/layout/back-link";
 import { FilenameReviewNotice } from "@/components/imports/filename-review-notice";
 import type { Locale, MessageKey } from "@/lib/i18n/catalog";
 import { getServerLocale } from "@/lib/i18n/server";
 import { generatedOrImportStatusLabel } from "@/lib/i18n/status-labels";
 import { createTranslator } from "@/lib/i18n/translator";
+import { resolveReturnTo } from "@/lib/return-to";
 import { getServerApiOptions, getServerCurrentUser } from "@/lib/server-auth";
 import {
   canDecideParserProfileReviews,
@@ -54,10 +56,13 @@ type ImportDetailState =
 
 export default async function ImportDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { id } = await params;
+  const [{ id }, { returnTo }] = await Promise.all([params, searchParams]);
+  const backHref = resolveReturnTo(returnTo, "/imports");
   const [locale, currentUser, apiOptions] = await Promise.all([
     getServerLocale(),
     getServerCurrentUser(),
@@ -71,7 +76,14 @@ export default async function ImportDetailPage({
   );
 
   if (!state.ok) {
-    return <ImportDetailError error={state.error} id={id} locale={locale} />;
+    return (
+      <ImportDetailError
+        backHref={backHref}
+        error={state.error}
+        id={id}
+        locale={locale}
+      />
+    );
   }
 
   const warningIssues = issueList(state.parseResult?.warnings ?? [], locale);
@@ -88,6 +100,7 @@ export default async function ImportDetailPage({
       className="office-main-content flex flex-1 flex-col gap-4 py-6"
       data-record-id={state.importFile.id}
     >
+      <BackLink href={backHref} label={t("Back to imports")} />
       <section className="border border-zinc-200 bg-white p-5 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
@@ -378,10 +391,12 @@ function IssueList({
 }
 
 function ImportDetailError({
+  backHref,
   error,
   id,
   locale,
 }: {
+  backHref: string;
   error: ApiClientError;
   id: string;
   locale: Locale;
@@ -390,6 +405,7 @@ function ImportDetailError({
 
   return (
     <main className="office-main-content flex flex-1 flex-col gap-4 py-6">
+      <BackLink href={backHref} label={t("Back to imports")} />
       <ApiErrorPanel
         error={error}
         locale={locale}

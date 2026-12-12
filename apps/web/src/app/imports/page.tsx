@@ -25,6 +25,7 @@ import {
   normalizeDashboardDrilldownContext,
 } from "@/components/dashboard/drilldown-flow";
 import { FilenameReviewNotice } from "@/components/imports/filename-review-notice";
+import { withReturnTo } from "@/lib/return-to";
 
 export const dynamic = "force-dynamic";
 
@@ -53,6 +54,7 @@ export default async function ImportsPage({
   const context = normalizeDashboardDrilldownContext(params);
   const state = await loadImports(filters);
   const canDelete = canDeleteImports(currentUser);
+  const listHref = importsHref(filters, context);
 
   return (
     <main className="office-main-content flex flex-1 flex-col gap-4 py-6">
@@ -81,13 +83,13 @@ export default async function ImportsPage({
           <div className="flex flex-wrap gap-2">
             <Link
               className="inline-flex min-h-11 items-center border border-zinc-300 bg-white px-4 text-sm font-semibold text-zinc-950 hover:bg-zinc-50"
-              href={importsHref(filters, context)}
+              href={listHref}
             >
               {t("Refresh")}
             </Link>
             <Link
               className="inline-flex min-h-11 items-center border border-teal-700 bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800"
-              href="/imports/new"
+              href={withReturnTo("/imports/new", listHref)}
             >
               {t("New import")}
             </Link>
@@ -99,6 +101,7 @@ export default async function ImportsPage({
         <ImportHistory
           canDelete={canDelete}
           imports={state.imports}
+          listHref={listHref}
           locale={locale}
         />
       ) : (
@@ -126,10 +129,12 @@ async function loadImports(
 function ImportHistory({
   canDelete,
   imports,
+  listHref,
   locale,
 }: {
   canDelete: boolean;
   imports: ImportFileListResponse;
+  listHref: string;
   locale: Locale;
 }) {
   const { format, t } = createTranslator(locale);
@@ -154,7 +159,7 @@ function ImportHistory({
         </p>
         <Link
           className="mt-4 inline-flex min-h-10 items-center border border-teal-700 bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800"
-          href="/imports/new"
+          href={withReturnTo("/imports/new", listHref)}
         >
           {t("New import")}
         </Link>
@@ -195,6 +200,7 @@ function ImportHistory({
                 canDelete={canDelete}
                 importFile={item}
                 key={item.id}
+                listHref={listHref}
                 locale={locale}
               />
             ))}
@@ -208,10 +214,12 @@ function ImportHistory({
 function ImportRow({
   canDelete,
   importFile,
+  listHref,
   locale,
 }: {
   canDelete: boolean;
   importFile: ImportFileResponse;
+  listHref: string;
   locale: Locale;
 }) {
   const { t } = createTranslator(locale);
@@ -279,7 +287,7 @@ function ImportRow({
         <div className="grid w-[88px] justify-items-stretch gap-2">
           <Link
             className="inline-flex min-h-9 w-full items-center justify-center border border-teal-700 bg-white px-3 text-xs font-semibold uppercase text-teal-800 hover:bg-teal-50"
-            href={`/imports/${importFile.id}`}
+            href={withReturnTo(`/imports/${importFile.id}`, listHref)}
           >
             {t("Open")}
           </Link>

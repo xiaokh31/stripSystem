@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BackLink } from "@/components/layout/back-link";
 import { ConsolidatedBadge } from "@/components/containers/consolidated-badge";
 import { ContainerDestinationCorrections } from "@/components/containers/container-destination-corrections";
 import { ContainerGeneratedFiles } from "@/components/containers/container-generated-files";
@@ -28,6 +29,7 @@ import {
 import type { Locale, MessageKey } from "@/lib/i18n/catalog";
 import { getServerLocale } from "@/lib/i18n/server";
 import { createTranslator } from "@/lib/i18n/translator";
+import { resolveReturnTo, withReturnTo } from "@/lib/return-to";
 import {
   canAdjustInventory,
   canManageContainerUnloadingWage,
@@ -71,12 +73,20 @@ export default async function ContainerDetailPage({
   const { id } = await params;
   const requestedSearchParams = await searchParams;
   const selectedFileId = firstValue(requestedSearchParams.fileId)?.trim();
+  const backHref = resolveReturnTo(requestedSearchParams.returnTo, "/containers");
   const locale = await getServerLocale();
   const { t } = createTranslator(locale);
   const state = await loadContainerDetail(id, selectedFileId);
 
   if (!state.ok) {
-    return <ContainerDetailError error={state.error} id={id} locale={locale} />;
+    return (
+      <ContainerDetailError
+        backHref={backHref}
+        error={state.error}
+        id={id}
+        locale={locale}
+      />
+    );
   }
 
   const currentUser = await getServerCurrentUser();
@@ -104,6 +114,7 @@ export default async function ContainerDetailPage({
       className="office-main-content flex flex-1 flex-col gap-4 py-6"
       data-record-id={state.container.id}
     >
+      <BackLink href={backHref} label={t("i18n.containers.backToList")} />
       <section className="border border-zinc-200 bg-white p-5 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
@@ -128,12 +139,6 @@ export default async function ContainerDetailPage({
                 {t("Import detail")}
               </Link>
             ) : null}
-            <Link
-              className="inline-flex min-h-10 items-center border border-zinc-300 bg-white px-4 text-sm font-semibold text-zinc-950 hover:bg-zinc-50"
-              href="/containers"
-            >
-              {t("Containers")}
-            </Link>
           </div>
         </div>
       </section>
@@ -181,7 +186,10 @@ export default async function ContainerDetailPage({
             </h2>
             <Link
               className="inline-flex min-h-9 items-center border border-zinc-300 bg-white px-3 text-sm font-semibold text-zinc-950 hover:bg-zinc-50"
-              href={`/containers/${state.container.id}/corrections`}
+              href={withReturnTo(
+                `/containers/${state.container.id}/corrections`,
+                backHref,
+              )}
             >
               {t("View modification history")}
             </Link>
@@ -465,10 +473,12 @@ function unloadingWageVersion(container: ContainerDetailResponse): string {
 }
 
 function ContainerDetailError({
+  backHref,
   error,
   id,
   locale,
 }: {
+  backHref: string;
   error: ApiClientError;
   id: string;
   locale: Locale;
@@ -477,6 +487,7 @@ function ContainerDetailError({
 
   return (
     <main className="office-main-content flex flex-1 flex-col gap-4 py-6">
+      <BackLink href={backHref} label={t("i18n.containers.backToList")} />
       <section
         className="border border-red-200 bg-red-50 p-5 text-red-950 shadow-sm"
         role="alert"
@@ -493,12 +504,6 @@ function ContainerDetailError({
         </p>
         <p className="mt-2 text-sm">{containerDetailErrorMessage(error, locale)}</p>
       </section>
-      <Link
-        className="inline-flex min-h-10 w-fit items-center border border-zinc-300 bg-white px-4 text-sm font-semibold text-zinc-950 hover:bg-zinc-50"
-        href="/containers"
-      >
-        {t("Containers")}
-      </Link>
     </main>
   );
 }

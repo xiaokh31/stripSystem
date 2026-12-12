@@ -8,28 +8,14 @@ import { OperationalClock } from "@/components/layout/operational-clock";
 import { ThemeControl } from "@/components/layout/theme-control";
 import type { AuthUserResponse } from "@/lib/api-client";
 import { OPERATIONAL_TIME_ZONE_LABEL } from "@/lib/date-time";
-import type { Locale, MessageKey } from "@/lib/i18n/catalog";
+import type { Locale } from "@/lib/i18n/catalog";
 import type { ThemePreference } from "@/lib/theme";
 import { healthStatusLabel, roleDisplayLabel } from "@/lib/i18n/status-labels";
+import type { SidebarPreference } from "@/lib/sidebar";
 import { createTranslator, type Translator } from "@/lib/i18n/translator";
-import {
-  ATTENDANCE_READ_PERMISSION,
-  INVENTORY_READ_PERMISSION,
-  POD_DOCUMENT_READ_PERMISSION,
-  POD_WAREHOUSE_READ_PERMISSION,
-  UNLOADING_SUMMARY_READ_PERMISSION,
-  UNLOADING_WAGE_READ_PERMISSION,
-  canManageAccounts,
-  canManageOfficeLoadJobs,
-  hasPermission,
-} from "@/lib/permissions";
+import { visibleOfficeNavItems } from "./office-nav-items";
 import { OfficeNavigation, type OfficeNavItem } from "./office-navigation";
-
-interface PermissionAwareNavItem {
-  href: string;
-  label: MessageKey;
-  requiredPermissions?: string[];
-}
+import { OfficeShellFrame, OfficeSidebarToggle } from "./office-sidebar";
 
 export interface OfficeShellHealth {
   apiStatus: "degraded" | "down" | "ok";
@@ -38,106 +24,64 @@ export interface OfficeShellHealth {
   serverTime: string;
 }
 
-const navItems: PermissionAwareNavItem[] = [
-  { href: "/", label: "Dashboard" },
-  {
-    href: "/imports",
-    label: "Imports",
-    requiredPermissions: ["imports.read"],
-  },
-  {
-    href: "/containers",
-    label: "Containers",
-    requiredPermissions: ["containers.read"],
-  },
-  {
-    href: "/parser-profiles",
-    label: "Parser profiles",
-    requiredPermissions: ["parser_profiles.read"],
-  },
-  {
-    href: "/inventory",
-    label: "Inventory",
-    requiredPermissions: [INVENTORY_READ_PERMISSION],
-  },
-  {
-    href: "/load-jobs",
-    label: "Load Jobs",
-    requiredPermissions: ["load_jobs.create"],
-  },
-  {
-    href: "/reports",
-    label: "Reports",
-    requiredPermissions: [
-      INVENTORY_READ_PERMISSION,
-      ATTENDANCE_READ_PERMISSION,
-      UNLOADING_WAGE_READ_PERMISSION,
-      UNLOADING_SUMMARY_READ_PERMISSION,
-    ],
-  },
-  {
-    href: "/pod",
-    label: "POD",
-    requiredPermissions: [POD_DOCUMENT_READ_PERMISSION, POD_WAREHOUSE_READ_PERMISSION],
-  },
-  {
-    href: "/work-hours",
-    label: "Work Hours",
-    requiredPermissions: [ATTENDANCE_READ_PERMISSION],
-  },
-  {
-    href: "/mobile/load-jobs",
-    label: "Mobile Scan",
-    requiredPermissions: ["scan.create"],
-  },
-  { href: "/settings", label: "Settings" },
-  {
-    href: "/admin/users",
-    label: "Admin",
-    requiredPermissions: ["users.manage", "roles.manage"],
-  },
-];
-
 export function OfficeShell({
   children,
   currentUser,
   health,
   locale,
+  sidebar,
   theme,
 }: {
   children: ReactNode;
   currentUser: AuthUserResponse | null;
   health: OfficeShellHealth;
   locale: Locale;
+  sidebar: SidebarPreference;
   theme: ThemePreference;
 }) {
   const { t } = createTranslator(locale);
   const visibleItems = currentUser ? visibleNavItems(currentUser, t) : [];
 
   return (
-    <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)]">
+    <OfficeShellFrame initialSidebar={sidebar}>
       {currentUser ? <InventorySyncRefreshListener /> : null}
       {currentUser ? (
-        <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-black/20 bg-[var(--dock-steel)] text-white lg:flex">
+        <aside
+          className="office-sidebar-rail fixed inset-y-0 left-0 z-40 hidden w-[var(--office-sidebar-width)] flex-col border-r border-black/20 bg-[var(--dock-steel)] text-white lg:flex"
+          data-office-sidebar="true"
+        >
           <div
-            className="border-b border-white/10 px-3 py-5"
+            className="overflow-hidden border-b border-white/10 px-3 py-4"
             data-shell-brand="desktop-rail"
           >
-            <BrandLogo
-              accessibility="meaningful"
-              accessibleName="Bestar Service CCA"
-              locale={locale}
-              preload
-              variant="onDark"
-            />
-            <p className="font-control mt-3 text-sm font-semibold text-zinc-200">
-              {t("Manifest Control Room")}
-            </p>
+            <div className="office-sidebar-expanded-only">
+              <BrandLogo
+                accessibility="meaningful"
+                accessibleName="Bestar Service CCA"
+                locale={locale}
+                preload
+                variant="onDark"
+              />
+              <p className="font-control mt-3 text-sm font-semibold text-zinc-200">
+                {t("Manifest Control Room")}
+              </p>
+            </div>
+            <div className="office-sidebar-collapsed-only">
+              <BrandLogo
+                accessibility="meaningful"
+                accessibleName="Bestar Service CCA"
+                locale={locale}
+                variant="icon"
+              />
+            </div>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto px-3 py-4">
+          <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 py-2">
             <OfficeNavigation items={visibleItems} variant="rail" />
           </div>
-          <div className="border-t border-white/10 px-4 py-4 text-xs text-zinc-300">
+          <div className="border-t border-white/10 px-3">
+            <OfficeSidebarToggle />
+          </div>
+          <div className="office-sidebar-expanded-only overflow-hidden border-t border-white/10 px-4 py-4 text-xs text-zinc-300">
             <p className="font-semibold uppercase">{t("Operational profile")}</p>
             <p className="mt-1 font-data" data-i18n-ignore="true">
               {OPERATIONAL_TIME_ZONE_LABEL}
@@ -147,7 +91,11 @@ export function OfficeShell({
       ) : null}
 
       <div
-        className={currentUser ? "min-h-screen min-w-0 lg:pl-64" : "min-h-screen min-w-0"}
+        className={
+          currentUser
+            ? "office-shell-content min-h-screen min-w-0 lg:pl-[var(--office-sidebar-width)]"
+            : "min-h-screen min-w-0"
+        }
         data-office-shell-content="true"
       >
         <header className="sticky top-0 z-30 border-b border-[var(--line-soft)] bg-[var(--dock-steel)] text-white shadow-sm">
@@ -201,7 +149,7 @@ export function OfficeShell({
         </header>
         {children}
       </div>
-    </div>
+    </OfficeShellFrame>
   );
 }
 
@@ -297,22 +245,8 @@ function visibleNavItems(
   user: AuthUserResponse,
   t: Translator["t"],
 ): OfficeNavItem[] {
-  return navItems
-    .filter((item) => {
-      if (item.href === "/admin/users") {
-        return canManageAccounts(user);
-      }
-
-      if (item.href === "/load-jobs") {
-        return canManageOfficeLoadJobs(user);
-      }
-
-      return (
-        item.requiredPermissions === undefined ||
-        item.requiredPermissions.some((permission) =>
-          hasPermission(user, permission),
-        )
-      );
-    })
-    .map(({ href, label }) => ({ href, label: t(label) }));
+  return visibleOfficeNavItems(user).map(({ href, label }) => ({
+    href,
+    label: t(label),
+  }));
 }

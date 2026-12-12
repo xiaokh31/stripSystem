@@ -15,6 +15,7 @@ import { formatLocalizedOperationalDateTime } from "@/lib/date-time";
 import { getServerLocale } from "@/lib/i18n/server";
 import { createTranslator } from "@/lib/i18n/translator";
 import { canReadPodWarehouses, podDocumentAbilities } from "@/lib/permissions";
+import { withReturnTo } from "@/lib/return-to";
 import { getServerApiOptions, getServerCurrentUser } from "@/lib/server-auth";
 
 export const dynamic = "force-dynamic";
@@ -98,6 +99,7 @@ export default async function PodListPage({
     const text = query.toString();
     return text ? `/pod?${text}` : "/pod";
   };
+  const listHref = pageHref(page);
 
   return (
     <main className="office-main-content flex flex-1 flex-col gap-4 py-6" data-pod-list-page="true">
@@ -112,7 +114,7 @@ export default async function PodListPage({
             </p>
           </div>
           {abilities.create ? (
-            <Link className={POD_PRIMARY} data-pod-new="true" href="/pod/new">
+            <Link className={POD_PRIMARY} data-pod-new="true" href={withReturnTo("/pod/new", listHref)}>
               {t("i18n.pod.list.new")}
             </Link>
           ) : null}
@@ -218,7 +220,7 @@ export default async function PodListPage({
                           <Link
                             className={`font-data font-semibold text-teal-700 underline ${voided ? "line-through" : ""}`}
                             data-i18n-ignore="true"
-                            href={`/pod/${item.id}`}
+                            href={withReturnTo(`/pod/${item.id}`, listHref)}
                           >
                             {item.podNumber}
                           </Link>

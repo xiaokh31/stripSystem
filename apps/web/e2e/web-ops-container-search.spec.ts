@@ -110,20 +110,36 @@ async function verifyApiRanking(
       { headers: authHeaders(token) },
     );
     expect(response.status()).toBe(200);
-    const body = (await response.json()) as { items: FixtureContainer[] };
-    expect(body.items).toEqual([
+    const body = (await response.json()) as {
+      items: Array<FixtureContainer & { matchedBy?: string[] }>;
+    };
+    expect(
+      body.items.map(({ containerId, containerNo }) => ({
+        containerId,
+        containerNo,
+      })),
+    ).toEqual([
       fixture.exact,
       fixture.prefixA,
       fixture.prefixB,
       fixture.contains,
     ]);
-    expect(body.items.every((item) => Object.keys(item).length === 2)).toBe(true);
+    if (endpoint === "/api/inventory/container-suggestions") {
+      expect(body.items.every((item) => Object.keys(item).length === 2)).toBe(
+        true,
+      );
+    } else {
+      // WEB-OPS-10: the containers surface adds stable match fields only.
+      expect(
+        body.items.every((item) => item.matchedBy?.join() === "CONTAINER_NO"),
+      ).toBe(true);
+    }
   }
 }
 
 async function verifyContainerPage(page: Page, fixture: SearchFixture) {
   await page.goto("/containers");
-  const input = page.getByRole("combobox", { name: "Search container index" });
+  const input = page.getByRole("combobox", { name: "Container or FBA number" });
   await verifyRace(page, input, "/api/containers/suggestions", fixture);
   await verifyDismissWhilePending(
     page,
@@ -156,7 +172,7 @@ async function verifyContainerPage(page: Page, fixture: SearchFixture) {
 
   await page.goto("/containers");
   const mouseInput = page.getByRole("combobox", {
-    name: "Search container index",
+    name: "Container or FBA number",
   });
   await mouseInput.fill(fixture.prefixB.containerNo);
   await page
@@ -324,7 +340,7 @@ async function captureVisualMatrix(page: Page, fixture: SearchFixture) {
         await page.setViewportSize(viewport);
         await page.goto("/containers");
         const containerInput = page.getByRole("combobox", {
-          name: locale === "en" ? "Search container index" : "搜索柜号索引",
+          name: locale === "en" ? "Container or FBA number" : "柜号或 FBA 号",
         });
         await containerInput.fill(fixture.base);
         await expect(page.getByRole("listbox")).toBeVisible();
@@ -530,7 +546,7 @@ async function verifyRealBrowserZoom(
         ]) {
           await zoomPage.goto(route);
           const label = route === "/containers"
-            ? locale === "en" ? "Search container index" : "搜索柜号索引"
+            ? locale === "en" ? "Container or FBA number" : "柜号或 FBA 号"
             : locale === "en" ? "Container No." : "柜号";
           const input = zoomPage.getByRole("combobox", { name: label });
           if (route !== "/containers") await input.fill("");

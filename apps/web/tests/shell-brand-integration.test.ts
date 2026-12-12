@@ -17,7 +17,10 @@ test("office shell has one responsive brand touchpoint per viewport", () => {
   assert.match(shell, /responsiveCompact/);
   assert.match(shell, /accessibleName="Bestar Service CCA"/);
   assert.doesNotMatch(shell, /<p[^>]*>\s*\{t\("Bestar Service CCA"\)\}/);
-  assert.equal((shell.match(/<BrandLogo/g) ?? []).length, 2);
+  // WEB-OPS-11: the desktop rail carries the wordmark (expanded) and the
+  // compact mark (collapsed); CSS shows exactly one of them at a time.
+  assert.equal((shell.match(/<BrandLogo/g) ?? []).length, 3);
+  assert.match(shell, /variant="icon"/);
 });
 
 test("responsive logo geometry preserves full wordmark and native compact sizes", () => {

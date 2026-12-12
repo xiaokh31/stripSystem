@@ -5,7 +5,9 @@ import {
   ContainerIndexQueryDto,
 } from './dto/container-index.dto';
 import {
+  containerMatchFields,
   escapeSqlLikePattern,
+  fbaSearchTerm,
   normalizeContainerSearchValue,
 } from '../common/container-search';
 import { compareContainerOrder } from '../common/container-ordering';
@@ -28,6 +30,10 @@ interface ContainerIndexRow {
   hasLoadingSignal: boolean;
   hasGeneratedLabels: boolean;
   hasGeneratedReport: boolean;
+  containerNoMatched?: boolean | null;
+  fbaMatched?: boolean | null;
+  matchedFbaShipmentIds?: string[] | null;
+  matchedFbaShipmentCount?: number | null;
 }
 
 @Injectable()
@@ -43,15 +49,35 @@ export class ContainerIndexService {
     const searchPattern = normalizedSearch
       ? `%${escapeSqlLikePattern(normalizedSearch)}%`
       : '';
+    // WEB-OPS-10: `containerNo` means "container number or FBA Shipment ID".
+    // The FBA CTE is gated by a bound boolean, so below 4 normalized
+    // characters PostgreSQL never scans container lines (One-Time Filter).
+    const fbaTerm = fbaSearchTerm(query.containerNo ?? '');
+    const fbaPattern = fbaTerm ? `%${escapeSqlLikePattern(fbaTerm)}%` : '';
     const consolidated =
       query.consolidated === undefined ? null : query.consolidated === 'true';
     const rows = await this.prisma.$queryRaw<ContainerIndexRow[]>`
+      WITH fba_match AS (
+        SELECT
+          l."container_id" AS "containerId",
+          COUNT(DISTINCT l."fba_shipment_id")::int AS "matchedFbaShipmentCount",
+          (ARRAY_AGG(DISTINCT l."fba_shipment_id" ORDER BY l."fba_shipment_id"))[1:3] AS "matchedFbaShipmentIds"
+        FROM "container_lines" AS l
+        WHERE ${fbaTerm !== null}
+          AND l."fba_shipment_id" IS NOT NULL
+          AND REGEXP_REPLACE(UPPER(l."fba_shipment_id"), '\\s', '', 'g') LIKE ${fbaPattern} ESCAPE '\\'
+        GROUP BY l."container_id"
+      )
       SELECT
         c."id" AS "containerId",
         c."container_no" AS "containerNo",
         c."is_consolidated" AS "isConsolidated",
         c."status"::text AS "storedStatus",
         c."created_at" AS "createdAt",
+        LOWER(c."container_no") LIKE ${searchPattern} ESCAPE '\\' AS "containerNoMatched",
+        fm."containerId" IS NOT NULL AS "fbaMatched",
+        fm."matchedFbaShipmentIds" AS "matchedFbaShipmentIds",
+        fm."matchedFbaShipmentCount" AS "matchedFbaShipmentCount",
         COUNT(p."id")::int AS "totalPallets",
         COUNT(p."id") FILTER (
           WHERE p."status" NOT IN ('ADJUSTED_OUT', 'CANCELLED')
@@ -88,11 +114,17 @@ export class ContainerIndexService {
             AND label."status" = 'GENERATED'
         ) AS "hasGeneratedLabels"
       FROM "containers" AS c
+      LEFT JOIN fba_match AS fm ON fm."containerId" = c."id"
       LEFT JOIN "container_destinations" AS d ON d."container_id" = c."id"
       LEFT JOIN "pallets" AS p ON p."container_destination_id" = d."id"
-      WHERE (${normalizedSearch.length === 0} OR LOWER(c."container_no") LIKE ${searchPattern} ESCAPE '\\')
+      WHERE (
+          ${normalizedSearch.length === 0}
+          OR LOWER(c."container_no") LIKE ${searchPattern} ESCAPE '\\'
+          OR fm."containerId" IS NOT NULL
+        )
         AND (${consolidated === null} OR c."is_consolidated" = ${consolidated ?? false})
-      GROUP BY c."id", c."container_no", c."is_consolidated", c."status", c."created_at"
+      GROUP BY c."id", c."container_no", c."is_consolidated", c."status", c."created_at",
+        fm."containerId", fm."matchedFbaShipmentIds", fm."matchedFbaShipmentCount"
     `;
 
     const items = rows
@@ -125,6 +157,7 @@ export class ContainerIndexService {
         row.hasLoadingSignal,
       ),
       totalPallets: Number(row.totalPallets),
+      ...containerMatchFields(row),
     };
   }
 

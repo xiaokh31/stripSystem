@@ -83,6 +83,9 @@ docs/reports/*
 !docs/reports/web-ops-04-operational-clock-performance.md
 !docs/reports/business-agent-execution-time-analysis-2026-07-15.html
 !docs/reports/web-ops-09-container-inventory-exit-gate.md
+!docs/reports/web-ops-10-container-fba-search-verification.md
+!docs/reports/web-ops-11-collapsible-sidebar-verification.md
+!docs/reports/web-ops-12-back-navigation-verification.md
 !docs/reports/native-auth-01-revocable-session-verification.md
 !docs/reports/parser-profile-01-foundation-verification.md
 !docs/reports/parser-profile-02-worker-engine-verification.md
@@ -201,6 +204,7 @@ prompts/tasks/*
 !prompts/tasks/DOCKER-CACHE*.md
 !prompts/tasks/WEB-OPS*.md
 !prompts/tasks/PARSER-PROFILE*.md
+!prompts/tasks/WEB-E2E*.md
 !prompts/tasks/WEB-BRAND*.md
 !prompts/tasks/WAGE-HOURS*.md
 !prompts/tasks/PUBLIC-DEPLOY*.md

@@ -4,17 +4,129 @@
 
 ## 交接元数据
 
-- Generated at: `2026-12-12T00:10:00Z`
-- Source: `claude-code /bestar-task FILE-UPLOAD-03` (interactive, not supervised).
-- Active route: **Route A**. Ops side still has the `PUBLIC-DEPLOY-04` / `PUBLIC-DEPLOY-02` field gates (see "运维进度").
-- **Task `FILE-UPLOAD-03`: `CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING`** (2026-12-11). Report:
+- Generated at: `2026-12-12T04:00:00Z`
+- Source: `claude-code product planning` (WEB-E2E-01/02; no code changed). Previous: `/bestar-task WEB-OPS-12`.
+- **Task `WEB-OPS-12`: `DONE`** (2026-12-11). Report: `docs/reports/web-ops-12-back-navigation-verification.md`.
+- Task `WEB-OPS-11`: `DONE` (2026-12-11). Report: `docs/reports/web-ops-11-collapsible-sidebar-verification.md`.
+- Task `WEB-OPS-10`: `DONE` (2026-12-11). Report: `docs/reports/web-ops-10-container-fba-search-verification.md`.
+- Git HEAD: `9c977f4`. **All WEB-OPS-10, WEB-OPS-11 and WEB-OPS-12 changes are uncommitted**
+  (the owner commits personally). FILE-UPLOAD-02/03 are already committed; their sections below are history.
+- `FILE-UPLOAD-03`: `CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING`. Report:
   `docs/reports/file-upload-03-multi-sheet-consolidated-verification.md`. Runbook: `docs/runbooks/consolidated-container-marker.md`.
-- `FILE-UPLOAD-02`: `DONE` (2026-12-11). Report: `docs/reports/file-upload-02-xls-import-verification.md`.
-- `AMZ-POD-07`: still `CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING` (office acceptance only, unchanged).
-- Git HEAD: `64d527b`. Everything below is **uncommitted** (the owner commits personally).
-- **Next development Task: `WEB-OPS-10`** (then `WEB-OPS-11`), each in a fresh session.
+- `FILE-UPLOAD-02`: `DONE`. `AMZ-POD-07`: `CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING` (office acceptance only).
+- Active route: **Route A**. Ops side still has the `PUBLIC-DEPLOY-04` / `PUBLIC-DEPLOY-02` field gates (see "运维进度").
+- **Next development action:** `/bestar-task WEB-E2E-01` in a fresh session (Task is `OPEN`), then `WEB-E2E-02`.
 
-## 本会话：FILE-UPLOAD-03 多 sheet 版式与拼柜标记（CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING）
+## 本会话：规划 WEB-E2E-01/02 修复过时的 E2E（2026-12-11，product planning）
+
+- Handoff at start: current. No code changed, no tests run; only read-only queries on the local DB.
+- New Tasks (`OPEN`, whitelisted by the new `WEB-E2E*` line in `.gitignore`): `WEB-E2E-01Stale Playwright Spec Repair.md`,
+  `WEB-E2E-02Full Playwright Baseline and Runner.md`. Index entry and completion-report section added.
+- Root causes: fixtures without `storage_basename`; specs reading the removed `storedPath`/`storagePath`; stale dashboard
+  selector; stale zh heading. Besides the four reported specs, code reading found seven more with the same patterns
+  (dashboard, dashboard-drilldown, web-ops-inventory, pallet-policy-full-stack, adaptive-report-layout,
+  unload-report-rich-text, work-hours). Those seven are **not confirmed by a run yet**.
+- Correction to the WEB-OPS-12 note below: `file-upload-unicode` does have cleanup, in `scripts/run-file-upload-01-e2e.sh`.
+  It was run directly, which left one import and one deleted attendance import (both by e2e accounts) in the local DB. Until
+  they are removed, the wrapper may get 409 too.
+- Observation, no Task yet: attendance / unloading-wage / unloading-summary response DTOs still declare a server `storagePath`,
+  while import, report and label responses dropped theirs.
+
+## 之前的会话：WEB-OPS-12 详情页返回导航（DONE）
+
+- Handoff at start: current. Web only: no API, worker, schema or dependency change.
+- `components/layout/back-link.tsx` on import detail/new, container detail, parser profile detail/review, POD detail/new/edit
+  (load failures included). Fixed parents, no browser history.
+- `lib/return-to.ts`: `withReturnTo` (lists add their URL state) and `resolveReturnTo` (path must equal the parent, else the
+  default list). Container quick-open carries it too; corrections and POD edit pass it on.
+- Task assumptions that did not hold: the import list has no paging (status filters only); the profile list has no URL state.
+- POD edit "Cancel" and the redirect after save are unchanged by requirement, so they drop the POD list state.
+
+### Changed files (uncommitted)
+
+- New: `apps/web/src/{lib/return-to.ts,components/layout/back-link.tsx,components/parser-profiles/parser-profile-detail-view.tsx}`,
+  `apps/web/tests/return-to.test.ts`, `apps/web/e2e/detail-back-navigation.spec.ts`, the report (+ `.gitignore`).
+- `apps/web/src/app/`: `imports/{page,new/page,[id]/page}.tsx`, `containers/{page,[id]/page,[id]/corrections/page}.tsx`,
+  `parser-profiles/[id]/{page,review/page}.tsx`, `pod/{page,new/page,[id]/page,[id]/edit/page}.tsx`.
+- `apps/web/src/`: `components/containers/{container-index-flow.ts,container-search-controls.tsx}`,
+  `components/pod/pod-detail-panel.tsx`, `lib/i18n/locales/{en,zh}.ts`.
+- `apps/web/tests/i18n.test.ts`, `apps/web/e2e/{web-ops-container-index,web-ops-exit-gate}.spec.ts` (URL now has `returnTo`).
+- Docs: Task file, Task index, completion report, warehouse operator manual, `HANDOFF.md`.
+
+### Tests actually run (Docker; rebuilt `web`, `e2e-web`)
+
+- Red first (unit and Playwright). Web lint 0, typecheck 0, test 338/338; healthcheck and `git diff --check` clean.
+- Playwright: `detail-back-navigation` 6/6; 11 regression specs passed (list in the report).
+- **Four specs fail as committed, for older reasons, and were not fixed in the repo:** `parser-profile-review` (fixture lacks
+  `storage_basename`), `web-ops-container-detail` (stale zh heading), `file-upload-unicode` (never cleans up, then 409),
+  `web-ops-exit-gate` (stale dashboard selector, then `storagePath` missing in its cleanup). With temporary patched copies
+  the first two pass, the exit gate passes every business assertion, and the import half of the unicode spec passes.
+- Remaining / blockers / external verification: none.
+
+## 之前的会话：WEB-OPS-10 按 FBA 号检索柜号（DONE）
+
+- Handoff at start: current for FILE-UPLOAD-03; during the session a parallel WEB-OPS-11 session appeared in this checkout
+  and then paused itself (its section below). Its files were not touched here; both added en/zh keys (no overlap).
+- API: `common/container-search.ts` adds `FBA_SEARCH_MIN_LENGTH = 4`, `normalizeFbaSearchValue` (strip all whitespace,
+  upper-case), `fbaSearchTerm`, `CONTAINER_MATCH_SOURCES`, `containerMatchFields`.
+  - `ContainerSuggestionsService.list(query, { includeFba })`: only the `/api/containers/suggestions` controller passes
+    `includeFba: true`. ≥ 4 chars → one SQL with `fba_match` CTE; ranks: number exact/prefix/substring 0-2, then FBA 3-5.
+    Inventory endpoint runs the original SQL and response unchanged.
+  - `ContainerIndexService`: same `containerNo` param, now "number or FBA"; `fba_match` CTE gated by a bound boolean
+    (`One-Time Filter: false` below 4 chars), still one SQL, sorting still in Node.
+  - New response fields (containers surface only): `matchedBy`, `matchedFbaShipmentIds` (≤ 3, distinct, asc),
+    `matchedFbaShipmentCount`. No schema change, no migration, no permission change.
+- Web: `components/containers/container-fba-match.tsx` (new) used in the combobox options and the list rows; helpers
+  `fbaMatchView`, `fbaHighlightSegments` in `container-combobox-flow.ts`; combobox gets `instructions`; new i18n keys
+  `i18n.containers.search.{label,placeholder,instructions,fbaPrefix,moreFba,fbaTitle}`; key `Search container index` removed
+  (three Playwright specs renamed to "Container or FBA number" / "柜号或 FBA 号").
+- Perf (100k synthetic lines, removed after): p95 suggestions 102.8 ms, list 164.7 ms → no `pg_trgm` index.
+
+### Changed files (uncommitted)
+
+- API: `src/common/container-search{,.spec}.ts`, `src/container-suggestions/{container-suggestions.service{,.spec},container-suggestions.controller}.ts`,
+  `src/container-suggestions/dto/container-suggestion-response.dto.ts`, `src/corrections/container-index.service{,.spec}.ts`,
+  `src/corrections/dto/container-index.dto.ts`, `test/container-suggestions.e2e-spec.ts`, `test/container-fba-search.e2e-spec.ts` (new).
+- Web: `src/components/containers/{container-fba-match.tsx (new),container-combobox.tsx,container-combobox-flow.ts,container-search-controls.tsx}`,
+  `src/app/containers/page.tsx`, `src/lib/api-client.ts`, `src/lib/i18n/locales/{en,zh}.ts`, `tests/container-fba-match.test.ts` (new),
+  `e2e/container-fba-search.spec.ts` (new), `e2e/{web-ops-container-search,web-ops-container-index,web-ops-exit-gate}.spec.ts` (label rename;
+  container-search also accepts the new match fields on the containers endpoint).
+- Docs: Task file (DONE), Task Index, completion report, new report (+ `.gitignore` whitelist), `docs/runbooks/warehouse-operator-manual.md`, `HANDOFF.md`.
+
+### Tests actually run (Docker; rebuilt `api`, `web`, `e2e-web`)
+
+- Red first: API unit 3 suites failing; real-DB E2E 5 failing; web new test missing modules.
+- API lint 0, typecheck 0, unit 62/539, `test:e2e --runInBand` 28/184.
+- Web lint 0, typecheck 0, test 331/332 — the 1 failure is WEB-OPS-11's unfinished `office-nav-icons.tsx` (translator gate).
+- Playwright chromium: `container-fba-search` 1/1 (en+zh, 390/1366/1920), `web-ops-container-search` 1/1, `web-ops-container-index` 1/1,
+  `consolidated-container` 2/2, `locale-switch` 1/1.
+- `web-ops-exit-gate.spec.ts`: **timeout (30 min) in an untouched dashboard step** — selector `a[href="/inventory"]` vs the tile's
+  `/inventory?scope=REMAINING&…` href (since `cfd3d9b`). Container-page steps before it passed. Pre-existing, not fixed; no Task yet.
+- `git diff --check` clean. Local E2E admin re-seeded (password only in this session's scratchpad).
+
+### Ops (not blocking)
+
+- Production finds historical FBAs only after the AMZ-POD-03 shipment backfill (`docs/runbooks/shipment-fields-backfill.md`).
+
+## 之前的会话：WEB-OPS-11 左侧菜单收起（DONE）
+
+- Handoff at start: current. This session compiled and verified the code a previous session had left unrun, and fixed it.
+- Behaviour: desktop rail toggles 256px / 64px; cookie `bestar_sidebar`; server-rendered `data-sidebar`; one CSS variable
+  `--office-sidebar-width` drives both rail width and content offset; tooltips on hover/focus; Web only, no new dependency.
+- Fixed this session: E2E type error; translator-gate exemption for the copy-free icon file; Settings icon is now sliders
+  (the old one looked like the theme sun); rail vertical padding tightened because the new toggle cut off "Admin" at 1366x768.
+- Changed files: `apps/web/src/lib/sidebar.ts`, `src/components/layout/{office-sidebar.tsx,office-nav-items.ts,office-nav-icons.tsx}`
+  (new); `src/components/layout/{office-shell,office-navigation}.tsx`, `src/app/{layout.tsx,globals.css}`,
+  `src/lib/i18n/locales/{en,zh}.ts`; tests `tests/office-sidebar.test.ts` (new), `tests/{shell-brand-integration,i18n}.test.ts`,
+  `e2e/office-sidebar-collapse.spec.ts` (new); Task file, Task index, completion report, new report (+ `.gitignore`),
+  `docs/runbooks/warehouse-operator-manual.md`, `HANDOFF.md`.
+- Tests run (Docker, rebuilt `web` + `e2e-web`): web lint 0, typecheck 0, test 332/332; Playwright chromium
+  `office-sidebar-collapse` 1/1, `brand-shell` 2/2, `core-pages` 9/9, `locale-switch` 1/1, `web-ops-layout` 1/1 (the last two ran
+  before the final padding tweak); `scripts/healthcheck.sh` passed; `git diff --check` clean.
+- Not run: `web-ops-exit-gate.spec.ts` (known stale dashboard selector, see WEB-OPS-10).
+- Remaining / blockers / external verification: none.
+
+## 之前的会话：FILE-UPLOAD-03 多 sheet 版式与拼柜标记（CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING）
 
 - Worker:
   - Shared rule `parser/container_identity.py`: system number = 11 chars without `B`; `B` in the sheet or the original file
@@ -190,15 +302,6 @@ operator **reported**. The agent had no access to the host or to Cloudflare, so 
   with an empty FBA.
 - Tests: none run (planning only). `git diff --check` clean on the touched docs.
 
-## 并行规划：WEB-OPS-11 左侧菜单收起（2026-12-11，claude-code product planning）
-
-- New Task file `prompts/tasks/WEB-OPS-11Collapsible Office Sidebar.md` (`OPEN`, whitelisted by `WEB-OPS*`). Added an
-  index entry and a completion-report section. No code changed, no tests run.
-- Owner decisions: collapsed = ~64px icon rail (tooltip on hover/focus); state remembered per browser in cookie
-  `bestar_sidebar` (`expanded`/`collapsed`), read server-side like `bestar_theme` so there is no flash.
-- Inline SVG icons in `components/layout/office-nav-icons.tsx`, no new npm dependency. The mobile top nav is unchanged.
-- Order: after FILE-UPLOAD-03 reaches a terminal state. Independent of WEB-OPS-10, but do not run the two at the same time.
-
 ## 卡在哪里
 
 - FILE-UPLOAD-02: nothing remaining, no external step. The production host gets it with the next code update.
@@ -211,11 +314,29 @@ operator **reported**. The agent had no access to the host or to Cloudflare, so 
 
 ## 下一步
 
-- Development: `/bestar-task WEB-OPS-10` in a fresh session, then `/bestar-task WEB-OPS-11` in another. Both touch the
-  container list; FILE-UPLOAD-03 added the `consolidated` filter and badge there (keep them).
+- Development: `/bestar-task WEB-E2E-01`, then `/bestar-task WEB-E2E-02`, each in its own fresh session. Committing WEB-OPS-10/11/12
+  first is recommended: WEB-E2E-01 edits some of the same specs.
 - Office/ops: AMZ-POD-07 acceptance, step-12 backups, `PUBLIC-DEPLOY-04`/`02` field gates.
 
 ## 不要再踩的坑
+
+- WEB-OPS-12 specifics:
+  - Back targets go through `BackLink` + `resolveReturnTo(value, parent)`; never put a raw `returnTo` into an href or use
+    `router.back()`. A new list filter must be part of the list's href helper, or it is lost on return.
+  - Detail URLs opened from a filtered list now end in `?returnTo=…`; do not assert them with `$`.
+  - `web-ops-container-detail` leaves `WEBOPS02-…` containers in the local DB (old behaviour of that spec).
+
+- WEB-OPS-11 specifics:
+  - Rail width and content offset come only from `--office-sidebar-width`; never hard-code `w-64` / `lg:pl-64` again.
+  - A new nav entry needs an item in `office-nav-items.ts` and an icon in `office-nav-icons.tsx` (unit test enforces both).
+    At 1366x768 the expanded rail has about 3px to spare, so a 13th entry will make it scroll.
+  - Every Playwright run wipes `test-results/`; copy screenshots out before running the next spec.
+  - In zsh `$C up` fails (no word splitting); use a bash script or function for the compose prefix.
+- WEB-OPS-10 specifics:
+  - FBA matching goes only through `fbaSearchTerm` / the `fba_match` CTE; the inventory endpoint must keep `includeFba` off.
+  - `/containers/suggestions` items now carry `matchedBy` etc.; tests comparing them to `{containerId, containerNo}` must map first.
+  - Playwright `fill()` with the value already in the box fires no input event: clear first.
+  - Never run two Playwright specs at once: they share `test-results/` and corrupt each other's traces.
 
 - FILE-UPLOAD-03 specifics:
   - Container numbers go only through `container_identity.resolve_container_identity`; never re-add a local regex.
@@ -266,8 +387,8 @@ operator **reported**. The agent had no access to the host or to Cloudflare, so 
 ## 新会话启动清单
 
 1. Read `AGENTS.md` and `.codex/skills/bestar-handoff/SKILL.md` (Claude Code: `/bestar-start`).
-2. Check `git status`. Keep the uncommitted FILE-UPLOAD-02/03 changes unless the owner has committed them.
-3. For development, the next Task is `WEB-OPS-10`.
+2. Check `git status`. Keep the uncommitted WEB-OPS-10/11/12 changes unless the owner has committed them.
+3. For development, no Task is queued; ask the owner.
 4. For operations, the next items are:
    - the AMZ-POD-07 office acceptance;
    - the step-12 backup routine;
@@ -276,6 +397,7 @@ operator **reported**. The agent had no access to the host or to Cloudflare, so 
 
 ## 权威参考
 
+- `docs/reports/web-ops-12-back-navigation-verification.md`, `docs/reports/web-ops-11-collapsible-sidebar-verification.md`
 - `docs/reports/file-upload-03-multi-sheet-consolidated-verification.md`, `docs/runbooks/consolidated-container-marker.md`,
   `prompts/tasks/FILE-UPLOAD-03Multi Sheet Shipment Id Layout via Parser Profile.md`, `prompts/tasks/WEB-OPS-10Container Search by FBA Shipment Id.md`
 - `docs/reports/file-upload-02-xls-import-verification.md`

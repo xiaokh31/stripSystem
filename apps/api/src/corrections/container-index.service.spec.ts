@@ -23,6 +23,10 @@ interface ContainerIndexRow {
   hasLoadingSignal: boolean;
   hasGeneratedLabels: boolean;
   hasGeneratedReport: boolean;
+  containerNoMatched?: boolean;
+  fbaMatched?: boolean;
+  matchedFbaShipmentIds?: string[] | null;
+  matchedFbaShipmentCount?: number;
 }
 
 const rows: ContainerIndexRow[] = [
@@ -91,7 +95,8 @@ describe('ContainerIndexService', () => {
     expect(statement).toContain('LEFT JOIN "container_destinations" AS d');
     expect(statement).toContain('LEFT JOIN "pallets" AS p');
     expect(statement).toContain('GROUP BY c."id"');
-    expect(statement).not.toContain('ORDER BY');
+    // Ordering stays in Node (WEB-OPS-07); only the FBA array aggregate is ordered.
+    expect(statement).not.toMatch(/GROUP BY c\."id"[^]*ORDER BY/);
   });
 
   it.each([
@@ -207,12 +212,76 @@ describe('ContainerIndexService', () => {
     });
 
     expect(prisma.$queryRaw.mock.calls[0]?.slice(1)).toEqual([
+      // WEB-OPS-10 FBA CTE: enabled (>= 4 chars), whitespace removed, upper-cased.
+      true,
+      String.raw`%A\%\_\\\\B%`,
+      String.raw`%a\%\_\\\\b%`,
       false,
       String.raw`%a\%\_\\\\b%`,
       // FILE-UPLOAD-03 consolidated filter: not requested, bound as booleans.
       true,
       false,
     ]);
+  });
+
+  it('never enables the FBA line scan below four normalized characters', async () => {
+    await service.list({
+      containerNo: ' a b c ',
+      direction: 'desc',
+      sort: 'createdAt',
+    });
+    const params = prisma.$queryRaw.mock.calls[0]?.slice(1) ?? [];
+    expect(params[0]).toBe(false);
+    expect(params[1]).toBe('');
+  });
+
+  it('extends containerNo to FBA matches in the same single query and reports the match source', async () => {
+    prisma.$queryRaw.mockResolvedValue([
+      row('by-number', 'QX4Z0000001', 'PARSED', '2026-03-01T08:00:00.000Z', {
+        containerNoMatched: true,
+      }),
+      row('by-fba', 'TSTU0000002', 'PARSED', '2026-03-02T08:00:00.000Z', {
+        fbaMatched: true,
+        matchedFbaShipmentIds: ['FBA1QX4Z', 'FBA2QX4Z', 'FBA3QX4Z'],
+        matchedFbaShipmentCount: 4,
+      }),
+      row('both', 'QX4Z0000003', 'PARSED', '2026-03-03T08:00:00.000Z', {
+        containerNoMatched: true,
+        fbaMatched: true,
+        matchedFbaShipmentIds: ['FBA9QX4Z'],
+        matchedFbaShipmentCount: 1,
+      }),
+    ]);
+
+    const result = await service.list({
+      containerNo: 'qx4z',
+      direction: 'asc',
+      sort: 'createdAt',
+    });
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(result.items).toEqual([
+      expect.objectContaining({
+        containerId: 'by-number',
+        matchedBy: ['CONTAINER_NO'],
+        matchedFbaShipmentIds: [],
+        matchedFbaShipmentCount: 0,
+      }),
+      expect.objectContaining({
+        containerId: 'by-fba',
+        matchedBy: ['FBA_SHIPMENT_ID'],
+        matchedFbaShipmentIds: ['FBA1QX4Z', 'FBA2QX4Z', 'FBA3QX4Z'],
+        matchedFbaShipmentCount: 4,
+      }),
+      expect.objectContaining({
+        containerId: 'both',
+        matchedBy: ['CONTAINER_NO', 'FBA_SHIPMENT_ID'],
+      }),
+    ]);
+    const statement = (
+      prisma.$queryRaw.mock.calls[0]?.[0].join('?') ?? ''
+    ).replace(/\s+/g, ' ');
+    expect(statement).toContain('FROM "container_lines" AS l');
+    expect(statement).toContain('LEFT JOIN fba_match AS fm');
   });
 
   it('binds the consolidated filter as a boolean parameter', async () => {
@@ -227,8 +296,8 @@ describe('ContainerIndexService', () => {
       sort: 'createdAt',
     });
 
-    expect(prisma.$queryRaw.mock.calls[0]?.slice(3)).toEqual([false, true]);
-    expect(prisma.$queryRaw.mock.calls[1]?.slice(3)).toEqual([false, false]);
+    expect(prisma.$queryRaw.mock.calls[0]?.slice(-2)).toEqual([false, true]);
+    expect(prisma.$queryRaw.mock.calls[1]?.slice(-2)).toEqual([false, false]);
   });
 
   it('filters lifecycle with the same effective status returned by the list', async () => {

@@ -8,6 +8,7 @@ import {
   type ContainerSortField,
 } from '../../common/container-ordering';
 import { ContainerStatus } from '../../generated/prisma/enums';
+import type { ContainerMatchSource } from '../../common/container-search';
 
 export const CONTAINER_INDEX_SORT_FIELDS = CONTAINER_SORT_FIELDS;
 export const SORT_DIRECTIONS = CONTAINER_SORT_DIRECTIONS;
@@ -79,6 +80,14 @@ export class ContainerIndexItemDto {
   adjustedOutPallets!: number;
   cancelledPallets!: number;
   remainingPallets!: number;
+  /**
+   * WEB-OPS-10: why the row matched `containerNo` (empty without a search),
+   * the matched raw FBA values (distinct, ascending, at most 3) and the total
+   * number of distinct matched FBA values.
+   */
+  matchedBy!: ContainerMatchSource[];
+  matchedFbaShipmentIds!: string[];
+  matchedFbaShipmentCount!: number;
 }
 
 export class ContainerIndexListResponseDto {

@@ -19,6 +19,7 @@ import {
   listContainerSuggestions,
   type InventoryReportFilters,
 } from "../../lib/api-client";
+import { withReturnTo } from "../../lib/return-to";
 import { useI18n } from "../i18n/i18n-provider";
 
 interface InventorySelectionContextValue {
@@ -32,8 +33,11 @@ const InventorySelectionContext =
 
 export function ContainerQuickOpenCombobox({
   initialValue,
+  listHref,
 }: {
   initialValue?: string;
+  /** Current list URL, so the detail page can return to the same list state. */
+  listHref: string;
 }) {
   const router = useRouter();
   const { t } = useI18n();
@@ -48,11 +52,18 @@ export function ContainerQuickOpenCombobox({
     <ContainerCombobox
       initialValue={initialValue}
       key={`quick-open:${initialValue ?? ""}`}
-      label={t("Search container index")}
+      instructions={t("i18n.containers.search.instructions")}
+      label={t("i18n.containers.search.label")}
       loader={loader}
       onSelect={(suggestion) =>
-        router.push(`/containers/${encodeURIComponent(suggestion.containerId)}`)
+        router.push(
+          withReturnTo(
+            `/containers/${encodeURIComponent(suggestion.containerId)}`,
+            listHref,
+          ),
+        )
       }
+      placeholder={t("i18n.containers.search.placeholder")}
     />
   );
 }

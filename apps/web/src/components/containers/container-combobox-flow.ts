@@ -1,8 +1,71 @@
 import type { MessageKey } from "../../lib/i18n/catalog";
 
-export interface ContainerSuggestion {
+/** WEB-OPS-10 stable match-source enum from the containers search API. */
+export type ContainerMatchSource = "CONTAINER_NO" | "FBA_SHIPMENT_ID";
+
+export interface ContainerFbaMatchFields {
+  matchedBy?: ContainerMatchSource[];
+  matchedFbaShipmentIds?: string[];
+  matchedFbaShipmentCount?: number;
+}
+
+export interface ContainerSuggestion extends ContainerFbaMatchFields {
   containerId: string;
   containerNo: string;
+}
+
+/** At most this many matched FBA values are shown per container. */
+export const FBA_MATCH_DISPLAY_LIMIT = 3;
+
+export interface FbaMatchView {
+  moreCount: number;
+  values: string[];
+}
+
+/** Null when the container was not matched by an FBA Shipment ID. */
+export function fbaMatchView(item: ContainerFbaMatchFields): FbaMatchView | null {
+  if (!item.matchedBy?.includes("FBA_SHIPMENT_ID")) return null;
+  const values = (item.matchedFbaShipmentIds ?? []).slice(
+    0,
+    FBA_MATCH_DISPLAY_LIMIT,
+  );
+  if (values.length === 0) return null;
+  const total = Math.max(item.matchedFbaShipmentCount ?? 0, values.length);
+  return { moreCount: total - values.length, values };
+}
+
+export interface HighlightSegment {
+  highlighted: boolean;
+  text: string;
+}
+
+/**
+ * Splits a raw FBA value around the first hit of the query. Matching ignores
+ * case and every whitespace in both strings, like the API; the returned text
+ * keeps the raw value's own characters.
+ */
+export function fbaHighlightSegments(
+  value: string,
+  query: string,
+): HighlightSegment[] {
+  const needle = query.replace(/\s+/g, "").toUpperCase();
+  const positions: number[] = [];
+  let compact = "";
+  for (let index = 0; index < value.length; index += 1) {
+    const character = value[index] ?? "";
+    if (/\s/.test(character)) continue;
+    positions.push(index);
+    compact += character.toUpperCase();
+  }
+  const start = needle ? compact.indexOf(needle) : -1;
+  if (start < 0) return [{ highlighted: false, text: value }];
+  const from = positions[start] ?? 0;
+  const to = (positions[start + needle.length - 1] ?? value.length - 1) + 1;
+  return [
+    { highlighted: false, text: value.slice(0, from) },
+    { highlighted: true, text: value.slice(from, to) },
+    { highlighted: false, text: value.slice(to) },
+  ].filter((segment) => segment.text.length > 0);
 }
 
 export type ContainerSuggestionLoader = (

@@ -17,6 +17,7 @@ import {
   type ContainerSuggestion,
   type ContainerSuggestionLoader,
 } from "./container-combobox-flow";
+import { ContainerFbaMatchDetail } from "./container-fba-match";
 import { useI18n } from "../i18n/i18n-provider";
 
 type SuggestionStatus = "empty" | "error" | "idle" | "loading" | "ready";
@@ -24,6 +25,7 @@ type SuggestionStatus = "empty" | "error" | "idle" | "loading" | "ready";
 export function ContainerCombobox({
   initialValue = "",
   inputClassName,
+  instructions,
   label,
   loader,
   name = "containerNo",
@@ -34,6 +36,7 @@ export function ContainerCombobox({
 }: {
   initialValue?: string;
   inputClassName?: string;
+  instructions?: string;
   label: string;
   loader: ContainerSuggestionLoader;
   name?: string;
@@ -42,7 +45,7 @@ export function ContainerCombobox({
   placeholder?: string;
   selectedSuggestion?: ContainerSuggestion | null;
 }) {
-  const { format, t } = useI18n();
+  const { format, locale, t } = useI18n();
   const generatedId = useId().replace(/:/g, "");
   const inputId = `container-combobox-${generatedId}`;
   const listboxId = `${inputId}-listbox`;
@@ -197,7 +200,8 @@ export function ContainerCombobox({
         value={value}
       />
       <span className="sr-only" id={instructionsId}>
-        {t("Use the up and down arrow keys to review container suggestions.")}
+        {instructions ??
+          t("Use the up and down arrow keys to review container suggestions.")}
       </span>
 
       {open ? (
@@ -246,7 +250,13 @@ export function ContainerCombobox({
                     onMouseDown={(event) => event.preventDefault()}
                     role="option"
                   >
-                    {item.containerNo}
+                    <span className="block break-all">{item.containerNo}</span>
+                    <ContainerFbaMatchDetail
+                      className="mt-1"
+                      item={item}
+                      locale={locale}
+                      query={value}
+                    />
                   </li>
                 ))
               : null}

@@ -1963,7 +1963,14 @@ export const zhMessages = {
   "i18n.inventorySync.actualPallets": "实际托盘",
   "i18n.inventorySync.createdPallets": "新建托盘",
   "i18n.inventorySync.reusedPallets": "沿用标签",
-  "Search container index": "搜索柜号索引",
+  "i18n.containers.backToList": "返回柜子列表",
+  "i18n.containers.search.label": "柜号或 FBA 号",
+  "i18n.containers.search.placeholder": "输入柜号或 FBA 号",
+  "i18n.containers.search.instructions":
+    "可按柜号或 FBA 号搜索（FBA 号至少输入 4 个字符）。用上下方向键查看联想结果。",
+  "i18n.containers.search.fbaPrefix": "FBA 号",
+  "i18n.containers.search.moreFba": "另 {count} 个",
+  "i18n.containers.search.fbaTitle": "命中的 FBA 号：{value}",
   "Enter a container number": "输入柜号",
   "Loading container suggestions": "正在加载柜号建议",
   "No matching containers": "没有匹配的柜子",
@@ -1974,7 +1981,9 @@ export const zhMessages = {
   "Use the up and down arrow keys to review container suggestions.":
     "使用上、下方向键浏览柜号建议。",
   "i18n.containerCombobox.resultCount": "匹配到 {count} 个柜子",
+  "Collapse menu": "收起菜单",
   "Collapse unloading wage section": "收起拆柜工资信息",
+  "Expand menu": "展开菜单",
   "Expand unloading wage section": "展开拆柜工资信息",
   "i18n.parserLearning.entryTitle": "为此工作簿建立解析模板",
   "i18n.parserLearning.entryDescription":
@@ -2221,6 +2230,7 @@ export const zhMessages = {
   "i18n.parserProfiles.open": "打开复核",
   "i18n.parserProfiles.detail": "模板复核",
   "i18n.parserProfiles.back": "返回模板列表",
+  "i18n.parserProfiles.backToDetail": "返回模板详情",
   "i18n.parserProfiles.structuralAnchors": "结构锚点",
   "i18n.parserProfiles.mappingSummary": "映射摘要",
   "i18n.parserProfiles.mappedFields": "已映射字段",
@@ -2675,6 +2685,8 @@ export const zhMessages = {
     "作废",
   "i18n.admin.permissionResource.podDocument":
     "POD 单据",
+  "i18n.pod.backToList": "返回 POD 列表",
+  "i18n.pod.backToDetail": "返回 POD 详情",
   "i18n.pod.nav.documents":
     "POD 列表",
   "i18n.pod.nav.label":

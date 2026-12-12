@@ -1,6 +1,10 @@
 # 执行 WEB-OPS-10：Container Search by FBA Shipment Id
 
-Task-Status: OPEN
+Task-Status: DONE
+
+> 2026-12-11 完成：柜子页搜索框同时按柜号和 FBA Shipment ID 检索（联想 + 列表，单查询，库存联想不变）。10 万行 p95
+> 联想 102.8 ms / 列表 164.7 ms，未加索引、无 migration。报告：`docs/reports/web-ops-10-container-fba-search-verification.md`。
+> 运维待办（不阻塞）：生产历史柜需先执行 AMZ-POD-03 shipment backfill 才能按 FBA 查到。
 
 ## 优先级与前置任务
 

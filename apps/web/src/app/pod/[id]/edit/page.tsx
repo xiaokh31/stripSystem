@@ -1,3 +1,4 @@
+import { BackLink } from "@/components/layout/back-link";
 import { PodComposer, type PodComposerEditSeed } from "@/components/pod/pod-composer";
 import {
   composerContainerFromCandidates,
@@ -16,15 +17,23 @@ import {
 import { getServerLocale } from "@/lib/i18n/server";
 import { createTranslator } from "@/lib/i18n/translator";
 import { canReadPodWarehouses, podDocumentAbilities } from "@/lib/permissions";
+import { resolveReturnTo, withReturnTo } from "@/lib/return-to";
 import { getServerApiOptions, getServerCurrentUser } from "@/lib/server-auth";
 
 export const dynamic = "force-dynamic";
 
-export default async function EditPodPage({ params }: { params: Promise<{ id: string }> }) {
-  const [locale, currentUser, { id }] = await Promise.all([
+export default async function EditPodPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const [locale, currentUser, { id }, { returnTo }] = await Promise.all([
     getServerLocale(),
     getServerCurrentUser(),
     params,
+    searchParams,
   ]);
   const { format, t } = createTranslator(locale);
   const abilities = podDocumentAbilities(currentUser);
@@ -97,6 +106,13 @@ export default async function EditPodPage({ params }: { params: Promise<{ id: st
         locale={locale}
         showDocuments={abilities.read}
         showWarehouses={canReadPodWarehouses(currentUser)}
+      />
+      <BackLink
+        href={withReturnTo(
+          `/pod/${encodeURIComponent(id)}`,
+          resolveReturnTo(returnTo, "/pod"),
+        )}
+        label={t("i18n.pod.backToDetail")}
       />
       {seed ? (
         <>

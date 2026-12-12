@@ -16,6 +16,7 @@ import {
 } from "@/lib/api-client";
 import { formatLocalizedOperationalDateTime } from "@/lib/date-time";
 import type { PodDocumentAbilities } from "@/lib/permissions";
+import { withReturnTo } from "@/lib/return-to";
 import {
   podAuditEventKey,
   podErrorKey,
@@ -44,9 +45,12 @@ type Notice = {
 export function PodDetailPanel({
   abilities,
   initial,
+  listHref,
 }: {
   abilities: PodDocumentAbilities;
   initial: PodDocumentDetail;
+  /** Validated POD list URL, passed on so the edit page can return here. */
+  listHref: string;
 }) {
   const { format, locale, t } = useI18n();
   const [detail, setDetail] = useState(initial);
@@ -175,7 +179,11 @@ export function PodDetailPanel({
           <div className="flex flex-wrap items-center gap-2">
             <StatusChip status={detail.status} />
             {isActive && abilities.update ? (
-              <Link className={POD_SECONDARY} data-pod-edit="true" href={`/pod/${detail.id}/edit`}>
+              <Link
+                className={POD_SECONDARY}
+                data-pod-edit="true"
+                href={withReturnTo(`/pod/${detail.id}/edit`, listHref)}
+              >
                 {t("i18n.pod.detail.edit")}
               </Link>
             ) : null}

@@ -14,7 +14,7 @@ export class ContainerSuggestionsController {
   list(
     @Query() query: ContainerSuggestionQueryDto,
   ): Promise<ContainerSuggestionListResponseDto> {
-    return this.suggestions.list(query);
+    return this.suggestions.list(query, { includeFba: true });
   }
 }
 

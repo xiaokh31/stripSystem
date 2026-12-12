@@ -90,6 +90,27 @@ curl.exe http://localhost/api/health
 Do not use mock or temporary spreadsheets as if they are real business files.
 Original uploaded Excel files must be preserved.
 
+### Collapsing the left menu (收起左侧菜单)
+
+- On a desktop screen, "Collapse menu" (收起菜单) at the bottom of the left menu shrinks it to icons; hover over
+  an icon to see its name. "Expand menu" (展开菜单) brings it back. Each browser remembers its own choice.
+
+### Going back from a detail page (从详情页返回)
+
+- Import, container, parser profile and POD pages have a "← Back to …" (← 返回…) link above the title. It goes to
+  the page one level up and keeps the list's filters, sorting and page number when you came from that list.
+
+### Finding a container by FBA number (按 FBA 号找柜)
+
+- The Containers page search box ("Container or FBA number" / 柜号或 FBA 号) accepts a container
+  number or an FBA Shipment ID. For FBA, type at least 4 characters (for example the last 6); spaces,
+  line breaks and lower case from mail or PDF are ignored. Each matching container is listed once,
+  with the matched FBA under the container number. One FBA in several containers lists all of them.
+- Only FBA values read from the original unloading list are searched (not POD overrides).
+- Production: containers imported before the shipment-field update have no stored FBA until the
+  AMZ-POD-03 shipment backfill has been run (`docs/runbooks/shipment-fields-backfill.md`). Before that,
+  older containers are not found by FBA.
+
 ## Manual Corrections
 
 Corrections must be entered through the system.

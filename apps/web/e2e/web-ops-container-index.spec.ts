@@ -163,13 +163,13 @@ async function verifyDurableStateAndSearchReturn(
   await expect(page).toHaveURL(new RegExp("sort=status.*direction=desc"));
   expect(await visibleContainerNumbers(page)).toEqual(firstOrder);
 
-  const input = page.getByRole("combobox", { name: "Search container index" });
+  const input = page.getByRole("combobox", { name: "Container or FBA number" });
   await input.fill(fixture.loaded.containerNo);
   await page
     .getByRole("option", { exact: true, name: fixture.loaded.containerNo })
     .click();
   await expect(page).toHaveURL(
-    new RegExp(`/containers/${fixture.loaded.containerId}$`),
+    new RegExp(`/containers/${fixture.loaded.containerId}\\?returnTo=`),
   );
   await page.goBack();
   await expect(page).toHaveURL(new RegExp("sort=status.*direction=desc"));

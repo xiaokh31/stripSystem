@@ -1757,6 +1757,10 @@ export interface ContainerIndexItemResponse extends PalletStatsResponse {
   isConsolidated?: boolean;
   createdAt: string;
   status: string;
+  /** WEB-OPS-10: why the row matched `containerNo` (container number / FBA). */
+  matchedBy?: Array<"CONTAINER_NO" | "FBA_SHIPMENT_ID">;
+  matchedFbaShipmentIds?: string[];
+  matchedFbaShipmentCount?: number;
 }
 
 export interface ContainerIndexListResponse {
@@ -1766,6 +1770,10 @@ export interface ContainerIndexListResponse {
 export interface ContainerSuggestionResponse {
   containerId: string;
   containerNo: string;
+  /** WEB-OPS-10, `/containers/suggestions` only; absent for inventory. */
+  matchedBy?: Array<"CONTAINER_NO" | "FBA_SHIPMENT_ID">;
+  matchedFbaShipmentIds?: string[];
+  matchedFbaShipmentCount?: number;
 }
 
 export interface ContainerSuggestionListResponse {
