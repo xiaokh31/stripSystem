@@ -9,6 +9,7 @@ import {
   type Page,
   type Worker,
 } from "@playwright/test";
+import { cleanupContainerFixtures } from "./fixtures/db-fixture";
 import {
   E2E_BASE_URL,
   authHeaders,
@@ -17,6 +18,11 @@ import {
 } from "./helpers";
 
 const OUTPUT_DIR = "test-results/web-ops-01";
+const ownedContainerNos: string[] = [];
+
+test.afterEach(async () => {
+  await cleanupContainerFixtures({ containerNos: ownedContainerNos.splice(0) });
+});
 const viewportMatrix = [
   { height: 844, width: 390 },
   { height: 1024, width: 768 },
@@ -486,10 +492,12 @@ async function createContainerFixture(
   token: string,
 ): Promise<{ id: string }> {
   const suffix = Date.now().toString(36).toUpperCase().slice(-8);
+  const containerNo = `WOPS${suffix}`;
+  ownedContainerNos.push(containerNo);
   const response = await request.post("/api/containers/manual", {
     data: {
       company: "Bestar WEB-OPS-01 E2E",
-      containerNo: `WOPS${suffix}`,
+      containerNo,
       correctionNote: "WEB-OPS-01 responsive workspace fixture",
       destinations: [
         {

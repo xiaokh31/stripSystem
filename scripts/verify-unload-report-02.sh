@@ -141,13 +141,33 @@ SELECT id FROM containers
 WHERE id = NULLIF(:'container_id', '')
    OR import_file_id = NULLIF(:'import_id', '')
 ON CONFLICT DO NOTHING;
+CREATE TEMP TABLE report02_target_files (id text PRIMARY KEY) ON COMMIT DROP;
+INSERT INTO report02_target_files (id)
+SELECT id FROM generated_files
+WHERE id = NULLIF(:'generated_file_id', '')
+   OR import_file_id = NULLIF(:'import_id', '')
+   OR container_id IN (SELECT id FROM report02_target_containers);
+-- Correction and job rows keep a NULL reference when their target is
+-- deleted, so they go first.
+DELETE FROM correction_feedback
+WHERE import_file_id = NULLIF(:'import_id', '')
+   OR container_id IN (SELECT id FROM report02_target_containers)
+   OR container_line_id IN (
+     SELECT id FROM container_lines
+     WHERE container_id IN (SELECT id FROM report02_target_containers))
+   OR container_destination_id IN (
+     SELECT id FROM container_destinations
+     WHERE container_id IN (SELECT id FROM report02_target_containers))
+   OR generated_file_id IN (SELECT id FROM report02_target_files);
+DELETE FROM async_jobs
+WHERE import_file_id = NULLIF(:'import_id', '')
+   OR container_id IN (SELECT id FROM report02_target_containers)
+   OR generated_file_id IN (SELECT id FROM report02_target_files);
 DELETE FROM parser_profile_audit_events
 WHERE import_file_id = NULLIF(:'import_id', '')
    OR container_id IN (SELECT id FROM report02_target_containers);
 DELETE FROM generated_files
-WHERE id = NULLIF(:'generated_file_id', '')
-   OR import_file_id = NULLIF(:'import_id', '')
-   OR container_id IN (SELECT id FROM report02_target_containers);
+WHERE id IN (SELECT id FROM report02_target_files);
 DELETE FROM container_lines
 WHERE container_id IN (SELECT id FROM report02_target_containers);
 DELETE FROM container_destinations
@@ -173,6 +193,13 @@ BEGIN;
 CREATE TEMP TABLE report02_target_users (id text PRIMARY KEY) ON COMMIT DROP;
 INSERT INTO report02_target_users (id)
 SELECT id FROM users WHERE email = :'email';
+-- Everything this run's temporary admin authored is fixture data.
+DELETE FROM pallet_events
+WHERE operator_id IN (SELECT id FROM report02_target_users);
+DELETE FROM async_jobs
+WHERE actor_user_id IN (SELECT id FROM report02_target_users);
+DELETE FROM correction_feedback
+WHERE corrected_by_id IN (SELECT id FROM report02_target_users);
 DELETE FROM parser_profile_audit_events
 WHERE actor_id IN (SELECT id FROM report02_target_users);
 DELETE FROM auth_audit_events

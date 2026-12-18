@@ -8,6 +8,7 @@ import {
   type Page,
   type TestInfo,
 } from "@playwright/test";
+import { purgeDeletedImports } from "./fixtures/db-fixture";
 import {
   E2E_BASE_URL,
   authHeaders,
@@ -721,6 +722,7 @@ COMMIT;
       });
       expect(response.status(), "import cleanup").toBe(200);
     }
+    purgeDeletedImports(importIds);
   }
   if (createdFcId) {
     runSql(

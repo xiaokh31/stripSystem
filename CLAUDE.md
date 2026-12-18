@@ -122,6 +122,7 @@ $C exec -T worker-python uv run pytest                  # 可加 tests/unit/test
 # 3. 浏览器 E2E（凭据由用户在自己的 shell 中 export，不写进文件）
 $C --profile e2e build e2e-web
 $C --profile e2e run --rm -T e2e-web <spec>.spec.ts --project=chromium
+scripts/run-web-e2e.sh [<spec> ...]   # 按 apps/web/e2e/manifest.tsv 逐个跑并检查残留，见 docs/runbooks/web-e2e.md
 
 # 4. 全栈健康检查
 scripts/healthcheck.sh

@@ -1,0 +1,53 @@
+# How every Playwright spec in this folder is started. scripts/run-web-e2e.sh reads
+# this file and refuses to run while a *.spec.ts here is missing from it.
+# Columns (tab-separated): spec, mode, target, note
+#   direct  target = Playwright projects (comma-separated); logs in as E2E_ADMIN_EMAIL
+#   script  target = a script in scripts/ and its arguments; the script owns its admin and cleanup
+#   via     target = the entry whose script runs this spec (helper or cleanup spec)
+#   manual  not run automatically; note = the reason
+# Entries run in this order. Scripts that rebuild or recreate containers come last.
+# Details: docs/runbooks/web-e2e.md
+
+auth-login.spec.ts	direct	chromium	
+brand-identity.spec.ts	direct	chromium	
+brand-shell.spec.ts	direct	chromium	
+consolidated-container.spec.ts	direct	chromium	
+container-fba-search.spec.ts	direct	chromium	
+core-pages.spec.ts	direct	chromium	
+detail-back-navigation.spec.ts	direct	chromium	
+file-upload-xls.spec.ts	direct	chromium	
+locale-switch.spec.ts	direct	chromium	
+office-sidebar-collapse.spec.ts	direct	chromium	
+pallet-policy-full-stack.spec.ts	direct	chromium	
+parser-learning-wizard.spec.ts	direct	chromium	
+parser-profile-review.spec.ts	direct	chromium	
+pilot-unloading-scan.spec.ts	direct	chromium	
+pod-documents.spec.ts	direct	chromium	
+pod-warehouse-list.spec.ts	direct	chromium	
+public-tunnel-local.spec.ts	direct	chromium	
+settings.spec.ts	direct	chromium	
+web-ops-08-inventory-pagination.spec.ts	direct	chromium	
+web-ops-clock.spec.ts	direct	chromium	
+web-ops-container-detail.spec.ts	direct	chromium	
+web-ops-container-index.spec.ts	direct	chromium	
+web-ops-container-search.spec.ts	direct	chromium	
+web-ops-exit-gate.spec.ts	direct	chromium	
+web-ops-inventory.spec.ts	direct	chromium	
+web-ops-layout.spec.ts	direct	chromium	
+work-hours.spec.ts	direct	chromium	
+
+dashboard.spec.ts	script	run-dashboard-exit-gate-e2e.sh dashboard.spec.ts --project=chromium	
+dashboard-drilldown.spec.ts	script	run-dashboard-exit-gate-e2e.sh dashboard-drilldown.spec.ts --project=chromium	
+file-upload-unicode.spec.ts	script	run-file-upload-01-e2e.sh	includes a failure probe
+unloading-wage.spec.ts	script	run-unload-wage-14-e2e.sh	failure probe, then chromium and mobile-chrome
+unloading-wage-fixture-cleanup.spec.ts	via	unloading-wage.spec.ts	cleanup step of run-unload-wage-14-e2e.sh
+dashboard-clock-integrity.spec.ts	script	run-web-dashboard-09-e2e.sh	also runs unloading-wage.spec.ts (chromium)
+dashboard-09-fixture-cleanup.spec.ts	via	dashboard-clock-integrity.spec.ts	cleanup step of run-web-dashboard-09-e2e.sh
+
+unload-report-rich-text.spec.ts	script	verify-unload-report-02.sh	rebuilds the stack; failure probe and visual gate
+current-artifact-replacement.spec.ts	script	verify-unload-report-04.sh	rebuilds the stack; repair dry-run in a scratch database
+adaptive-report-layout.spec.ts	script	verify-unload-report-05.sh	rebuilds the stack; failure and conservation probes
+wage-hours-08.spec.ts	script	run-wage-hours-08-e2e.sh	rebuilds the stack; needs the local real attendance sample
+public-deploy-04-dual-ingress.spec.ts	script	run-public-deploy-04-dual-ingress.sh	recreates api/web/nginx in public mode, then restores them
+public-deploy-09-access-scan.spec.ts	script	run-public-deploy-09-access-emulator.sh	recreates api/web/nginx in public mode, then restores them
+public-deploy-05-cloud-profile.spec.ts	script	run-public-deploy-05-cloud-profile.sh	separate bestar-cloud project with a temporary data root

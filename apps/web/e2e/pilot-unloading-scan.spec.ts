@@ -5,11 +5,24 @@ import {
   type APIResponse,
 } from "@playwright/test";
 import path from "node:path";
+import { cleanupContainerFixtures } from "./fixtures/db-fixture";
 import { authHeaders, loginThroughApi } from "./helpers";
 import {
   createDerivedRealWorkbook,
   uniquePolicyContainerNo,
 } from "./real-workbook-fixture";
+
+// The run's own derived container: its import, pallets, load job, scan events,
+// report, labels and stored files are removed after the test, pass or fail.
+const ownedContainerNos: string[] = [];
+const ownedImportFilenames: string[] = [];
+
+test.afterEach(async () => {
+  await cleanupContainerFixtures({
+    containerNos: ownedContainerNos.splice(0),
+    importFilenames: ownedImportFilenames.splice(0),
+  });
+});
 interface PalletListResponse {
   items: PalletResponse[];
 }
@@ -39,6 +52,8 @@ test("pilot full-stack import, report, label, and scan flow", async ({
   const headers = authHeaders(accessToken);
   const containerNo = uniquePolicyContainerNo();
   const workbookPath = await createDerivedRealWorkbook(testInfo, containerNo);
+  ownedContainerNos.push(containerNo);
+  ownedImportFilenames.push(path.basename(workbookPath));
 
   await page.goto("/imports/new");
   await expect(

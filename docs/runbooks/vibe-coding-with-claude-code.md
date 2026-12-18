@@ -146,6 +146,8 @@ AI 不能访问 Cloudflare 控制台和生产主机。需要你执行的操作�
 ## 8. 省 token、省时间
 
 - 让 AI 先跑**最小相关测试**；全量 E2E 和视觉矩阵留到 Task 收尾时再跑。
+- 全量或单个 Playwright E2E 一律用 `scripts/run-web-e2e.sh`（按 `apps/web/e2e/manifest.tsv` 逐个启动并检查残留），
+  用法见 `docs/runbooks/web-e2e.md`。
 - 很长的测试，可以说"告诉我命令，我自己跑，再把结果贴给你"。
 - 同一个会话不要切换多个 Task；换目标前先 `/bestar-handoff`，再开新会话。
 - 回答 AI 的追问时直接选选项。它只会问无法从代码和文档推断的业务决定。

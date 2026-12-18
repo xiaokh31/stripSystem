@@ -2,6 +2,7 @@ import { expect, test, type APIRequestContext } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { purgeDeletedImports } from "./fixtures/db-fixture";
 import { authHeaders, E2E_BASE_URL, loginThroughApi } from "./helpers";
 
 // FILE-UPLOAD-03: the real ZCSU sample names its container only in the file
@@ -77,6 +78,7 @@ for (const locale of ["en", "zh-CN"] as const) {
 
     const token = await loginThroughApi(page, request);
     await removeImportsOf(request, token, fileSha);
+    const createdImportIds: string[] = [];
     await page.context().addCookies([
       {
         name: "bestar_locale",
@@ -100,6 +102,7 @@ for (const locale of ["en", "zh-CN"] as const) {
       });
       expect(uploaded.status()).toBe(201);
       const importId = ((await uploaded.json()) as { id: string }).id;
+      createdImportIds.push(importId);
       const parsed = await request.post(`/api/imports/${importId}/parse`, {
         headers: authHeaders(token),
       });
@@ -148,6 +151,7 @@ for (const locale of ["en", "zh-CN"] as const) {
       ).toHaveAttribute("title", locale === "en" ? /file name/ : /文件名/);
     } finally {
       await removeImportsOf(request, token, fileSha);
+      purgeDeletedImports(createdImportIds);
     }
     expect(browserErrors, "console/page/hydration errors").toEqual([]);
   });

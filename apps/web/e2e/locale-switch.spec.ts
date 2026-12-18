@@ -6,9 +6,18 @@ import {
   type Browser,
   type Locator,
   type Page,
+  type TestInfo,
 } from "@playwright/test";
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import {
+  cleanupAttendanceImports,
+  cleanupContainerFixtures,
+  cleanupUnloadingWageSettlements,
+  cleanupUnloadingWorkers,
+  runSql,
+} from "./fixtures/db-fixture";
 import {
   configureBrowserActor,
   E2E_BASE_URL,
@@ -16,6 +25,10 @@ import {
   expectNoPageError,
   loginThroughApi,
 } from "./helpers";
+import {
+  createDerivedRealWorkbook,
+  uniquePolicyContainerNo,
+} from "./real-workbook-fixture";
 
 const repoRoot = path.resolve(process.cwd(), "../..");
 const attendanceFixturePath = path.join(
@@ -24,14 +37,40 @@ const attendanceFixturePath = path.join(
   "wage",
   "workAttendanceRecordForm_June.xls",
 );
-const unloadingFixturePath = path.join(
-  repoRoot,
-  "samples",
-  "unloading-plans",
-  "Unloading Plan CSNU8877228.xlsx",
-);
-const settlementMonth = "2026-06";
-const completedAt = "2026-06-18T20:30:00.000Z";
+// A settlement covers every pay container completed in its month, so the
+// fixture uses a dedicated historical month that holds nothing else. Edmonton
+// was on MST (UTC-7) in 2001, so the month starts at 07:00 UTC.
+const settlementMonth = "2001-02";
+const completedAt = "2001-02-18T20:30:00.000Z";
+const settlementMonthWindowSql = `completed_at >= TIMESTAMPTZ '2001-02-01T07:00:00Z'
+     AND completed_at < TIMESTAMPTZ '2001-03-01T07:00:00Z'`;
+
+interface OwnedRecords {
+  attendanceShas: string[];
+  containerNos: string[];
+  importIds: string[];
+  settlementIds: string[];
+  workerIds: string[];
+}
+
+let owned: OwnedRecords = emptyOwnedRecords();
+
+test.beforeEach(() => {
+  owned = emptyOwnedRecords();
+});
+
+test.afterEach(async () => {
+  const records = owned;
+  owned = emptyOwnedRecords();
+  await cleanupUnloadingWageSettlements(records.settlementIds);
+  await cleanupContainerFixtures({
+    containerNos: records.containerNos,
+    importIds: records.importIds,
+  });
+  cleanupUnloadingWorkers(records.workerIds);
+  await cleanupAttendanceImports(records.attendanceShas);
+  expect(dedicatedMonthRecordCount(), `records left in ${settlementMonth}`).toBe(0);
+});
 
 const forbiddenBilingualStatusPatterns = [
   /已拆完\s*\(UNLOADED\)/,
@@ -611,10 +650,15 @@ async function expectNoForbiddenVisibleText(
 async function prepareLocaleFixture(
   request: APIRequestContext,
   adminToken: string,
-  testInfo: { project: { name: string } },
+  testInfo: TestInfo,
 ): Promise<LocaleFixture> {
+  expect(
+    dedicatedMonthRecordCount(),
+    `dedicated E2E month ${settlementMonth} must hold no other records`,
+  ).toBe(0);
   const suffix = uniqueSuffix(testInfo.project.name);
   const worker = await createTemporaryUnloader(request, adminToken, suffix);
+  owned.workerIds.push(worker.id);
   await createCompletedContainer(
     request,
     adminToken,
@@ -642,12 +686,19 @@ async function prepareLocaleFixture(
     },
   );
 
-  await createSettlement(request, adminToken, settlementMonth);
-  const attendanceImportId = await ensureGeneratedAttendanceImport(
+  owned.settlementIds.push(
+    await createSettlement(request, adminToken, settlementMonth),
+  );
+  const attendanceImportId = await createGeneratedAttendanceImport(
     request,
     adminToken,
+    testInfo,
   );
-  const importId = await ensureImportedUnloadingPlan(request, adminToken);
+  const importId = await createUploadedUnloadingPlan(
+    request,
+    adminToken,
+    testInfo,
+  );
 
   return {
     attendanceImportId,
@@ -731,6 +782,7 @@ async function createManualContainer(
   containerNo: string,
   pallets: number,
 ): Promise<{ id: string }> {
+  owned.containerNos.push(containerNo);
   const response = await expectOk(
     request.post("/api/containers/manual", {
       data: {
@@ -860,43 +912,48 @@ async function createSettlement(
   request: APIRequestContext,
   token: string,
   month: string,
-): Promise<void> {
-  await expectOk(
+): Promise<string> {
+  const response = await expectOk(
     request.post("/api/unloading-wage-settlements", {
       data: { settlementMonth: month },
       headers: authHeaders(token),
     }),
     201,
   );
+  return ((await response.json()) as { id: string }).id;
 }
 
-async function ensureGeneratedAttendanceImport(
+/**
+ * Uploads this run's own copy of the real June attendance workbook. Bytes
+ * 52-55 are the Compound File transaction signature; changing only them gives
+ * a fresh SHA-256 without touching any cell, so the run never reuses (and
+ * re-parses) an import that already exists.
+ */
+async function createGeneratedAttendanceImport(
   request: APIRequestContext,
   token: string,
+  testInfo: TestInfo,
 ): Promise<string> {
-  const fileBuffer = await readFile(attendanceFixturePath);
-  const uploadResponse = await request.post("/api/attendance-imports", {
-    headers: authHeaders(token),
-    multipart: {
-      file: {
-        buffer: fileBuffer,
-        mimeType: "application/vnd.ms-excel",
-        name: "workAttendanceRecordForm_June.xls",
+  const derived = Buffer.from(await readFile(attendanceFixturePath));
+  createHash("sha256")
+    .update(`locale-switch-${testInfo.testId}-${Date.now()}`)
+    .digest()
+    .copy(derived, 52, 0, 4);
+  owned.attendanceShas.push(createHash("sha256").update(derived).digest("hex"));
+  const uploadResponse = await expectOk(
+    request.post("/api/attendance-imports", {
+      headers: authHeaders(token),
+      multipart: {
+        file: {
+          buffer: derived,
+          mimeType: "application/vnd.ms-excel",
+          name: "workAttendanceRecordForm_June.xls",
+        },
       },
-    },
-  });
-  expect([201, 409]).toContain(uploadResponse.status());
-  const uploadBody = (await uploadResponse.json()) as {
-    details?: {
-      existingImport?: { id?: string };
-      existingImportId?: string;
-    };
-    id?: string;
-  };
-  const id =
-    uploadBody.id ??
-    uploadBody.details?.existingImportId ??
-    uploadBody.details?.existingImport?.id;
+    }),
+    201,
+  );
+  const id = ((await uploadResponse.json()) as { id: string }).id;
   expect(id).toBeTruthy();
 
   await expectOk(
@@ -912,33 +969,56 @@ async function ensureGeneratedAttendanceImport(
     201,
   );
 
-  return id!;
+  return id;
 }
 
-async function ensureImportedUnloadingPlan(
+/** Uploads (without parsing) a real unloading plan carrying this run's own number. */
+async function createUploadedUnloadingPlan(
   request: APIRequestContext,
   token: string,
+  testInfo: TestInfo,
 ): Promise<string> {
-  const fileBuffer = await readFile(unloadingFixturePath);
-  const uploadResponse = await request.post("/api/imports", {
-    headers: authHeaders(token),
-    multipart: {
-      file: {
-        buffer: fileBuffer,
-        mimeType:
-          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        name: "Unloading Plan CSNU8877228.xlsx",
+  const workbookPath = await createDerivedRealWorkbook(
+    testInfo,
+    uniquePolicyContainerNo(),
+  );
+  const response = await expectOk(
+    request.post("/api/imports", {
+      headers: authHeaders(token),
+      multipart: {
+        file: {
+          buffer: await readFile(workbookPath),
+          mimeType:
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          name: path.basename(workbookPath),
+        },
       },
-    },
-  });
-  expect([201, 409]).toContain(uploadResponse.status());
-  const body = (await uploadResponse.json()) as {
-    details?: { existingImport?: { id?: string } };
-    id?: string;
+    }),
+    201,
+  );
+  const id = ((await response.json()) as { id: string }).id;
+  owned.importIds.push(id);
+  return id;
+}
+
+function dedicatedMonthRecordCount(): number {
+  return Number(
+    runSql(
+      `SELECT (SELECT COUNT(*) FROM pay_containers WHERE ${settlementMonthWindowSql}) +
+       (SELECT COUNT(*) FROM unloading_wage_settlements
+         WHERE settlement_month = '${settlementMonth}');`,
+    ).trim(),
+  );
+}
+
+function emptyOwnedRecords(): OwnedRecords {
+  return {
+    attendanceShas: [],
+    containerNos: [],
+    importIds: [],
+    settlementIds: [],
+    workerIds: [],
   };
-  const id = body.id ?? body.details?.existingImport?.id;
-  expect(id).toBeTruthy();
-  return id!;
 }
 
 async function expectOk(

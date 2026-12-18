@@ -11,13 +11,11 @@ import {
   type Page,
   type Worker,
 } from "@playwright/test";
+import { cleanupContainerFixtures } from "./fixtures/db-fixture";
 import {
   authHeaders,
   configureBrowserActor,
-  E2E_ADMIN_EMAIL,
-  E2E_ADMIN_PASSWORD,
   E2E_BASE_URL,
-  loginForAccessToken,
   loginThroughApi,
 } from "./helpers";
 import {
@@ -332,17 +330,12 @@ test("report and label regeneration replace two current slots through nginx and 
       "utf8",
     );
   } finally {
-    if (importId) {
-      const cleanupToken = await loginForAccessToken(request, {
-        email: E2E_ADMIN_EMAIL,
-        password: E2E_ADMIN_PASSWORD,
-      });
-      const cleanup = await request.delete(`/api/imports/${importId}`, {
-        data: { reason: "UNLOAD_REPORT_04_E2E_CLEANUP" },
-        headers: authHeaders(cleanupToken),
-      });
-      await expectStatus(cleanup, 200);
-    }
+    // Removes the container, both current slots, their superseded attempts
+    // (kept on disk next to the current file) and the import itself.
+    await cleanupContainerFixtures({
+      containerNos: [containerNo],
+      importIds: importId ? [importId] : [],
+    });
   }
 });
 

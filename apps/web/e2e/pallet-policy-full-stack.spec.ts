@@ -120,6 +120,9 @@ test("pallet policy survives settings, real import, correction, artifacts, inven
     testInfo,
     currentContainerNo,
   );
+  // The run starts from the documented defaults, but the stack's own values
+  // (which other local work may rely on) are put back afterwards.
+  const originalSettings = await currentSettings(request, headers);
 
   try {
     const defaultPolicy = await restoreDefaultSettings(request, headers);
@@ -471,14 +474,12 @@ test("pallet policy survives settings, real import, correction, artifacts, inven
     expect(pageErrors).toEqual([]);
   } finally {
     try {
-      const restored = await restoreDefaultSettings(request, headers);
-      expect(restored).toMatchObject({
-        lowHeightCapacityCbm: "2.04",
-        otherDestinationCapacityCbm: "2.64",
-        palletLengthM: "1.0",
-        palletWidthM: "1.2",
+      const restored = await request.patch("/api/settings/operational", {
+        data: { values: originalSettings },
+        headers,
       });
-      await expectOperationalSetting(request, headers, "qrTargetSizeMm", "25");
+      await expectStatus(restored, 200);
+      expect(await currentSettings(request, headers)).toEqual(originalSettings);
     } finally {
       await cleanupContainerFixtures({
         containerNos: [historicalContainerNo, currentContainerNo],
@@ -801,6 +802,27 @@ async function inspectLabelPdf(filePath: string): Promise<{
     heightPoints: Number(mediaBox[2]),
     pageCount: [...text.matchAll(/\/Type\s*\/Page\b/g)].length,
     widthPoints: Number(mediaBox[1]),
+  };
+}
+
+async function currentSettings(
+  request: APIRequestContext,
+  headers: Record<string, string>,
+): Promise<Record<keyof typeof DEFAULT_SETTINGS, string>> {
+  const body = await getJson<{ fields: OperationalSetting[] }>(
+    request,
+    "/api/settings/operational",
+    headers,
+  );
+  const value = (key: keyof typeof DEFAULT_SETTINGS) => {
+    const field = body.fields.find((item) => item.key === key);
+    if (!field) throw new Error(`Operational setting ${key} was not found.`);
+    return field.value;
+  };
+  return {
+    palletLengthM: value("palletLengthM"),
+    palletWidthM: value("palletWidthM"),
+    qrTargetSizeMm: value("qrTargetSizeMm"),
   };
 }
 

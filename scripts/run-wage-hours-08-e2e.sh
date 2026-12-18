@@ -74,6 +74,31 @@ cleanup_storage() {
 SELECT id FROM attendance_imports WHERE imported_by_id = :'user_id';
 SQL
   )
+
+  # The uploaded original is stored by SHA-256 outside the import directory.
+  # Remove it only when no other attendance import points at the same file.
+  local stored_path relative_path host_path
+  while IFS= read -r stored_path; do
+    [[ -z "$stored_path" ]] && continue
+    relative_path="${stored_path#/workspace/storage/}"
+    if [[ "$relative_path" != attendance_original_files/* || "$relative_path" == *".."* ]]; then
+      echo "WAGE-HOURS-08 cleanup rejected a path outside attendance_original_files." >&2
+      return 1
+    fi
+    host_path="$repo_root/storage/$relative_path"
+    [[ -f "$host_path" ]] && unlink "$host_path"
+    rmdir "$(dirname "$host_path")" 2>/dev/null || true
+  done < <(
+    psql_task -At -v user_id="$test_user_id" <<'SQL'
+SELECT DISTINCT a.stored_path FROM attendance_imports a
+WHERE a.imported_by_id = :'user_id'
+  AND NOT EXISTS (
+    SELECT 1 FROM attendance_imports other
+    WHERE other.stored_path = a.stored_path
+      AND other.imported_by_id IS DISTINCT FROM :'user_id'
+  );
+SQL
+  )
 }
 
 cleanup_runtime() {

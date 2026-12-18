@@ -2366,7 +2366,19 @@
           </thead>
           <tbody>
             <tr><td>WEB-E2E-01 Stale Playwright Spec Repair</td><td><span class="badge done">Done</span></td><td>2026-12-17 完成：11 个 spec 失败全因测试过时（fixture 缺 <code>storage_basename</code>、读取已移除的 <code>storedPath</code>/<code>storagePath</code>、仪表盘选择器、中文标题、绕过脚本运行），无产品缺陷；各按规定方式连续两次通过，运行前后业务表行数和存储文件数不变；两个 spec 的中途失败探针也能清理干净；<code>import_files</code> 插入收进共用 fixture。另修复 UNLOAD-REPORT-02 视觉脚本过时的提前分页断言和临时账号残留。web test 338/338。报告：<code>docs/reports/web-e2e-01-stale-spec-repair-verification.md</code>。</td></tr>
-            <tr><td>WEB-E2E-02 Full Playwright Baseline and Runner</td><td><span class="badge deferred">Open · next</span></td><td>全部 41 个 spec 的基线与修复；统一 runner <code>scripts/run-web-e2e.sh</code>（登记清单、逐个运行、汇总、公网模式拒绝执行）；全量运行前后业务表行数和存储文件数一致；英文 runbook。</td></tr>
+            <tr><td>WEB-E2E-02 Full Playwright Baseline and Runner</td><td><span class="badge partial">Blocked · product defect</span></td><td>2026-12-17：manifest（41 个 spec，未登记即报错）+ runner <code>scripts/run-web-e2e.sh</code>（逐个运行、限流间隔、汇总、残留检查、公网模式拒绝；自测 16/16）+ 英文 runbook <code>docs/runbooks/web-e2e.md</code>。修复前 27 通过 / 4 失败 / 10 残留；3 个失败和全部残留是测试问题，已修复，全量运行前后业务表和存储文件数一致。阻塞：<code>web-ops-clock</code> 是产品缺陷（运营时钟同一秒渲染两次），建议新 Task WEB-OPS-13。报告：<code>docs/reports/web-e2e-02-full-baseline.md</code>。</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section>
+        <h2>2026-12-18 新增：运营时钟与生效的设置项</h2>
+        <table>
+          <thead>
+            <tr><th>Task</th><th>状态</th><th>范围与门禁</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>WEB-OPS-13 Operational Clock Render Rate and Effective Settings Only</td><td><span class="badge deferred">Open · next</span></td><td>2026-12-18 规划：(1) 运营时钟每个显示秒只渲染一次（小数延迟被截断导致提前触发；WEB-E2E-02 的阻塞项），<code>web-ops-clock.spec.ts</code> 不改即通过；(2) 用户报告后台改运营时区保存后不生效：17 个设置项只有托盘长宽和两个拆柜工资单价被读取。用户决定：时区只读并显示实际生效的部署配置值，另外 10 项一并只读、显示系统实际值，不实现新行为；稳定枚举 <code>readOnlyReason</code>（<code>SYSTEM_FIXED</code>/<code>DEPLOYMENT_CONFIG</code>），API 与 Web 时区不一致时警告；不加 migration，不删旧值。通过后关闭 WEB-E2E-02。</td></tr>
           </tbody>
         </table>
       </section>

@@ -166,6 +166,13 @@ SQL
     fi
     host_path="$repo_root/storage/$relative_path"
     find "$host_path" -maxdepth 0 -type f -delete 2>/dev/null || true
+    # Each report/label attempt directory also holds the worker's manifest.
+    case "$relative_path" in
+      labels/*/*/*|reports/*/*/*)
+        find "$(dirname "$host_path")" -maxdepth 1 -type f -name '*_manifest.json' -delete 2>/dev/null || true
+        rmdir "$(dirname "$host_path")" "$(dirname "$(dirname "$host_path")")" 2>/dev/null || true
+        ;;
+    esac
   done <<< "$storage_paths"
 
   if [[ "$(psql_task -At -v user_id="$test_user_id" <<'SQL'

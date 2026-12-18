@@ -166,14 +166,20 @@ export function generatedFileStoragePath(generatedFileId: string): string {
  * Deletes the named containers, everything the API derived from them, their
  * source imports and the stored files. Every key must belong to the calling
  * test; unknown keys are ignored so it is safe after a partial setup.
+ *
+ * `importIds` also removes imports the test already deleted through the API:
+ * `DELETE /api/imports/:id` keeps the row as a tombstone (and an audit row in
+ * `correction_feedback`), which is product behaviour, not test cleanup.
  */
 export async function cleanupContainerFixtures(input: {
   containerNos: string[];
   importFilenames?: string[];
+  importIds?: string[];
 }): Promise<void> {
   const variables = {
     container_nos: listVariable(input.containerNos),
     import_filenames: listVariable(input.importFilenames ?? []),
+    import_ids: listVariable(input.importIds ?? []),
   };
   const ownedContainerNos = lines(
     runSql(
@@ -210,8 +216,14 @@ CREATE TEMP TABLE target_pallets ON COMMIT DROP AS
 CREATE TEMP TABLE target_adjustments ON COMMIT DROP AS
   SELECT id FROM inventory_adjustments
    WHERE container_id IN (SELECT id FROM target_containers);
+-- A load job planned by container number has its containers only on its lines;
+-- take it only when every line belongs to this test.
 CREATE TEMP TABLE target_load_jobs ON COMMIT DROP AS
-  SELECT id FROM load_jobs WHERE container_id IN (SELECT id FROM target_containers);
+  SELECT id FROM load_jobs WHERE container_id IN (SELECT id FROM target_containers)
+  UNION
+  SELECT load_job_id FROM load_job_lines
+   GROUP BY load_job_id
+  HAVING bool_and(COALESCE(container_id IN (SELECT id FROM target_containers), false));
 CREATE TEMP TABLE target_pay ON COMMIT DROP AS
   SELECT pay_container_id AS id FROM pay_container_containers
    WHERE container_id IN (SELECT id FROM target_containers);
@@ -296,6 +308,87 @@ COMMIT;`,
   for (const attendanceImportId of attendanceImportIds) {
     await removeOwnedDirectory("attendance_imports", attendanceImportId);
   }
+}
+
+/**
+ * Removes imports this run created and already deleted through the API, which
+ * keeps a tombstone row (`deleted_at`, new SHA) plus its audit row. Live
+ * imports are refused, and nothing in storage is touched: the API delete has
+ * already removed the containers and files, which may carry real numbers.
+ */
+export function purgeDeletedImports(importIds: string[]): void {
+  const variables = { import_ids: listVariable(importIds) };
+  const live = lines(
+    runSql(
+      `SELECT id FROM import_files
+ WHERE id = ANY(string_to_array(:'import_ids', ',')) AND deleted_at IS NULL;`,
+      variables,
+    ),
+  );
+  expect(live, "imports to purge must already be deleted through the API").toEqual([]);
+  runSql(
+    `BEGIN;
+CREATE TEMP TABLE target_imports ON COMMIT DROP AS
+  SELECT id FROM import_files
+   WHERE id = ANY(string_to_array(:'import_ids', ',')) AND deleted_at IS NOT NULL;
+DELETE FROM correction_feedback WHERE import_file_id IN (SELECT id FROM target_imports);
+DELETE FROM async_jobs WHERE import_file_id IN (SELECT id FROM target_imports);
+DELETE FROM parser_profile_audit_events
+ WHERE import_file_id IN (SELECT id FROM target_imports);
+DELETE FROM import_files WHERE id IN (SELECT id FROM target_imports);
+COMMIT;`,
+    variables,
+  );
+}
+
+/**
+ * Deletes unloading-wage settlements by the IDs the API returned to this run,
+ * with their worker/line rows (cascade), files and audit rows. Run it before
+ * `cleanupContainerFixtures`, which removes the pay containers they cover.
+ */
+export async function cleanupUnloadingWageSettlements(
+  settlementIds: string[],
+): Promise<void> {
+  const variables = { settlement_ids: listVariable(settlementIds) };
+  const storagePaths = lines(
+    runSql(
+      `SELECT storage_path FROM wage_generated_files
+ WHERE unloading_wage_settlement_id = ANY(string_to_array(:'settlement_ids', ','))
+   AND storage_path IS NOT NULL;`,
+      variables,
+    ),
+  );
+  runSql(
+    `BEGIN;
+CREATE TEMP TABLE target_settlements ON COMMIT DROP AS
+  SELECT id FROM unloading_wage_settlements
+   WHERE id = ANY(string_to_array(:'settlement_ids', ','));
+CREATE TEMP TABLE target_wage_files ON COMMIT DROP AS
+  SELECT id FROM wage_generated_files
+   WHERE unloading_wage_settlement_id IN (SELECT id FROM target_settlements);
+DELETE FROM correction_feedback
+ WHERE unloading_wage_settlement_id IN (SELECT id FROM target_settlements);
+DELETE FROM async_jobs
+ WHERE wage_generated_file_id IN (SELECT id FROM target_wage_files);
+DELETE FROM wage_generated_files WHERE id IN (SELECT id FROM target_wage_files);
+DELETE FROM unloading_wage_settlements WHERE id IN (SELECT id FROM target_settlements);
+COMMIT;`,
+    variables,
+  );
+  await removeStoredFiles(storagePaths);
+}
+
+/** Deletes unloading workers by the IDs the API returned to this run. */
+export function cleanupUnloadingWorkers(workerIds: string[]): void {
+  runSql(
+    `BEGIN;
+DELETE FROM unloader_assignments
+ WHERE unloading_worker_id = ANY(string_to_array(:'worker_ids', ','));
+DELETE FROM unloading_workers
+ WHERE id = ANY(string_to_array(:'worker_ids', ','));
+COMMIT;`,
+    { worker_ids: listVariable(workerIds) },
+  );
 }
 
 /** Deletes the temporary users and roles a spec created for permission checks. */
@@ -388,11 +481,13 @@ function singleStoragePath(output: string): string {
 // The age limit keeps older records that happen to share a number out of reach.
 const TARGET_CONTAINERS_SQL = `CREATE TEMP TABLE target_containers ON COMMIT DROP AS
   SELECT id, import_file_id FROM containers
-   WHERE container_no = ANY(string_to_array(:'container_nos', ','))
-     AND created_at > NOW() - INTERVAL '1 day';
+   WHERE (container_no = ANY(string_to_array(:'container_nos', ','))
+          AND created_at > NOW() - INTERVAL '1 day')
+      OR import_file_id = ANY(string_to_array(:'import_ids', ','));
 CREATE TEMP TABLE target_imports ON COMMIT DROP AS
   SELECT id FROM import_files
    WHERE id IN (SELECT import_file_id FROM target_containers)
+      OR id = ANY(string_to_array(:'import_ids', ','))
       OR (original_filename = ANY(string_to_array(:'import_filenames', ','))
           AND created_at > NOW() - INTERVAL '1 day');`;
 

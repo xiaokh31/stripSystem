@@ -11,7 +11,7 @@ import {
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import {
-  createDerivedRealWorkbook,
+  createDerivedSampleWorkbook,
   uniquePolicyContainerNo,
 } from "./real-workbook-fixture";
 
@@ -32,6 +32,12 @@ const locales = ["en", "zh-CN"] as const;
 type Locale = (typeof locales)[number];
 
 const PALLETS_PER_LOCALE = 10;
+// A real plan whose largest destination yields at least PALLETS_PER_LOCALE
+// pallets under the default 1.0 m x 1.2 m footprint (15 pallets).
+const SCAN_SAMPLE = {
+  containerNo: "CSNU7156192",
+  file: "CSNU7156192 UNLOADING PLAN.xlsx",
+} as const;
 
 interface PalletFixture {
   containerDestinationId: string;
@@ -352,7 +358,12 @@ async function prepareLocaleFixture(
 ): Promise<LocaleFixture> {
   const headers = await mutationHeaders(context);
   const containerNo = uniquePolicyContainerNo();
-  const workbookPath = await createDerivedRealWorkbook(testInfo, containerNo);
+  const workbookPath = await createDerivedSampleWorkbook(
+    testInfo,
+    SCAN_SAMPLE.file,
+    SCAN_SAMPLE.containerNo,
+    containerNo,
+  );
   const uploaded = await context.request.post("/api/imports", {
     headers,
     multipart: {

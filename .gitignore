@@ -34,6 +34,7 @@ docs/runbooks/*
 !docs/runbooks/local-deployment.md
 !docs/runbooks/backup-restore.md
 !docs/runbooks/database-migrations.md
+!docs/runbooks/web-e2e.md
 !docs/runbooks/account-role-permission-management.md
 !docs/runbooks/deploy-linux.md
 !docs/runbooks/deploy-windows.md
@@ -87,6 +88,7 @@ docs/reports/*
 !docs/reports/web-ops-11-collapsible-sidebar-verification.md
 !docs/reports/web-ops-12-back-navigation-verification.md
 !docs/reports/web-e2e-01-stale-spec-repair-verification.md
+!docs/reports/web-e2e-02-full-baseline.md
 !docs/reports/native-auth-01-revocable-session-verification.md
 !docs/reports/parser-profile-01-foundation-verification.md
 !docs/reports/parser-profile-02-worker-engine-verification.md
@@ -123,6 +125,7 @@ dist/
 coverage/
 test-results/
 playwright-report/
+web-e2e-results/
 apps/**/test-results/
 apps/**/playwright-report/
 apps/api/src/generated/prisma/

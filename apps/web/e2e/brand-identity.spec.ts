@@ -500,7 +500,7 @@ async function assertLocaleThemeNavigationDoesNotSwapLogo(
   await configureCase(page.context(), visualCase, token);
   await page.setViewportSize(visualCase.viewport);
   await page.goto("/");
-  const logo = page.locator('[data-shell-brand]:visible img');
+  const logo = page.locator('[data-shell-brand]:visible img:visible');
   const initialSource = await logo.evaluate((image) => (image as HTMLImageElement).currentSrc);
   const requestCount = brandAssetRequestCount(imageRequests);
   await page.getByRole("button", { name: "中文" }).click();
@@ -509,11 +509,11 @@ async function assertLocaleThemeNavigationDoesNotSwapLogo(
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.getByRole("link", { exact: true, name: "设置" }).click();
   await expect(page).toHaveURL("/settings");
-  await expect(page.locator('[data-shell-brand]:visible img')).toHaveAttribute(
+  await expect(page.locator('[data-shell-brand]:visible img:visible')).toHaveAttribute(
     "alt",
     "Bestar Service CCA",
   );
-  expect(await page.locator('[data-shell-brand]:visible img').evaluate(
+  expect(await page.locator('[data-shell-brand]:visible img:visible').evaluate(
     (image) => (image as HTMLImageElement).currentSrc,
   )).toBe(initialSource);
   expect(brandAssetRequestCount(imageRequests)).toBe(requestCount);

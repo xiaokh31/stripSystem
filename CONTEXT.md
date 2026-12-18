@@ -161,3 +161,17 @@ by appending `B` to the container number in the file name (for example
 system is the 11-character number without `B`, and the consolidated flag is
 stored separately.
 _Avoid_: Different container, container revision, second import, pay classification
+
+**Operational Time Zone**:
+The time zone in which the system shows and groups business times (work days,
+pay months, POD print time, the header clock). It is `America/Edmonton`, which
+stays on MDT (UTC-6) all year from November 2026. It is set by the deployment
+configuration, not on the Settings page; the Settings page only shows the value
+in effect.
+_Avoid_: Region time, local time, browser time zone
+
+**Operational Clock**:
+The live date and time in the office header, counted from the server's time
+and shown in the Operational Time Zone. It updates once per second and never
+uses the device clock as its source.
+_Avoid_: Device clock, browser clock

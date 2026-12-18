@@ -81,6 +81,12 @@ test("real July attendance completes UI async generation with an effective downl
     fileSha256: string;
   };
   expect(attendanceImport.fileSha256).toBe(expectedSourceSha);
+  // Until the page refreshes, the detail panel (and its Parse button) still
+  // belongs to whichever import was selected before the upload.
+  await expect(page.getByRole("link", { exact: true, name: "Selected" })).toHaveAttribute(
+    "href",
+    `/work-hours?attendanceImportId=${attendanceImport.id}`,
+  );
 
   const parseSubmitPromise = page.waitForResponse(
     (response) =>

@@ -6,7 +6,8 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 compose_file="$repo_root/infra/docker/compose.local.yml"
 run_id="$(date -u +%Y%m%dT%H%M%SZ)-$$"
 artifact_dir="$repo_root/test-results/unload-report-04/$run_id"
-admin_email="unload-report-04-$run_id@example.invalid"
+# The seed stores emails in lower case; cleanup matches exactly.
+admin_email="$(printf '%s' "unload-report-04-$run_id@example.invalid" | tr '[:upper:]' '[:lower:]')"
 admin_password="Bestar-UNLOAD-REPORT-04-$run_id"
 task_db="report04_$(printf '%s' "$run_id" | tr -cd 'A-Za-z0-9_' | cut -c1-40)"
 repair_storage_container="/workspace/storage/.unload-report-04/$run_id"
@@ -49,6 +50,14 @@ BEGIN;
 CREATE TEMP TABLE report04_target_users (id text PRIMARY KEY) ON COMMIT DROP;
 INSERT INTO report04_target_users (id)
 SELECT id FROM users WHERE email = :'email';
+-- Label regeneration detaches the replaced pallets' events (pallet_id NULL);
+-- only their operator, this run's temporary admin, still identifies them.
+DELETE FROM pallet_events
+WHERE operator_id IN (SELECT id FROM report04_target_users);
+DELETE FROM async_jobs
+WHERE actor_user_id IN (SELECT id FROM report04_target_users);
+DELETE FROM correction_feedback
+WHERE corrected_by_id IN (SELECT id FROM report04_target_users);
 DELETE FROM parser_profile_audit_events
 WHERE actor_id IN (SELECT id FROM report04_target_users);
 DELETE FROM auth_audit_events

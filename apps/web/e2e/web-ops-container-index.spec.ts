@@ -441,6 +441,10 @@ DELETE FROM pallet_events WHERE pallet_id IN (
   JOIN container_destinations d ON d.id = p.container_destination_id
   WHERE d.container_id IN (SELECT id FROM web_ops_07_cleanup_ids)
 );
+-- A load-job status event has no pallet; it would outlive its load job.
+DELETE FROM pallet_events WHERE load_job_id IN (
+  SELECT id FROM load_jobs WHERE container_id IN (SELECT id FROM web_ops_07_cleanup_ids)
+);
 DELETE FROM correction_feedback
  WHERE container_id IN (SELECT id FROM web_ops_07_cleanup_ids)
     OR container_destination_id IN (

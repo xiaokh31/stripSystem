@@ -4,61 +4,101 @@
 
 ## 交接元数据
 
-- Generated at: `2026-12-17T22:22:57Z`
-- Source: claude-code `/bestar-task WEB-E2E-01` (resumed). Session: not supervised.
-- **Task `WEB-E2E-01`: `DONE`.** No remaining implementation, no external verification, no blockers.
-- Git HEAD: `8115c48`. Worktree: WEB-E2E-01's changes only, **uncommitted** (owner commits): `apps/web/e2e`, two `scripts/`, docs.
-- `WEB-OPS-10/11/12`, `FILE-UPLOAD-02`: `DONE`. `FILE-UPLOAD-03`, `AMZ-POD-07`: `CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING` (office only).
+- Generated at: `2026-12-18T16:50:53Z`
+- Source: claude-code product planning (`/bestar-plan` WEB-OPS-13). Session: not supervised. No code changed.
+- **New Task `WEB-OPS-13`: `OPEN`** (next development Task). **`WEB-E2E-02`: still `BLOCKED`** by the clock defect that WEB-OPS-13 fixes.
+- Git HEAD: `cc5b8ed`. Worktree: WEB-E2E-02's changes (**uncommitted**, owner commits) plus this session's planning docs.
+- `WEB-E2E-01`, `WEB-OPS-10/11/12`, `FILE-UPLOAD-02`: `DONE`. `FILE-UPLOAD-03`, `AMZ-POD-07`: `CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING` (office only).
 - Active route: **Route A**. Ops side still has the `PUBLIC-DEPLOY-04` / `PUBLIC-DEPLOY-02` field gates (see "运维进度").
-- **Next development action:** `/bestar-task WEB-E2E-02` in a fresh session.
+- **Next development action:** owner commits WEB-E2E-02 (recommended), then `/bestar-task WEB-OPS-13` in a fresh session.
 
-## 本会话：WEB-E2E-01 修复过时的 E2E（DONE）
+## 本会话：规划 WEB-OPS-13（product planning，无代码改动）
 
-- Handoff at start: current (resumed the 2026-12-12 `CONTINUE` snapshot). Report: `docs/reports/web-e2e-01-stale-spec-repair-verification.md`.
-- All 11 failures were stale tests, no product defect. Shared `apps/web/e2e/fixtures/db-fixture.ts` is the only `INSERT INTO import_files`
-  and owns DB path lookups and cleanup.
-- Two stale scripts fixed (needed for the required runners): `scripts/render-unload-report-02-visual.sh` (`height-overflow` now
-  requires exactly 1 page with all 16 destinations, per UNLOAD-REPORT-03/05; it used to require early pagination) and
-  `scripts/verify-unload-report-02.sh` (temp admin email lower-cased; the seed lower-cases, so cleanup never matched).
+- Handoff at start: current (WEB-E2E-02 BLOCKED, its changes uncommitted, matching `git status`).
+- User request: create WEB-OPS-13 to fix the operational clock, and also fix "后台修改区域时间保存后并没有真正修改".
+- Found by reading code (2026-12-18):
+  - Settings page has 17 items (15 editable). Only 4 are read at runtime: `palletLengthM`, `palletWidthM`
+    (`PalletPolicyResolver`) and the two unloading wage rates. `operationalTimeZone` and 10 others
+    (`siteName`, `deliveryPhase`, `qrTargetSizeMm`, `duplicateImportPolicy`, `manualCorrectionPolicy`, `reportTemplateName`,
+    `inventorySource`, `runtimeMode`, `backupPolicy`, `storagePolicy`) are saved and never read.
+  - Time zone sources: API env `OPERATIONAL_TIME_ZONE` → `TZ` → default; Web `NEXT_PUBLIC_OPERATIONAL_TIME_ZONE` (not a web
+    build arg, so the browser bundle always uses the default); worker env; mobile hard-codes `America/Edmonton`.
+  - The clock scheduler is the only second-aligned timer in `apps/web/src` and the mobile app.
+- User decisions (2026-12-18): time zone read-only showing the value in effect; the other 10 unused settings read-only in the
+  same Task (no new behaviour); clock fix = the duplicate-render defect only.
+- Defaults chosen in the Task (open question 1): `deliveryPhase` read-only value `Production`.
+- Changed files: new `prompts/tasks/WEB-OPS-13Operational Clock Render Rate and Effective Settings Only.md` (already whitelisted by
+  `WEB-OPS*`); `CONTEXT.md` (Operational Time Zone, Operational Clock); Task index (one entry); completion report (new section,
+  `Open · next`); `HANDOFF.md`.
+- Tests: none run (planning only). `git diff --check` clean on the touched docs.
+
+## 之前的会话：WEB-E2E-02 全量 Playwright 基线与 runner（BLOCKED）
+
+- Handoff at start: current (WEB-E2E-01 DONE and committed in `cc5b8ed`). Report: `docs/reports/web-e2e-02-full-baseline.md`.
+- Built: `apps/web/e2e/manifest.tsv` (41 specs: 27 direct, 12 script, 2 via, 0 manual; unregistered spec = exit 2),
+  `scripts/run-web-e2e.sh` (one spec at a time, 65 s between direct specs, continues after failure, per-spec results in
+  `web-e2e-results/<run-id>/`, `--check/--list/--direct-only/--run-id`, credentials env-only, refuses public mode, row/file
+  counts around every entry -> `RESIDUE`), `scripts/test-run-web-e2e.sh` (16 fake-docker checks), English runbook
+  `docs/runbooks/web-e2e.md`.
+- Baseline before fixes: 27 pass, 4 fail, 10 residue. 3 failures (`brand-identity`, `wage-hours-08`, `public-deploy-09`) and all
+  10 residues were test problems, fixed (root causes per spec in report §3). `pallet-policy-full-stack` also changed a local
+  setting without changing row counts (restored hard-coded defaults); now restores the original values.
+- **Blocker (product defect, not fixable here because `apps/web/src` is out of scope):** `web-ops-clock` renders the clock about
+  1.5x per second (85-104 renders/60 s, limit 62). Cause: `apps/web/src/lib/operational-clock-scheduler.ts` since WEB-DASHBOARD-09
+  uses fractional `performance.now()` time, so `delayMs` is fractional, Chromium truncates it, the timer fires ~1 ms early and
+  re-renders the same second. Suggested Task `WEB-OPS-13` (file not created): round the delay up and/or skip a render when the
+  second is unchanged; unit test with fractional time and early timers. Close WEB-E2E-02 after `scripts/run-web-e2e.sh web-ops-clock` passes.
 
 ### Changed files (uncommitted)
 
-- New: `apps/web/e2e/fixtures/db-fixture.ts`, the report (+ `.gitignore` line).
-- `apps/web/e2e/{helpers,adaptive-report-layout.spec,dashboard.spec,dashboard-drilldown.spec,detail-back-navigation.spec,`
-  `file-upload-unicode.spec,pallet-policy-full-stack.spec,parser-profile-review.spec,unload-report-rich-text.spec,`
-  `web-ops-container-detail.spec,web-ops-exit-gate.spec,web-ops-inventory.spec,work-hours.spec}.ts`, `apps/web/e2e/fixtures/dashboard-exit-gate-fixture.ts`.
-- `scripts/{render-unload-report-02-visual.sh,verify-unload-report-02.sh}`.
-- Docs: Task file (DONE), Task index, completion report, WEB-OPS-12 report §6 pointer, `HANDOFF.md`.
+- New: `apps/web/e2e/manifest.tsv`, `scripts/{run-web-e2e.sh,test-run-web-e2e.sh}`, `docs/runbooks/web-e2e.md`, the report
+  (both whitelisted in `.gitignore`; `web-e2e-results/` ignored).
+- `apps/web/e2e/fixtures/db-fixture.ts` (`cleanupContainerFixtures` + `importIds`, `purgeDeletedImports`,
+  `cleanupUnloadingWageSettlements`, `cleanupUnloadingWorkers`).
+- Specs: `brand-identity`, `consolidated-container`, `current-artifact-replacement`, `file-upload-xls`, `locale-switch`,
+  `pallet-policy-full-stack`, `pilot-unloading-scan`, `pod-documents`, `public-deploy-09-access-scan`, `wage-hours-08`,
+  `web-ops-container-index`, `web-ops-layout`.
+- Scripts: `run-public-deploy-04-dual-ingress.sh`, `run-public-deploy-09-access-emulator.sh`, `run-wage-hours-08-e2e.sh`,
+  `verify-unload-report-02.sh`, `verify-unload-report-04.sh`.
+- Docs: Task file (`BLOCKED`), Task index, completion report, `CLAUDE.md` §5 and `docs/runbooks/vibe-coding-with-claude-code.md`
+  (runner pointers), `HANDOFF.md`.
+- Not changed: `apps/web/src`, `apps/api/src`, prisma schema/migrations, worker.
 
-### Tests actually run (Docker; rebuilt `api`, `web`, `e2e-web`; one spec per minute)
+### Tests actually run (Docker)
 
-- Every spec twice, all passed, DB row counts and storage file count unchanged around each run: `parser-profile-review` 1,
-  `web-ops-container-detail` 1, `web-ops-inventory` 1, `work-hours` 6, `detail-back-navigation` 6, `pallet-policy-full-stack` 1,
-  `web-ops-exit-gate` 1, `dashboard` 8 and `dashboard-drilldown` 3 (via `run-dashboard-exit-gate-e2e.sh`), `file-upload-unicode`
-  (via `run-file-upload-01-e2e.sh`, incl. its probe).
-- `verify-unload-report-02.sh` / `-05.sh`: before the script fix, 02 failed at the visual step twice (spec itself passed) and both
-  leaked 1 user per run (4 removed). After the fix: both scripts passed twice, counts unchanged.
-- Mid-run failure probes (temp copies mounted over the spec, repo untouched) for `web-ops-container-detail` and `web-ops-exit-gate`:
-  failed as intended, cleaned up. Direct `file-upload-unicode` run: fails at once naming the script, uploads nothing.
-- Web lint 0, typecheck 0, test 338/338; eslint on `e2e/` in the `e2e-web` image 0; `scripts/healthcheck.sh` passed; `git diff --check` clean.
-- Local E2E admin `e2e-admin-webe2e01@example.invalid` re-seeded; password only in a session temp dir (not in repo).
+- Red first: `scripts/test-run-web-e2e.sh` failed before the runner existed ("3 check(s) failed"); now 16/16.
+- Full baseline `baseline-20261217` (4050 s), fix reruns `fixes-20261218`, `fixes2-20261218`, `settings-restore-20261218`.
+- **Final full run `final-20261218`** (`--direct-only`, then resumed with the same id; 4297 s): 40 PASS, 1 FAIL (`web-ops-clock`,
+  85 renders), 0 RESIDUE, exit 1. All tables and `storage/` file count equal start->end (imports 86, containers 218, pallets 1025,
+  load_jobs 112, attendance 12, users 58, files 593); audit/session tables grew (+112/+184/+185); 20 empty dirs it left were removed.
+- Runbook commands run literally: prepare (`up -d --build api web worker-python`, `restart nginx`, `--profile e2e build e2e-web`,
+  `healthcheck.sh`), seed via `read -rs` + env pass-through, `--check`, `--list`, `locale-switch`, `core-pages settings`, trace viewer.
+- `pallet-policy-full-stack` with a non-default width (1.1): still 1.1 afterwards; set back to 1.2.
+- Web lint 0, typecheck 0, test 338/338; `e2e/` eslint + tsc in the `e2e-web` image clean; `bash -n` on all changed scripts;
+  `scripts/healthcheck.sh` passed; `git diff --check` clean.
 
-### Local cleanup (owner approved 2026-12-17, after the Task)
+### Local data (this session)
 
-- Deleted 17 test accounts (14 `e2e-web-ops-02-*`, 3 `unload-report-02-*`) + 12 `E2E_WEB_OPS_02_*` roles, and 40 orphan storage
-  dirs with no DB row or path reference (`WEBOPS02/09`, `TSPU…`, 2 empty attendance dirs). New baseline: users 82, roles 13,
-  storage files 676; other tables unchanged. Healthcheck passed.
-- Second approval: deleted `unload-report-01-e2e`'s 12 TSPU test containers with their 12 imports and 24 stored files, plus
-  15 `unload-report-03/05-*` accounts with their 86 corrections and 23 failed report jobs. Baseline now: imports 100,
-  containers 218, generated 220, users 67, roles 13, attendance 12, load_jobs 112, storage files 676 -> 652.
-- Third approval: deleted `unload-report-01-e2e` + its last 14 imports with the 14 learning cases, 10 DRAFT profile versions,
-  their 10 now-empty families, replay files, jobs and profile audit rows (24 stored files). 3 role rows it had assigned to other
-  `e2e…` users were kept with `assigned_by_id` set to NULL. Baseline now: imports 86, containers 218, generated 210, users 66,
-  roles 13, attendance 12, load_jobs 112, learning cases 13, profile versions 7, families 7, storage files 628.
-- Fourth approval: deleted 8 `unload-report-…@example.invalid` accounts with their 1222 detached pallet events (CREATED /
-  LABEL_PRINTED, no pallet/load job/adjustment), 5 corrections, 20 jobs, and the last 4 orphan dirs. Final local baseline:
-  imports 86, containers 218, attendance 12, generated 210, load_jobs 112, users 58, roles 13, storage files 593. Nothing left
-  from the residue list.
+- Residue from this session's own baseline/diagnostic runs was removed (rows and files back to the baseline start; details in report §7).
+- The pre-existing June attendance import was re-parsed by every past `locale-switch` run; its current wage files were put back
+  to their pre-run state (row ids of its re-created attendance rows could not be restored).
+- Owner approved (2026-12-18): local `palletWidthM` set back to 1.0 through the settings API (length 1.0, QR 25 unchanged).
+- Owner approved (2026-12-18) and done: historical local E2E residue deleted in one transaction (dry-run first): 150 `LQ?U…`
+  + 33 `TSPU…` containers with their 20 imports, pallets, events, load jobs, pay containers, files; 53 settlements for 2026-06;
+  49 `LSW-…` workers; the 12-08 June attendance import; 385 storage files (literal paths). Details in report §7.
+  New local baseline: imports 66, containers 35, pallets 31, load_jobs 1, attendance 11, users 58, storage files 208.
+  Healthcheck + `core-pages` + `dashboard-drilldown` passed afterwards.
+- Kept on purpose (outside the approval): 9 `TSPU…` containers linked to 9 July parser learning cases (restrict FK), 1 `LSW-…`
+  worker assigned to an out-of-scope pay container, 11 other July June-attendance imports, the shared June original file,
+  3 pay containers left `SETTLED` without a settlement, 3 unreferenced old month dirs under `storage/unloading_wage_settlements/`.
+- Local E2E admin re-seeded; its password is only in this session's scratchpad.
+
+## 之前的会话：WEB-E2E-01 修复过时的 E2E（DONE，已提交 `cc5b8ed`）
+
+- 11 stale specs fixed; shared `apps/web/e2e/fixtures/db-fixture.ts` is the only `INSERT INTO import_files`. Two stale scripts fixed
+  (`render-unload-report-02-visual.sh`, `verify-unload-report-02.sh`). Report `docs/reports/web-e2e-01-stale-spec-repair-verification.md`.
+- Owner-approved local cleanup on 2026-12-17 left the baseline this session started from (imports 86, containers 218, users 58,
+  storage files 593).
 - Observation, no Task: attendance / unloading-wage / unloading-summary DTOs still expose `storagePath`.
 
 ## 之前的会话：WEB-OPS-12 详情页返回导航（DONE）
@@ -333,21 +373,50 @@ operator **reported**. The agent had no access to the host or to Cloudflare, so 
 
 ## 卡在哪里
 
+- WEB-OPS-13: `OPEN`, not started. No blocker. Prerequisite (recommended): commit WEB-E2E-02 first; both touch
+  `apps/web/e2e/pallet-policy-full-stack.spec.ts`.
+- WEB-E2E-02:
+  - Remaining implementation: none inside this Task's scope.
+  - External verification: none.
+  - Blocker: product defect in `web-ops-clock` (operational clock re-renders the same second), fixed by `WEB-OPS-13`.
+    WEB-OPS-13 reruns `scripts/run-web-e2e.sh web-ops-clock` and then sets WEB-E2E-02 to `DONE` (its scope item 8).
 - FILE-UPLOAD-02: nothing remaining, no external step. The production host gets it with the next code update.
 - FILE-UPLOAD-03: only the office steps listed above.
 - AMZ-POD-07 external verification (office), unchanged: real US Letter print + ISA scan, Microsoft Excel open/print,
   production Warehouse List import (AMZ-POD-04), production shipment backfill (AMZ-POD-03,
   `docs/runbooks/shipment-fields-backfill.md`), business sign-off.
-- Blockers: none.
+- Other blockers: none.
 - Known, not fixed: `migrate diff --exit-code` = 2 from 11 pre-existing drift statements (no corrective Task yet).
 
 ## 下一步
 
-- Development: `/bestar-task WEB-E2E-02` in a fresh session (prerequisite: owner may commit WEB-E2E-01 first; keep its changes either way).
+- Development: `/bestar-task WEB-OPS-13` in a fresh session (Task file
+  `prompts/tasks/WEB-OPS-13Operational Clock Render Rate and Effective Settings Only.md`). Prerequisite: the owner should commit
+  WEB-E2E-02 first; keep its changes either way.
 - Office/ops: AMZ-POD-07 acceptance, step-12 backups, `PUBLIC-DEPLOY-04`/`02` field gates.
 
 ## 不要再踩的坑
 
+- WEB-OPS-13 planning specifics:
+  - A setting is editable only if backend code reads it at runtime. Do not "fix" the time zone by making it switchable:
+    the user chose read-only (2026-12-18); the permanent-MDT rule exists only for `America/Edmonton`.
+  - Read-only values come from code/deployment, never from old `operational_settings` rows; keep those rows (no migration, no delete).
+  - Do not relax `web-ops-clock.spec.ts` (62 renders / 60 s) or add retries.
+- WEB-E2E-02 specifics:
+  - Run Playwright through `scripts/run-web-e2e.sh` (see `docs/runbooks/web-e2e.md`). A new spec needs a `manifest.tsv` line,
+    or the runner and `--check` exit 2.
+  - `DELETE /api/imports/:id` keeps a tombstone `import_files` row plus a `correction_feedback` row, and leaves report/label
+    `*_manifest.json` files and empty dirs. Specs must purge their own tombstones (`purgeDeletedImports`); scripts sweep manifests.
+  - Never accept a 409 and reuse an existing import: derive a unique-SHA copy (`real-workbook-fixture.ts`; attendance `.xls`
+    header bytes 52-55).
+  - Month-level data (settlements, summaries) only in dedicated empty months: `2001-01` (unloading-wage, dashboard-09), `2001-02`
+    (`locale-switch`). Edmonton was MST in 2001 (month starts 07:00Z).
+  - Settings changed by a spec are restored to the values it found, never to hard-coded defaults; row counts cannot catch it.
+  - Wait for the page to select the new record before clicking its action (`wage-hours-08` parsed another import otherwise).
+  - `public-deploy-09` needs >= 10 pallets in one destination at the current pallet size; the sample it now uses has 15 at 1.0x1.2.
+  - Label regeneration detaches `CREATED`/`LABEL_PRINTED` events (`pallet_id` NULL): clean them by `operator_id`.
+  - A full run takes ~70 min; Docker Hub metadata timeouts add ~120 s per script build. In zsh `$C …` does not split: use `bash -c`
+    with a `C()` function.
 - WEB-E2E-01 specifics:
   - New DB fixtures go through `e2e/fixtures/db-fixture.ts` (`insertImportFilesSql`, `*StoragePath`, `cleanup*`); never read
     `storedPath`/`storagePath` from import/report/label responses.
@@ -399,7 +468,9 @@ operator **reported**. The agent had no access to the host or to Cloudflare, so 
   upload can fail as `DUPLICATE_IMPORT`.
 - `api` lint (`--fix`) reformats only inside the container. Copy the file back with `docker compose cp` after linting.
 - The local database has no Fulfillment Centers. The gates create a synthetic `YYC4`/`YEG2` row and delete it.
-- About 54 old `TSPU…` containers (from July E2E runs) are in the local database. They are not POD data; leave them.
+- The July `TSPU…` / `LQ?U…` test residue was deleted on 2026-12-18; 9 `TSPU…` containers remain because parser learning cases
+  reference them. Bulk deletes: dry-run in a rolled-back transaction first; remove files only by literal absolute paths
+  (a `dirname`/`rmdir` loop is blocked by Claude Code's safety check).
 - Back-to-back Playwright runs hit the login rate limit (429). Wait instead of changing the limit.
 - LAN access to the dev Mac (diagnosed 2026-12-11, read-only): `http://<Mac-LAN-IP>/` gets a TCP reset inside Docker
   Desktop's port forwarder before nginx sees it, while a plain host server on the same IP answers 200. Confirmed cause:
@@ -423,8 +494,8 @@ operator **reported**. The agent had no access to the host or to Cloudflare, so 
 ## 新会话启动清单
 
 1. Read `AGENTS.md` and `.codex/skills/bestar-handoff/SKILL.md` (Claude Code: `/bestar-start`).
-2. Check `git status`. Keep any uncommitted WEB-E2E-01 changes.
-3. For development, start `WEB-E2E-02`.
+2. Check `git status`. Keep any uncommitted WEB-E2E-02 changes and this session's planning docs.
+3. For development, run `/bestar-task WEB-OPS-13` in a fresh session.
 4. For operations, the next items are:
    - the AMZ-POD-07 office acceptance;
    - the step-12 backup routine;
@@ -433,7 +504,10 @@ operator **reported**. The agent had no access to the host or to Cloudflare, so 
 
 ## 权威参考
 
-- `docs/reports/web-e2e-01-stale-spec-repair-verification.md`, `prompts/tasks/WEB-E2E-02Full Playwright Baseline and Runner.md`
+- `prompts/tasks/WEB-OPS-13Operational Clock Render Rate and Effective Settings Only.md`
+- `docs/reports/web-e2e-02-full-baseline.md`, `docs/runbooks/web-e2e.md`, `apps/web/e2e/manifest.tsv`,
+  `prompts/tasks/WEB-E2E-02Full Playwright Baseline and Runner.md`
+- `docs/reports/web-e2e-01-stale-spec-repair-verification.md`
 - `docs/reports/web-ops-12-back-navigation-verification.md`, `docs/reports/web-ops-11-collapsible-sidebar-verification.md`
 - `docs/reports/file-upload-03-multi-sheet-consolidated-verification.md`, `docs/runbooks/consolidated-container-marker.md`,
   `prompts/tasks/FILE-UPLOAD-03Multi Sheet Shipment Id Layout via Parser Profile.md`, `prompts/tasks/WEB-OPS-10Container Search by FBA Shipment Id.md`

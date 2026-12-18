@@ -2,6 +2,7 @@ import { expect, test, type APIRequestContext } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { purgeDeletedImports } from "./fixtures/db-fixture";
 import { authHeaders, E2E_BASE_URL, loginThroughApi } from "./helpers";
 
 // FILE-UPLOAD-02: a legacy .xls unloading list is uploaded, preserved and
@@ -82,6 +83,7 @@ for (const locale of ["en", "zh-CN"] as const) {
 
     const token = await loginThroughApi(page, request);
     await removeImportsOf(request, token, originalSha);
+    const createdImportIds: string[] = [];
     await page.context().addCookies([
       {
         name: "bestar_locale",
@@ -127,6 +129,7 @@ for (const locale of ["en", "zh-CN"] as const) {
         originalFilename: string;
         fileSha256: string;
       };
+      createdImportIds.push(created.id);
       expect(created.originalFilename).toBe(realXlsName);
       expect(created.fileSha256).toBe(originalSha);
       await expect(page.getByText(copy[locale].uploaded, { exact: true }).first())
@@ -145,6 +148,7 @@ for (const locale of ["en", "zh-CN"] as const) {
       expect(sha256(await readFile(downloadedPath))).toBe(originalSha);
     } finally {
       await removeImportsOf(request, token, originalSha);
+      purgeDeletedImports(createdImportIds);
     }
     // The SYNTHETIC mismatch upload is an intended 400; nothing else may log.
     const expectedRejection =

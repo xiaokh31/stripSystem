@@ -8,6 +8,9 @@ tunnel_compose="$repo_root/infra/docker/compose.cloudflare-tunnel.yml"
 test_compose="$repo_root/infra/docker/compose.public-dual-ingress-test.yml"
 lan_disabled_compose="$repo_root/infra/docker/compose.public-lan-disabled-test.yml"
 tls_dir="$(mktemp -d)"
+# Files under storage/ newer than this marker were written during this run.
+run_marker="$tls_dir/run-started"
+: >"$run_marker"
 run_suffix="$(date +%s)-$$"
 test_user_id="public-deploy-04-$run_suffix"
 test_email="public-deploy-04-$run_suffix@example.invalid"
@@ -148,7 +151,29 @@ SQL
     fi
     host_path="$repo_root/storage/$relative_path"
     find "$host_path" -maxdepth 0 -type f -delete 2>/dev/null || true
+    # Each report/label attempt directory also holds the worker's manifest.
+    case "$relative_path" in
+      labels/*/*/*|reports/*/*/*)
+        find "$(dirname "$host_path")" -maxdepth 1 -type f -name '*_manifest.json' -delete 2>/dev/null || true
+        rmdir "$(dirname "$host_path")" "$(dirname "$(dirname "$host_path")")" 2>/dev/null || true
+        ;;
+    esac
   done <<< "$storage_paths"
+
+  # The spec deletes its import through the API, which removes the report file
+  # and its row but not the worker manifest next to it. Remove manifests
+  # written during this run whose output file no longer exists.
+  local manifest output_path
+  while IFS= read -r -d '' manifest; do
+    output_path="$(jq -r '.records[0].output_path // empty' "$manifest" 2>/dev/null || true)"
+    [[ "$output_path" == /workspace/storage/* && "$output_path" != *".."* ]] || continue
+    [[ -e "$repo_root/storage/${output_path#/workspace/storage/}" ]] && continue
+    unlink "$manifest"
+    rmdir "$(dirname "$manifest")" "$(dirname "$(dirname "$manifest")")" 2>/dev/null || true
+  done < <(
+    find "$repo_root/storage/reports" "$repo_root/storage/labels" -mindepth 3 -maxdepth 3 \
+      -type f -name '*_manifest.json' -newer "$run_marker" -print0 2>/dev/null
+  )
 
   if [[ "$(psql_task -At -v user_id="$test_user_id" <<'SQL'
 SELECT COUNT(*) FROM import_files
