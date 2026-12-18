@@ -200,16 +200,20 @@ test("admin API client reads and updates operational settings", async () => {
   const requests: Array<{ body: unknown; method: string; url: string }> = [];
   const settings = {
     fields: [
+      // WEB-OPS-13: only settings the backend reads are editable, so the
+      // request uses a wage rate instead of the now read-only deliveryPhase.
       {
-        key: "deliveryPhase",
-        category: "Operational profile",
-        label: "Delivery phase",
-        description: "Current rollout stage.",
-        inputType: "select",
-        value: "P5 Pilot Ready",
-        defaultValue: "P5 Pilot Ready",
+        key: "unloadingWageOceanContainerRateCad",
+        category: "Warehouse rules",
+        label: "Ocean container unloading wage CAD",
+        description: "Default unloading wage rate for one ocean pay container.",
+        inputType: "number",
+        value: "300",
+        defaultValue: "300",
         editable: true,
-        options: [{ label: "Production", value: "Production" }],
+        readOnlyReason: null,
+        min: 0,
+        max: 10000,
         updatedAt: null,
         updatedById: null,
       },
@@ -248,7 +252,7 @@ test("admin API client reads and updates operational settings", async () => {
             audit: {
               actorUserId: "admin-1",
               action: "settings.update",
-              changedKeys: ["deliveryPhase"],
+              changedKeys: ["unloadingWageOceanContainerRateCad"],
             },
           }
         : settings,
@@ -259,7 +263,7 @@ test("admin API client reads and updates operational settings", async () => {
   await getOperationalSettings(options);
   await getPalletPolicy(options);
   const mutation = await updateOperationalSettings(
-    { values: { deliveryPhase: "Production" } },
+    { values: { unloadingWageOceanContainerRateCad: "320" } },
     options,
   );
   assert.deepEqual(mutation.palletPolicy, palletPolicy);
@@ -276,7 +280,7 @@ test("admin API client reads and updates operational settings", async () => {
       url: "http://api.local/api/settings/pallet-policy",
     },
     {
-      body: { values: { deliveryPhase: "Production" } },
+      body: { values: { unloadingWageOceanContainerRateCad: "320" } },
       method: "PATCH",
       url: "http://api.local/api/settings/operational",
     },

@@ -34,9 +34,18 @@ test("operational settings labels derive from stable field keys and option value
     "运营配置",
   );
   assert.equal(operationalSettingFieldLabel("siteName", "zh-CN"), "站点名称");
+  // WEB-OPS-13: no page shows the site name, so the description no longer says so.
   assert.equal(
     operationalSettingFieldDescription("siteName", "zh-CN"),
-    "显示给办公室和仓库用户的名称。",
+    "本仓库站点的名称，仅供参考，其他页面不显示。",
+  );
+  assert.equal(
+    operationalSettingFieldDescription("deliveryPhase", "zh-CN"),
+    "本系统当前的上线阶段，仅供参考。",
+  );
+  assert.doesNotMatch(
+    operationalSettingFieldDescription("deliveryPhase", "en"),
+    /dashboard/i,
   );
   assert.equal(
     operationalSettingOptionLabel(

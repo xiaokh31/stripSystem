@@ -1,3 +1,7 @@
+import type {
+  OperationalSettingFieldResponse,
+  OperationalSettingReadOnlyReason,
+} from "../api-client";
 import type { Locale, MessageKey } from "./catalog";
 import { createTranslator } from "./translator";
 
@@ -32,7 +36,7 @@ const fieldLabelKeys: Record<string, MessageKey> = {
 
 const fieldDescriptionKeys: Record<string, MessageKey> = {
   backupPolicy: "PostgreSQL backup expectation for production operations.",
-  deliveryPhase: "Current rollout stage shown on the dashboard.",
+  deliveryPhase: "Current rollout stage of this system, for reference.",
   duplicateImportPolicy:
     "Policy for uploaded Excel files with the same SHA-256.",
   inventorySource: "Authoritative source for remaining pallet inventory.",
@@ -40,13 +44,15 @@ const fieldDescriptionKeys: Record<string, MessageKey> = {
   labelWidthMm: "Physical PDF label width in millimeters.",
   manualCorrectionPolicy:
     "How office corrections are tracked after parser output.",
-  operationalTimeZone: "IANA time zone used for local warehouse timestamps.",
+  operationalTimeZone:
+    "IANA time zone in which business times are shown and grouped into work days and pay months.",
   palletLengthM: "Pallet footprint length in meters used by the pallet policy.",
   palletWidthM: "Pallet footprint width in meters used by the pallet policy.",
   qrTargetSizeMm: "Target QR print box size in millimeters.",
   reportTemplateName: "Company unloading report template name.",
   runtimeMode: "Expected local and production runtime mode.",
-  siteName: "Name shown to office and warehouse users.",
+  siteName:
+    "Name of this warehouse site, for reference. Other pages do not show it.",
   storagePolicy: "Persistence expectation for uploads, reports, and labels.",
   unloadingWageOceanContainerRateCad:
     "Default unloading wage rate for one ocean pay container.",
@@ -81,6 +87,29 @@ const optionLabelKeys: Record<string, Record<string, MessageKey>> = {
   runtimeMode: {
     docker_compose: "Docker Compose full stack",
   },
+};
+
+// Fixed text values (WEB-OPS-13) are system copy, so they are localized too.
+const textValueKeys: Record<string, Record<string, MessageKey>> = {
+  backupPolicy: {
+    "Daily PostgreSQL backup before schema migrations.":
+      "Daily PostgreSQL backup before schema migrations.",
+  },
+  reportTemplateName: {
+    "Company Excel template": "Company Excel template",
+  },
+  siteName: {
+    "Bestar Warehouse Office": "Bestar Warehouse Office",
+  },
+  storagePolicy: {
+    "Persistent upload, report, and label file storage.":
+      "Persistent upload, report, and label file storage.",
+  },
+};
+
+const readOnlyReasonKeys: Record<OperationalSettingReadOnlyReason, MessageKey> = {
+  DEPLOYMENT_CONFIG: "i18n.settings.readOnly.deploymentConfig",
+  SYSTEM_FIXED: "i18n.settings.readOnly.systemFixed",
 };
 
 export function operationalSettingCategoryLabel(
@@ -118,4 +147,43 @@ export function operationalSettingOptionLabel(
   const { format, t } = createTranslator(locale);
   const key = optionLabelKeys[fieldKey]?.[value];
   return key ? t(key) : format("i18n.settings.unknownOption", { value });
+}
+
+/**
+ * Display text for a setting value. Known values come from the catalog; any
+ * other value (for example a time zone set in the deployment configuration)
+ * is shown as it is, never mixed with copy from the other language.
+ */
+export function operationalSettingValueLabel(
+  field: Pick<OperationalSettingFieldResponse, "inputType" | "key" | "value">,
+  locale: Locale,
+): string {
+  const { t } = createTranslator(locale);
+  const keys =
+    field.inputType === "select"
+      ? optionLabelKeys[field.key]
+      : field.inputType === "number"
+        ? undefined
+        : textValueKeys[field.key];
+  const key = keys?.[field.value];
+  return key ? t(key) : field.value;
+}
+
+export function operationalSettingReadOnlyReasonLabel(
+  reason: OperationalSettingReadOnlyReason,
+  locale: Locale,
+): string {
+  const { t } = createTranslator(locale);
+  return t(readOnlyReasonKeys[reason] ?? readOnlyReasonKeys.SYSTEM_FIXED);
+}
+
+export function operationalTimeZoneMismatchMessage(
+  mismatch: { apiTimeZone: string; webTimeZone: string },
+  locale: Locale,
+): string {
+  const { format } = createTranslator(locale);
+  return format("i18n.settings.timeZoneMismatch", {
+    apiTimeZone: mismatch.apiTimeZone,
+    webTimeZone: mismatch.webTimeZone,
+  });
 }

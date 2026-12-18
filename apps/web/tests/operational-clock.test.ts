@@ -4,6 +4,7 @@ import { renderToString } from "react-dom/server";
 import test from "node:test";
 import { OperationalClock } from "../src/components/layout/operational-clock";
 import {
+  DEVICE_CLOCK_DRIFT_THRESHOLD_MS,
   startOperationalClockScheduler,
   type OperationalClockEnvironment,
 } from "../src/lib/operational-clock-scheduler";
@@ -96,6 +97,88 @@ test("hidden and narrow clocks pause, then resume immediately with one timer", (
   assert.equal(running.length, runningChangesAfterCleanup);
 });
 
+test("fractional monotonic time and truncated early timers render each displayed second once", () => {
+  // Chromium truncates fractional setTimeout delays and performance.now() is
+  // fractional, so a timer aligned to the next second can fire just before the
+  // boundary (WEB-E2E-02 measured 85-104 renders per 60 s, limit 62).
+  const fake = new FakeClockEnvironment(1_789_331_366_250, {
+    dispatchLatencyMs: 0.3,
+    initialMonotonicMs: 1234.5678,
+    truncateDelays: true,
+  });
+  const ticks: number[] = [];
+  const driftStates: boolean[] = [];
+  const cleanup = startOperationalClockScheduler({
+    environment: fake,
+    initialServerEpochMs: fake.wallNow(),
+    onDriftChange: (drifted) => driftStates.push(drifted),
+    onTick: (epochMs) => ticks.push(epochMs),
+  });
+
+  // Fire every timer that falls inside one 60 s window: 60 second boundaries
+  // plus the mount render allow at most 61 renders.
+  const startedAt = fake.monotonicNow();
+  let firedTimers = 0;
+  while ((fake.nextDueAt ?? Infinity) - startedAt <= 60_000 && firedTimers < 10_000) {
+    fake.advanceToNextTimer();
+    firedTimers += 1;
+    assert.equal(fake.activeTimerCount, 1);
+  }
+
+  assert.ok(ticks.length <= 61, `expected at most 61 renders, got ${ticks.length}`);
+  assert.ok(ticks.length >= 59, `expected about one render per second, got ${ticks.length}`);
+  const seconds = ticks.map((epochMs) => Math.floor(epochMs / 1000));
+  assert.equal(
+    new Set(seconds).size,
+    seconds.length,
+    "no two renders may show the same second",
+  );
+  assert.deepEqual(driftStates, []);
+
+  // Drift detection keeps running when an early timer skips the render.
+  fake.shiftWallClock(DEVICE_CLOCK_DRIFT_THRESHOLD_MS + 1_000);
+  let guard = 0;
+  while (driftStates.length === 0 && guard < 10) {
+    fake.advanceToNextTimer();
+    guard += 1;
+  }
+  assert.deepEqual(driftStates, [true]);
+
+  cleanup();
+  assert.equal(fake.activeTimerCount, 0);
+});
+
+test("an early timer that fires inside the rendered second reschedules without rendering", () => {
+  const fake = new FakeClockEnvironment(1_789_331_366_000, {
+    earlyFireMs: 0.6,
+  });
+  const ticks: number[] = [];
+  const cleanup = startOperationalClockScheduler({
+    environment: fake,
+    initialServerEpochMs: fake.wallNow(),
+    onTick: (epochMs) => ticks.push(epochMs),
+  });
+
+  assert.deepEqual(ticks, [1_789_331_366_000]);
+  fake.advanceToNextTimer();
+  assert.equal(ticks.length, 1, "a timer 0.6 ms early must not re-render 366");
+  assert.equal(fake.activeTimerCount, 1);
+  assert.ok(
+    Number.isInteger(fake.nextDelayMs) && (fake.nextDelayMs ?? 0) >= 1,
+    `the reschedule waits a whole number of at least 1 ms, got ${fake.nextDelayMs}`,
+  );
+  let guard = 0;
+  while (ticks.length === 1 && guard < 5) {
+    fake.advanceToNextTimer();
+    guard += 1;
+  }
+  assert.equal(ticks.length, 2);
+  assert.equal(Math.floor((ticks.at(-1) ?? 0) / 1000), 1_789_331_367);
+  assert.equal(fake.activeTimerCount, 1);
+
+  cleanup();
+});
+
 test("a 2099 client wall clock cannot replace the server epoch and raises localized drift state", () => {
   const serverEpochMs = Date.parse("2026-07-24T18:00:00.000Z");
   const fake = new FakeClockEnvironment(Date.parse("2099-06-18T20:30:00.000Z"));
@@ -116,9 +199,20 @@ test("a 2099 client wall clock cannot replace the server epoch and raises locali
   cleanup();
 });
 
+interface FakeTimerBehaviour {
+  /** Fractional time between the timer being due and its callback running. */
+  dispatchLatencyMs?: number;
+  /** The timer fires this long before its due time (never before now). */
+  earlyFireMs?: number;
+  initialMonotonicMs?: number;
+  /** Chromium truncates fractional setTimeout delays to whole milliseconds. */
+  truncateDelays?: boolean;
+}
+
 class FakeClockEnvironment implements OperationalClockEnvironment<number> {
   private currentWallEpochMs: number;
-  private currentMonotonicMs = 0;
+  private currentMonotonicMs: number;
+  private readonly behaviour: FakeTimerBehaviour;
   private documentVisible = true;
   private viewportVisible = true;
   private nextTimerHandle = 1;
@@ -130,8 +224,10 @@ class FakeClockEnvironment implements OperationalClockEnvironment<number> {
   private readonly viewportListeners = new Set<() => void>();
   readonly scheduledDelays: number[] = [];
 
-  constructor(initialEpochMs: number) {
+  constructor(initialEpochMs: number, behaviour: FakeTimerBehaviour = {}) {
     this.currentWallEpochMs = initialEpochMs;
+    this.behaviour = behaviour;
+    this.currentMonotonicMs = behaviour.initialMonotonicMs ?? 0;
   }
 
   get activeTimerCount(): number {
@@ -140,6 +236,10 @@ class FakeClockEnvironment implements OperationalClockEnvironment<number> {
 
   get documentListenerCount(): number {
     return this.documentListeners.size;
+  }
+
+  get nextDueAt(): number | undefined {
+    return [...this.timers.values()][0]?.dueAt;
   }
 
   get nextDelayMs(): number | undefined {
@@ -164,10 +264,16 @@ class FakeClockEnvironment implements OperationalClockEnvironment<number> {
     const handle = this.nextTimerHandle;
     this.nextTimerHandle += 1;
     this.scheduledDelays.push(delayMs);
+    const effectiveDelayMs = this.behaviour.truncateDelays
+      ? Math.trunc(delayMs)
+      : delayMs;
+    const firesAfterMs =
+      Math.max(0, effectiveDelayMs - (this.behaviour.earlyFireMs ?? 0)) +
+      (this.behaviour.dispatchLatencyMs ?? 0);
     this.timers.set(handle, {
       callback,
       delayMs,
-      dueAt: this.currentMonotonicMs + delayMs,
+      dueAt: this.currentMonotonicMs + firesAfterMs,
     });
     return handle;
   };
@@ -190,6 +296,10 @@ class FakeClockEnvironment implements OperationalClockEnvironment<number> {
     this.currentMonotonicMs += elapsed;
     this.currentWallEpochMs += elapsed;
     timer.callback();
+  }
+
+  shiftWallClock(offsetMs: number): void {
+    this.currentWallEpochMs += offsetMs;
   }
 
   elapseWithoutTimers(durationMs: number): void {

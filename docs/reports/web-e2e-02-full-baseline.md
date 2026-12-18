@@ -1,13 +1,18 @@
 # WEB-E2E-02 全量 Playwright 基线与统一 runner 验证报告
 
 - Task：`prompts/tasks/WEB-E2E-02Full Playwright Baseline and Runner.md`
-- 终态：`BLOCKED`（一个产品缺陷：`web-ops-clock`，见第 4 节；其余全部完成）
+- 终态：`DONE`（2026-12-18 由 WEB-OPS-13 关闭）。原为 `BLOCKED`（一个产品缺陷：`web-ops-clock`，见第 4 节；其余全部完成）
 - 执行：2026-12-17（America/Edmonton；运行记录里的时间为 UTC，即 2026-12-18），Claude Code，本地 Docker 全栈
 - 范围：只改 `apps/web/e2e`、`scripts/` 中的 E2E 启动脚本和文档。`apps/web/src`、`apps/api/src`、worker、schema、迁移均未改动。
 - 运行结果目录（git-ignored）：`web-e2e-results/baseline-20261217/`（修复前基线）、`fixes-20261218/`、`fixes2-20261218/`、
   `settings-restore-20261218/`（修复后复跑）、`final-20261218/`（最终全量运行）。
 
 ## 1. 结论
+
+> 2026-12-18 更新：产品缺陷已由 `WEB-OPS-13` 修复（`apps/web/src/lib/operational-clock-scheduler.ts`：提前触发且秒数未变时不渲染，
+> 延迟向上取整为整数毫秒）。`scripts/run-web-e2e.sh --run-id webops13-20261218 web-ops-clock` 通过，spec 未改，两个 60 秒窗口
+> 各 60 次（上限 62），`RESIDUE` 0。验收第 2 条因此通过，本 Task 改为 `DONE`。详见
+> `docs/reports/web-ops-13-clock-and-settings-verification.md`。下面保留 2026-12-17 的原始结论。
 
 `apps/web/e2e` 共有 41 个 spec。修复前的基线（新 runner 一次跑完全部 41 个）：27 个通过（含 2 个由脚本内部运行的 cleanup spec），
 4 个失败，10 个测试通过但留下了数据。
@@ -214,7 +219,7 @@ runner 统计的其余业务表在运行前后也全部相等，其中包括：
 | # | 验收标准 | 结果 |
 | --- | --- | --- |
 | 1 | 41 个 spec 的基线表：启动方式、修复前结果、修复后结果、耗时 | 通过（第 2 节） |
-| 2 | 直接运行的 spec 和能在开发机运行的脚本类 spec 全部通过；不能运行的逐个写明原因 | **未通过**：`web-ops-clock` 因产品缺陷失败（第 4 节），不能通过改测试解决。其余 40 个通过，没有不能运行的 spec |
+| 2 | 直接运行的 spec 和能在开发机运行的脚本类 spec 全部通过；不能运行的逐个写明原因 | 通过（2026-12-18）：其余 40 个在 `final-20261218` 中通过；`web-ops-clock` 在 WEB-OPS-13 修复产品缺陷后于 `webops13-20261218` 通过（spec 未改）。没有不能运行的 spec |
 | 3 | `scripts/run-web-e2e.sh` 完整跑一遍，汇总与基线表一致；红灯第 2 条三项检查通过 | 通过：`final-20261218` 的汇总就是第 2 节"修复后"一列；`scripts/test-run-web-e2e.sh` 16/16 |
 | 4 | 全量运行前后，业务规则 3 的行数和文件数一致 | 通过（第 6 节） |
 | 5 | `docs/runbooks/web-e2e.md` 中的命令都实际执行过 | 通过（第 10 节） |
@@ -254,8 +259,7 @@ runner 统计的其余业务表在运行前后也全部相等，其中包括：
 
 ## 11. 限制
 
-- `web-ops-clock` 仍然失败，需要 `WEB-OPS-13` 修复产品代码。修好后运行 `scripts/run-web-e2e.sh web-ops-clock`，并且行数不变，
-  本 Task 就可以改为 `DONE`。
+- ~~`web-ops-clock` 仍然失败~~：2026-12-18 已由 `WEB-OPS-13` 修复并复跑通过，本 Task 已改为 `DONE`。
 - 只覆盖 `playwright.config.ts` 中的两个 project：`chromium` 和 `mobile-chrome`，没有 Firefox / WebKit project。
 - 脚本类 spec 的耗时受 Docker Hub 元数据请求影响：本机访问 Docker Hub 时 TLS 被阻断，每次构建要等约 120 s 才回退到缓存。
   完整运行一次约 70 分钟。

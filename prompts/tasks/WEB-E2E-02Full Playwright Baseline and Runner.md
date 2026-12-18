@@ -1,7 +1,11 @@
 # 执行 WEB-E2E-02：Full Playwright Baseline and Runner
 
-Task-Status: BLOCKED
+Task-Status: DONE
 
+> 2026-12-18 DONE（由 `WEB-OPS-13` 按其"范围"第 8 条关闭，本 Task 其他内容未再改动）：`WEB-OPS-13` 修复运营时钟后，
+> `scripts/run-web-e2e.sh --run-id webops13-20261218 web-ops-clock` 通过，`web-ops-clock.spec.ts` 未改，两个 60 秒窗口各渲染 60 次
+> （上限 62），`RESIDUE` 0，行数和存储文件数不变。证据：`docs/reports/web-ops-13-clock-and-settings-verification.md`。
+>
 > 2026-12-17 BLOCKED（产品缺陷，其余全部完成）：manifest、`scripts/run-web-e2e.sh` 及其测试、英文 runbook 已完成；
 > 3 个失败和 10 个残留都是测试问题，已修复，全量运行前后业务表和存储文件数一致。唯一阻塞：`web-ops-clock` 证实为产品缺陷
 > （运营时钟同一秒渲染两次），需另立 `WEB-OPS-13`；修好后复跑 `scripts/run-web-e2e.sh web-ops-clock` 即可关闭本 Task。

@@ -40,6 +40,7 @@ export function startOperationalClockScheduler<TimerHandle>({
   let syncController: AbortController | null = null;
   let baselineEpochMs = initialServerEpochMs;
   let baselineMonotonicMs = environment.monotonicNow();
+  let lastRenderedSecond: number | null = null;
 
   const authoritativeNow = () =>
     baselineEpochMs +
@@ -59,9 +60,7 @@ export function startOperationalClockScheduler<TimerHandle>({
     }
   };
 
-  const emitTick = () => {
-    const epochMs = authoritativeNow();
-    onTick(epochMs);
+  const checkDrift = (epochMs: number) => {
     const nextDrifted =
       Math.abs(environment.wallNow() - epochMs) >
       DEVICE_CLOCK_DRIFT_THRESHOLD_MS;
@@ -69,15 +68,26 @@ export function startOperationalClockScheduler<TimerHandle>({
       drifted = nextDrifted;
       onDriftChange?.(drifted);
     }
+  };
+
+  const displayedSecond = (epochMs: number) => Math.floor(epochMs / 1000);
+
+  // Always renders: mount, resume and server resync keep their immediate update.
+  const emitTick = (epochMs = authoritativeNow()) => {
+    lastRenderedSecond = displayedSecond(epochMs);
+    onTick(epochMs);
+    checkDrift(epochMs);
     return epochMs;
   };
 
   const shouldRun = () =>
     environment.isDocumentVisible() && environment.isViewportVisible();
 
+  // The monotonic clock is fractional and browsers truncate fractional delays,
+  // so the delay is rounded up to whole milliseconds (at least 1 ms).
   const scheduleNextTick = (epochMs: number) => {
     const remainder = ((epochMs % 1000) + 1000) % 1000;
-    const delayMs = remainder === 0 ? 1000 : 1000 - remainder;
+    const delayMs = Math.max(1, Math.ceil(1000 - remainder));
     timer = environment.scheduleTimer(runTick, delayMs);
   };
 
@@ -87,7 +97,15 @@ export function startOperationalClockScheduler<TimerHandle>({
       setRunning(false);
       return;
     }
-    scheduleNextTick(emitTick());
+    const epochMs = authoritativeNow();
+    if (displayedSecond(epochMs) === lastRenderedSecond) {
+      // The timer fired before the second changed: wait for the boundary
+      // without rendering the same second again.
+      checkDrift(epochMs);
+      scheduleNextTick(epochMs);
+      return;
+    }
+    scheduleNextTick(emitTick(epochMs));
   };
 
   const requestResync = () => {

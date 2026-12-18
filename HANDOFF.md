@@ -4,35 +4,61 @@
 
 ## 交接元数据
 
-- Generated at: `2026-12-18T16:50:53Z`
-- Source: claude-code product planning (`/bestar-plan` WEB-OPS-13). Session: not supervised. No code changed.
-- **New Task `WEB-OPS-13`: `OPEN`** (next development Task). **`WEB-E2E-02`: still `BLOCKED`** by the clock defect that WEB-OPS-13 fixes.
-- Git HEAD: `cc5b8ed`. Worktree: WEB-E2E-02's changes (**uncommitted**, owner commits) plus this session's planning docs.
+- Generated at: `2026-12-18T18:24:04Z`
+- Source: claude-code business Task (`/bestar-task WEB-OPS-13`). Session: not supervised.
+- **Active Task `WEB-OPS-13`: `DONE`.** **`WEB-E2E-02`: `DONE`** (closed by WEB-OPS-13 scope item 8).
+- Git HEAD: `ed44ff2` (owner committed WEB-E2E-02 and the WEB-OPS-13 planning docs). Worktree: WEB-OPS-13 changes, **uncommitted**
+  (owner commits).
 - `WEB-E2E-01`, `WEB-OPS-10/11/12`, `FILE-UPLOAD-02`: `DONE`. `FILE-UPLOAD-03`, `AMZ-POD-07`: `CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING` (office only).
-- Active route: **Route A**. Ops side still has the `PUBLIC-DEPLOY-04` / `PUBLIC-DEPLOY-02` field gates (see "运维进度").
-- **Next development action:** owner commits WEB-E2E-02 (recommended), then `/bestar-task WEB-OPS-13` in a fresh session.
+- No OPEN development Task is left in the completion report. Ops side still has the `PUBLIC-DEPLOY-04` / `PUBLIC-DEPLOY-02` field gates.
+- **Next action:** owner commits the WEB-OPS-13 diff. `/bestar-review` (2026-12-18, read-only) found no blocker or major issue:
+  Can commit = Yes. Two minor wording points are left to the owner (see "下一步").
 
-## 本会话：规划 WEB-OPS-13（product planning，无代码改动）
+## 本会话：WEB-OPS-13 运营时钟渲染频率与只保留生效的设置项（DONE）
 
-- Handoff at start: current (WEB-E2E-02 BLOCKED, its changes uncommitted, matching `git status`).
-- User request: create WEB-OPS-13 to fix the operational clock, and also fix "后台修改区域时间保存后并没有真正修改".
-- Found by reading code (2026-12-18):
-  - Settings page has 17 items (15 editable). Only 4 are read at runtime: `palletLengthM`, `palletWidthM`
-    (`PalletPolicyResolver`) and the two unloading wage rates. `operationalTimeZone` and 10 others
-    (`siteName`, `deliveryPhase`, `qrTargetSizeMm`, `duplicateImportPolicy`, `manualCorrectionPolicy`, `reportTemplateName`,
-    `inventorySource`, `runtimeMode`, `backupPolicy`, `storagePolicy`) are saved and never read.
-  - Time zone sources: API env `OPERATIONAL_TIME_ZONE` → `TZ` → default; Web `NEXT_PUBLIC_OPERATIONAL_TIME_ZONE` (not a web
-    build arg, so the browser bundle always uses the default); worker env; mobile hard-codes `America/Edmonton`.
-  - The clock scheduler is the only second-aligned timer in `apps/web/src` and the mobile app.
-- User decisions (2026-12-18): time zone read-only showing the value in effect; the other 10 unused settings read-only in the
-  same Task (no new behaviour); clock fix = the duplicate-render defect only.
-- Defaults chosen in the Task (open question 1): `deliveryPhase` read-only value `Production`.
-- Changed files: new `prompts/tasks/WEB-OPS-13Operational Clock Render Rate and Effective Settings Only.md` (already whitelisted by
-  `WEB-OPS*`); `CONTEXT.md` (Operational Time Zone, Operational Clock); Task index (one entry); completion report (new section,
-  `Open · next`); `HANDOFF.md`.
-- Tests: none run (planning only). `git diff --check` clean on the touched docs.
+- Handoff at start: current (WEB-E2E-02 and the planning docs had just been committed in `ed44ff2`; worktree clean).
+- Clock (`apps/web/src/lib/operational-clock-scheduler.ts`): remembers the last rendered second; an early timer in the same second
+  only checks drift and reschedules; delay `Math.max(1, Math.ceil(1000 - remainder))`. Mount/resume/resync still render at once.
+- Settings API (`apps/api/src/settings/`): only `palletLengthM`, `palletWidthM` and the two unloading wage rates are editable; the
+  other 13 are read-only with the value the system uses (time zone = `operationalTimeZone()`), new field `readOnlyReason`
+  (`SYSTEM_FIXED` / `DEPLOYMENT_CONFIG`), read-only selects carry one option, DB query only reads editable keys. `PATCH
+  /api/settings/operational` checks keys first: any read-only key -> 400 `SETTING_NOT_EDITABLE`, nothing written. `deliveryPhase`
+  default now `Production`. No migration; old rows kept.
+- Settings page: read-only controls disabled with a localized reason and localized value, no "Default" line; time zone mismatch
+  warning (API vs web `OPERATIONAL_TIME_ZONE`) renders only after hydration. Descriptions of `siteName`, `deliveryPhase`,
+  `operationalTimeZone` corrected (en + zh, API English too). Report: `docs/reports/web-ops-13-clock-and-settings-verification.md`.
 
-## 之前的会话：WEB-E2E-02 全量 Playwright 基线与 runner（BLOCKED）
+### Changed files (uncommitted)
+
+- API: `src/settings/{settings.service.ts,settings.service.spec.ts,dto/operational-settings-response.dto.ts}`, `test/settings.e2e-spec.ts`.
+- Web: `src/lib/operational-clock-scheduler.ts`, `src/components/settings/{operational-settings-form.tsx,operational-settings-flow.ts (new)}`,
+  `src/lib/{api-client.ts,i18n/operational-settings-labels.ts,i18n/locales/en.ts,i18n/locales/zh.ts}`,
+  tests `{operational-clock,admin-localization,api-client-admin}.test.ts`, `tests/operational-settings-read-only.test.ts` (new),
+  `e2e/{settings,pallet-policy-full-stack}.spec.ts`.
+- Docs: new report (+ `.gitignore` line), `docs/runbooks/warehouse-operator-manual.md` ("Operational settings"), WEB-OPS-13 and
+  WEB-E2E-02 Task files, Task index, completion report, `docs/reports/web-e2e-02-full-baseline.md`, `HANDOFF.md`.
+- Not changed: worker, mobile app, Prisma schema/migrations, dependencies, `web-ops-clock.spec.ts`.
+
+### Tests actually run (Docker; rebuilt `api`, `web`, `e2e-web`, restarted nginx)
+
+- Red first (files copied into the running old containers): clock unit 151 renders/60 s on the old scheduler; API unit 7 failing;
+  new web unit did not compile (helpers missing).
+- API lint 0 (two `--fix` reflows copied back), typecheck 0, unit 62 suites / 545, `test:e2e --runInBand` 28 / 185.
+- Web lint 0, typecheck 0, test 346/346; `e2e/` eslint + `tsc --noEmit` in the `e2e-web` image clean.
+- `scripts/run-web-e2e.sh --check` OK; runner `webops13-20261218`: `web-ops-clock` (60 + 60 renders, limit 62), `settings`,
+  `pallet-policy-full-stack`, `brand-identity`, `locale-switch`, `core-pages`, `dashboard-clock-integrity` all PASS, RESIDUE 0, exit 0.
+- `operational_settings` 15 rows, values unchanged before deploy -> after runs; only the 4 editable keys' `updated_at` changed.
+- Screenshots viewed: settings en/zh light 1366x768 and zh 390x844, no mixed language.
+- `scripts/healthcheck.sh` passed; `git diff --check` clean. Not run: full 70-min runner, worker tests (worker untouched).
+- Local data: `dashboard-clock-integrity` left 2 empty dirs under `storage/unloading_wage_settlements/2001-01/`; removed by literal
+  path (dirs back to 242). Local E2E admin `e2e-admin@example.invalid` re-seeded; password only in this session's scratchpad.
+
+## 之前的会话：规划 WEB-OPS-13（product planning，已执行完毕）
+
+- 2026-12-18: created the Task from the user report "后台修改区域时间保存后并没有真正修改". User decisions: time zone read-only showing
+  the value in effect; the 10 other unused settings read-only too; clock fix limited to the duplicate render. Implemented above.
+
+## 之前的会话：WEB-E2E-02 全量 Playwright 基线与 runner（DONE 2026-12-18，已提交 `ed44ff2`）
 
 - Handoff at start: current (WEB-E2E-01 DONE and committed in `cc5b8ed`). Report: `docs/reports/web-e2e-02-full-baseline.md`.
 - Built: `apps/web/e2e/manifest.tsv` (41 specs: 27 direct, 12 script, 2 via, 0 manual; unregistered spec = exit 2),
@@ -49,7 +75,7 @@
   re-renders the same second. Suggested Task `WEB-OPS-13` (file not created): round the delay up and/or skip a render when the
   second is unchanged; unit test with fractional time and early timers. Close WEB-E2E-02 after `scripts/run-web-e2e.sh web-ops-clock` passes.
 
-### Changed files (uncommitted)
+### Changed files (committed in `ed44ff2`)
 
 - New: `apps/web/e2e/manifest.tsv`, `scripts/{run-web-e2e.sh,test-run-web-e2e.sh}`, `docs/runbooks/web-e2e.md`, the report
   (both whitelisted in `.gitignore`; `web-e2e-results/` ignored).
@@ -373,13 +399,9 @@ operator **reported**. The agent had no access to the host or to Cloudflare, so 
 
 ## 卡在哪里
 
-- WEB-OPS-13: `OPEN`, not started. No blocker. Prerequisite (recommended): commit WEB-E2E-02 first; both touch
-  `apps/web/e2e/pallet-policy-full-stack.spec.ts`.
-- WEB-E2E-02:
-  - Remaining implementation: none inside this Task's scope.
-  - External verification: none.
-  - Blocker: product defect in `web-ops-clock` (operational clock re-renders the same second), fixed by `WEB-OPS-13`.
-    WEB-OPS-13 reruns `scripts/run-web-e2e.sh web-ops-clock` and then sets WEB-E2E-02 to `DONE` (its scope item 8).
+- WEB-OPS-13: remaining implementation none; external verification none; blockers none. The production host gets it with the next
+  code update (settings page then shows the system values; old production rows stay but are ignored).
+- WEB-E2E-02: `DONE`, nothing remaining.
 - FILE-UPLOAD-02: nothing remaining, no external step. The production host gets it with the next code update.
 - FILE-UPLOAD-03: only the office steps listed above.
 - AMZ-POD-07 external verification (office), unchanged: real US Letter print + ISA scan, Microsoft Excel open/print,
@@ -390,18 +412,27 @@ operator **reported**. The agent had no access to the host or to Cloudflare, so 
 
 ## 下一步
 
-- Development: `/bestar-task WEB-OPS-13` in a fresh session (Task file
-  `prompts/tasks/WEB-OPS-13Operational Clock Render Rate and Effective Settings Only.md`). Prerequisite: the owner should commit
-  WEB-E2E-02 first; keep its changes either way.
-- Office/ops: AMZ-POD-07 acceptance, step-12 backups, `PUBLIC-DEPLOY-04`/`02` field gates.
+- Owner: commit the WEB-OPS-13 diff (review done, Can commit = Yes). No planned development Task is left; new requirements go
+  through `/bestar-plan`. Optional, not blocking (review minor points, no Task yet): the settings page subtitle still says
+  values are "read from and saved to" the API although 13 of 17 are read-only (`apps/web/src/app/settings/page.tsx:52`, en/zh);
+  the read-only `backupPolicy` value reads as a daily backup the system itself does not run (host step 12 is still open).
+- Office/ops (unchanged): AMZ-POD-07 acceptance, step-12 backups, `PUBLIC-DEPLOY-04`/`02` field gates.
 
 ## 不要再踩的坑
 
-- WEB-OPS-13 planning specifics:
-  - A setting is editable only if backend code reads it at runtime. Do not "fix" the time zone by making it switchable:
-    the user chose read-only (2026-12-18); the permanent-MDT rule exists only for `America/Edmonton`.
-  - Read-only values come from code/deployment, never from old `operational_settings` rows; keep those rows (no migration, no delete).
-  - Do not relax `web-ops-clock.spec.ts` (62 renders / 60 s) or add retries.
+- WEB-OPS-13 specifics:
+  - A setting is editable only if backend code reads it at runtime, with a test for that read. Do not "fix" the time zone by
+    making it switchable: the user chose read-only (2026-12-18); the permanent-MDT rule exists only for `America/Edmonton`.
+  - Read-only values come from code/deployment (`fixedSetting`/`effectiveValue` in `settings.service.ts`), never from old
+    `operational_settings` rows; keep those rows (no migration, no delete). Specs and clients must not send read-only keys
+    (the whole PATCH fails with `SETTING_NOT_EDITABLE`).
+  - Clock: the same-second skip in `runTick` is the guarantee, `Math.ceil` alone is not. Mount/resume/resync renders stay
+    forced through `emitTick`. Do not relax `web-ops-clock.spec.ts` (62 renders / 60 s) or add retries.
+  - Read-only select options use the localized label as their value; Playwright asserts `toHaveValue("生产环境")`, not the raw value.
+  - The time zone warning renders only after hydration (the browser bundle's value differs from SSR when
+    `NEXT_PUBLIC_OPERATIONAL_TIME_ZONE` is only a runtime env).
+  - `dashboard-clock-integrity` (via its script) leaves empty dirs under `storage/unloading_wage_settlements/2001-01/`; the runner
+    reports `storage_dirs` as information only. Remove them by literal path.
 - WEB-E2E-02 specifics:
   - Run Playwright through `scripts/run-web-e2e.sh` (see `docs/runbooks/web-e2e.md`). A new spec needs a `manifest.tsv` line,
     or the runner and `--check` exit 2.
@@ -494,8 +525,8 @@ operator **reported**. The agent had no access to the host or to Cloudflare, so 
 ## 新会话启动清单
 
 1. Read `AGENTS.md` and `.codex/skills/bestar-handoff/SKILL.md` (Claude Code: `/bestar-start`).
-2. Check `git status`. Keep any uncommitted WEB-E2E-02 changes and this session's planning docs.
-3. For development, run `/bestar-task WEB-OPS-13` in a fresh session.
+2. Check `git status`. Keep any uncommitted WEB-OPS-13 changes.
+3. Review and commit the WEB-OPS-13 diff (`/bestar-review`); new features start with `/bestar-plan`.
 4. For operations, the next items are:
    - the AMZ-POD-07 office acceptance;
    - the step-12 backup routine;
@@ -504,7 +535,8 @@ operator **reported**. The agent had no access to the host or to Cloudflare, so 
 
 ## 权威参考
 
-- `prompts/tasks/WEB-OPS-13Operational Clock Render Rate and Effective Settings Only.md`
+- `prompts/tasks/WEB-OPS-13Operational Clock Render Rate and Effective Settings Only.md`,
+  `docs/reports/web-ops-13-clock-and-settings-verification.md`
 - `docs/reports/web-e2e-02-full-baseline.md`, `docs/runbooks/web-e2e.md`, `apps/web/e2e/manifest.tsv`,
   `prompts/tasks/WEB-E2E-02Full Playwright Baseline and Runner.md`
 - `docs/reports/web-e2e-01-stale-spec-repair-verification.md`

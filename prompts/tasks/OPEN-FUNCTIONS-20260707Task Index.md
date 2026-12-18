@@ -54,13 +54,18 @@
 - 2026-12-10 补充决定：每个 POD revision 同时输出 PDF（正式打印件）和可编辑 Excel，Excel 由 Git 跟踪的脱敏版式
   工作簿生成，修改不回写系统（`AMZ-POD-02`、`05`、`06`）；模板中的 Warehouse List 通过有审计的
   上传→预览→确认功能一次性导入，不做 seed（`AMZ-POD-04`）。
-- 2026-12-17 `WEB-E2E-02` 为 BLOCKED（一个产品缺陷，其余全部完成）：新增 `apps/web/e2e/manifest.tsv`（41 个 spec 的启动方式，未登记即报错）、
+- 2026-12-18 `WEB-OPS-13` 已 DONE：运营时钟提前触发且秒数未变时不再渲染（延迟向上取整），`web-ops-clock.spec.ts` 原样通过，
+  两个 60 秒窗口各 60 次；设置页只保留后端真正读取的 4 项可编辑（托盘长宽、两个拆柜工资单价），运营时区和另外 12 项只读，显示系统
+  实际值和本地化原因（`readOnlyReason`：`SYSTEM_FIXED` / `DEPLOYMENT_CONFIG`），`PATCH` 含只读键整体 400 `SETTING_NOT_EDITABLE`；
+  API 与 Web 时区不一致时设置页警告。没有 migration，旧值保留不读。随后按其范围第 8 条把 `WEB-E2E-02` 改为 DONE。
+  报告 `docs/reports/web-ops-13-clock-and-settings-verification.md`。当前没有 OPEN 的开发 Task；办公室/运维外部事项见完成度报告。
+- 2026-12-17 `WEB-E2E-02` 为 BLOCKED（一个产品缺陷，其余全部完成）（2026-12-18 已由 `WEB-OPS-13` 关闭为 DONE）：新增 `apps/web/e2e/manifest.tsv`（41 个 spec 的启动方式，未登记即报错）、
   `scripts/run-web-e2e.sh`（逐个运行、限流间隔、汇总、残留检查、公网模式拒绝）及其测试 `scripts/test-run-web-e2e.sh`、英文 runbook
   `docs/runbooks/web-e2e.md`。修复前基线：27 通过、4 失败、10 个留残留；3 个失败和全部残留是测试问题，已修好并按 runner 复跑通过，
   全量运行前后业务表和存储文件数一致。唯一阻塞：`web-ops-clock` 证实为产品缺陷（WEB-DASHBOARD-09 后调度延迟带小数，同一秒渲染两次），
   建议新 Task `WEB-OPS-13` Operational Clock Renders Once per Second（尚未建文件）。报告 `docs/reports/web-e2e-02-full-baseline.md`。
   下一步：用 `/bestar-plan` 建 `WEB-OPS-13` 并执行；修好后复跑 `scripts/run-web-e2e.sh web-ops-clock`，通过即可把本 Task 改为 DONE。
-- 2026-12-18 新增 `WEB-OPS-13Operational Clock Render Rate and Effective Settings Only.md`（`OPEN`，下一个开发 Task）：
+- 2026-12-18 新增 `WEB-OPS-13Operational Clock Render Rate and Effective Settings Only.md`（当日已 DONE，见上）：
   1. 运营时钟同一秒渲染两次（WEB-E2E-02 的阻塞项）：每个显示秒只渲染一次，`web-ops-clock.spec.ts` 不改即通过；
   2. 用户报告后台改"区域时间"保存后不生效。读代码确认 17 个设置项里只有托盘长宽和两个拆柜工资单价被读取，运营时区和另外 10 项保存后没有任何作用。
   用户决定（2026-12-18）：时区改为只读，显示实际生效的部署配置值；另外 10 项一并改为只读、显示系统实际值，不实现新行为；

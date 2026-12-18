@@ -369,6 +369,15 @@ export interface OperationalSettingOptionResponse {
   value: string;
 }
 
+/**
+ * Why a setting is read-only (WEB-OPS-13). Only settings the backend reads at
+ * runtime are editable; every other value is fixed by the system or comes from
+ * the deployment configuration.
+ */
+export type OperationalSettingReadOnlyReason =
+  | "SYSTEM_FIXED"
+  | "DEPLOYMENT_CONFIG";
+
 export interface OperationalSettingFieldResponse {
   key: string;
   category: string;
@@ -378,6 +387,8 @@ export interface OperationalSettingFieldResponse {
   value: string;
   defaultValue: string;
   editable: boolean;
+  /** null for editable settings. */
+  readOnlyReason: OperationalSettingReadOnlyReason | null;
   options?: OperationalSettingOptionResponse[];
   min?: number;
   max?: number;

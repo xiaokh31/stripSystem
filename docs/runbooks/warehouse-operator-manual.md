@@ -111,6 +111,31 @@ Original uploaded Excel files must be preserved.
   AMZ-POD-03 shipment backfill has been run (`docs/runbooks/shipment-fields-backfill.md`). Before that,
   older containers are not found by FBA.
 
+### Operational settings (运营设置)
+
+- Settings (设置) → "Operational settings" (运营设置). An administrator can change only the four values
+  the system really uses:
+  - pallet length and width (托盘长度（米） / 托盘宽度（米）): new pallet calculations use them;
+    containers already calculated keep their recorded pallet policy;
+  - the ocean container and US-to-Canada transfer unloading wage rates (海柜卸柜工资 CAD /
+    美加转运卸柜工资 CAD): the default rate used when a pay container's unloading wage is
+    recorded.
+- Every other value is shown greyed out with a short reason under it. They are what the system actually
+  uses, not choices:
+  - "Fixed by the system" (由系统固定): built into the system or a business rule, for example the
+    150 mm x 100 mm label, the 25 mm QR code, duplicate uploads being blocked and corrections being
+    audited. Site name and delivery phase are for reference only; no other page shows them.
+  - "Set by the deployment configuration" (由部署配置决定): the operational time zone. It is
+    `America/Edmonton` (MDT, UTC-6 all year). Changing it needs a change to the deployment
+    configuration and a service restart by the administrator of the host; it cannot be changed on
+    this page.
+- A yellow warning under the time zone means the API service and the web app use different time zones,
+  so times may be shown wrongly. Do not keep working on time-sensitive records; ask the host
+  administrator to set the same time zone for both and restart the services. Without the warning,
+  nothing needs to be done.
+- Values saved on this page before this change for the greyed-out settings are kept in the database
+  but have no effect.
+
 ## Manual Corrections
 
 Corrections must be entered through the system.

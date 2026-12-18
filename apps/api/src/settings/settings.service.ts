@@ -1,9 +1,12 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import type { AuthenticatedUser } from '../auth/auth-user';
+import { operationalTimeZone } from '../common/operational-time';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   OperationalSettingFieldDto,
   OperationalSettingInputType,
+  OperationalSettingOptionDto,
+  OperationalSettingReadOnlyReason,
   OperationalSettingsMutationResponseDto,
   OperationalSettingsResponseDto,
   PalletPolicySnapshotDto,
@@ -19,6 +22,9 @@ interface SettingDefinition {
   inputType: OperationalSettingInputType;
   defaultValue: string;
   editable: boolean;
+  readOnlyReason: OperationalSettingReadOnlyReason | null;
+  /** The value the system actually uses, for read-only settings. */
+  effectiveValue?: () => string;
   options?: Array<{ label: string; value: string }>;
   min?: number;
   max?: number;
@@ -31,6 +37,14 @@ interface OperationalSettingRecord {
   updatedAt: Date | string;
 }
 
+/**
+ * A setting is editable only when backend code reads it at runtime
+ * (WEB-OPS-13): the pallet footprint (PalletPolicyResolver) and the two
+ * unloading wage rates (UnloadingWageService). Every other setting is
+ * read-only and shows the value the system actually uses; stored rows for
+ * those keys are kept but ignored. A new editable setting needs code that
+ * reads it and a test for that.
+ */
 export const OPERATIONAL_SETTING_DEFINITIONS: SettingDefinition[] = [
   setting(
     'palletLengthM',
@@ -50,73 +64,55 @@ export const OPERATIONAL_SETTING_DEFINITIONS: SettingDefinition[] = [
     '1.2',
     { min: 0.1, max: 3 },
   ),
-  setting(
+  fixedSetting(
     'siteName',
     'Operational profile',
     'Site name',
-    'Name shown to office and warehouse users.',
+    'Name of this warehouse site, for reference. Other pages do not show it.',
     'text',
     'Bestar Warehouse Office',
   ),
-  setting(
+  fixedSetting(
     'deliveryPhase',
     'Operational profile',
     'Delivery phase',
-    'Current rollout stage shown on the dashboard.',
+    'Current rollout stage of this system, for reference.',
     'select',
-    'P5 Pilot Ready',
-    {
-      options: [
-        { label: 'P2 Office', value: 'P2 Office' },
-        { label: 'P5 Pilot Ready', value: 'P5 Pilot Ready' },
-        { label: 'Pilot Running', value: 'Pilot Running' },
-        { label: 'Production', value: 'Production' },
-      ],
-    },
+    'Production',
+    { options: [{ label: 'Production', value: 'Production' }] },
   ),
-  setting(
-    'operationalTimeZone',
-    'Operational profile',
-    'Operational time zone',
-    'IANA time zone used for local warehouse timestamps.',
-    'select',
-    'America/Edmonton',
-    {
-      options: [
-        { label: 'Calgary / Edmonton', value: 'America/Edmonton' },
-        { label: 'Vancouver', value: 'America/Vancouver' },
-        { label: 'Toronto', value: 'America/Toronto' },
-        { label: 'UTC', value: 'UTC' },
-      ],
-    },
-  ),
-  setting(
+  {
+    ...fixedSetting(
+      'operationalTimeZone',
+      'Operational profile',
+      'Operational time zone',
+      'IANA time zone in which business times are shown and grouped into work days and pay months.',
+      'select',
+      'America/Edmonton',
+      {
+        options: [{ label: 'Calgary / Edmonton', value: 'America/Edmonton' }],
+      },
+    ),
+    readOnlyReason: 'DEPLOYMENT_CONFIG',
+    effectiveValue: operationalTimeZone,
+  },
+  fixedSetting(
     'duplicateImportPolicy',
     'Warehouse rules',
     'Duplicate import policy',
     'Policy for uploaded Excel files with the same SHA-256.',
     'select',
     'block',
-    {
-      options: [
-        { label: 'Block duplicate uploads', value: 'block' },
-        { label: 'Warn and keep existing import', value: 'warn' },
-      ],
-    },
+    { options: [{ label: 'Block duplicate uploads', value: 'block' }] },
   ),
-  setting(
+  fixedSetting(
     'manualCorrectionPolicy',
     'Warehouse rules',
     'Manual correction policy',
     'How office corrections are tracked after parser output.',
     'select',
     'audit_required',
-    {
-      options: [
-        { label: 'Audit required', value: 'audit_required' },
-        { label: 'Admin approval required', value: 'admin_approval' },
-      ],
-    },
+    { options: [{ label: 'Audit required', value: 'audit_required' }] },
   ),
   setting(
     'unloadingWageOceanContainerRateCad',
@@ -136,7 +132,7 @@ export const OPERATIONAL_SETTING_DEFINITIONS: SettingDefinition[] = [
     '360',
     { min: 0, max: 10000 },
   ),
-  setting(
+  fixedSetting(
     'inventorySource',
     'Warehouse rules',
     'Inventory source',
@@ -147,7 +143,7 @@ export const OPERATIONAL_SETTING_DEFINITIONS: SettingDefinition[] = [
       options: [{ label: 'Backend/database state', value: 'backend_state' }],
     },
   ),
-  setting(
+  fixedSetting(
     'reportTemplateName',
     'Generated files',
     'Report template',
@@ -155,34 +151,31 @@ export const OPERATIONAL_SETTING_DEFINITIONS: SettingDefinition[] = [
     'text',
     'Company Excel template',
   ),
-  setting(
+  fixedSetting(
     'labelWidthMm',
     'Generated files',
     'Label width mm',
     'Physical PDF label width in millimeters.',
     'number',
     '150',
-    { editable: false },
   ),
-  setting(
+  fixedSetting(
     'labelHeightMm',
     'Generated files',
     'Label height mm',
     'Physical PDF label height in millimeters.',
     'number',
     '100',
-    { editable: false },
   ),
-  setting(
+  fixedSetting(
     'qrTargetSizeMm',
     'Generated files',
     'QR target size mm',
     'Target QR print box size in millimeters.',
     'number',
     '25',
-    { min: 20, max: 40 },
   ),
-  setting(
+  fixedSetting(
     'runtimeMode',
     'Deployment',
     'Runtime mode',
@@ -195,7 +188,7 @@ export const OPERATIONAL_SETTING_DEFINITIONS: SettingDefinition[] = [
       ],
     },
   ),
-  setting(
+  fixedSetting(
     'backupPolicy',
     'Deployment',
     'Backup policy',
@@ -203,7 +196,7 @@ export const OPERATIONAL_SETTING_DEFINITIONS: SettingDefinition[] = [
     'textarea',
     'Daily PostgreSQL backup before schema migrations.',
   ),
-  setting(
+  fixedSetting(
     'storagePolicy',
     'Deployment',
     'Storage policy',
@@ -223,7 +216,11 @@ export class SettingsService {
   async getOperationalSettings(): Promise<OperationalSettingsResponseDto> {
     const records = (await this.prisma.operationalSetting.findMany({
       where: {
-        key: { in: OPERATIONAL_SETTING_DEFINITIONS.map((item) => item.key) },
+        key: {
+          in: OPERATIONAL_SETTING_DEFINITIONS.filter(
+            (item) => item.editable,
+          ).map((item) => item.key),
+        },
       },
     })) as OperationalSettingRecord[];
 
@@ -254,7 +251,9 @@ export class SettingsService {
         definition,
       ]),
     );
-    const validatedEntries = entries.map(([key, rawValue]) => {
+    // Keys are checked before any value, so a request that names a read-only
+    // setting fails as a whole with SETTING_NOT_EDITABLE and writes nothing.
+    const editableEntries = entries.map(([key, rawValue]) => {
       const definition = definitions.get(key);
       if (!definition) {
         throw new BadRequestException({
@@ -263,17 +262,24 @@ export class SettingsService {
           details: { key },
         });
       }
-      if (!definition.editable) {
-        throw new BadRequestException({
-          code: 'SETTING_NOT_EDITABLE',
-          message: `Setting ${key} is not editable.`,
-          details: { key },
-        });
-      }
-
-      const value = this.validateValue(definition, rawValue);
-      return { key, value };
+      return { definition, key, rawValue };
     });
+    const readOnlyKeys = editableEntries
+      .filter(({ definition }) => !definition.editable)
+      .map(({ key }) => key);
+    if (readOnlyKeys.length > 0) {
+      throw new BadRequestException({
+        code: 'SETTING_NOT_EDITABLE',
+        message: `Setting ${readOnlyKeys[0]} is not editable.`,
+        details: { key: readOnlyKeys[0], keys: readOnlyKeys },
+      });
+    }
+    const validatedEntries = editableEntries.map(
+      ({ definition, key, rawValue }) => ({
+        key,
+        value: this.validateValue(definition, rawValue),
+      }),
+    );
     const changedKeys = validatedEntries.map(({ key }) => key);
 
     await this.prisma.$transaction(
@@ -331,23 +337,40 @@ export class SettingsService {
     definition: SettingDefinition,
     record?: OperationalSettingRecord,
   ): OperationalSettingFieldDto {
-    const editableRecord = definition.editable ? record : undefined;
-    return {
+    const base = {
       key: definition.key,
       category: definition.category,
       label: definition.label,
       description: definition.description,
       inputType: definition.inputType,
-      value: editableRecord?.value ?? definition.defaultValue,
       defaultValue: definition.defaultValue,
-      editable: definition.editable,
+    };
+    if (!definition.editable) {
+      // Stored rows for read-only keys are ignored: the value is what the
+      // system actually uses.
+      const value = definition.effectiveValue?.() ?? definition.defaultValue;
+      return {
+        ...base,
+        value,
+        editable: false,
+        readOnlyReason: definition.readOnlyReason ?? 'SYSTEM_FIXED',
+        options: definition.options
+          ? [readOnlyOption(definition.options, value)]
+          : undefined,
+        updatedAt: null,
+        updatedById: null,
+      };
+    }
+    return {
+      ...base,
+      value: record?.value ?? definition.defaultValue,
+      editable: true,
+      readOnlyReason: null,
       options: definition.options,
       min: definition.min,
       max: definition.max,
-      updatedAt: editableRecord
-        ? new Date(editableRecord.updatedAt).toISOString()
-        : null,
-      updatedById: editableRecord?.updatedById ?? null,
+      updatedAt: record ? new Date(record.updatedAt).toISOString() : null,
+      updatedById: record?.updatedById ?? null,
     };
   }
 
@@ -461,9 +484,7 @@ function setting(
   description: string,
   inputType: OperationalSettingInputType,
   defaultValue: string,
-  options: Partial<
-    Pick<SettingDefinition, 'editable' | 'max' | 'min' | 'options'>
-  > = {},
+  options: Partial<Pick<SettingDefinition, 'max' | 'min' | 'options'>> = {},
 ): SettingDefinition {
   return {
     key,
@@ -473,6 +494,39 @@ function setting(
     inputType,
     defaultValue,
     editable: true,
+    readOnlyReason: null,
     ...options,
   };
+}
+
+function fixedSetting(
+  key: string,
+  category: string,
+  label: string,
+  description: string,
+  inputType: OperationalSettingInputType,
+  value: string,
+  options: Partial<Pick<SettingDefinition, 'options'>> = {},
+): SettingDefinition {
+  return {
+    key,
+    category,
+    label,
+    description,
+    inputType,
+    defaultValue: value,
+    editable: false,
+    readOnlyReason: 'SYSTEM_FIXED',
+    ...options,
+  };
+}
+
+/** A read-only select offers only the value in effect. */
+function readOnlyOption(
+  options: OperationalSettingOptionDto[],
+  value: string,
+): OperationalSettingOptionDto {
+  return (
+    options.find((option) => option.value === value) ?? { label: value, value }
+  );
 }

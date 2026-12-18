@@ -9,12 +9,23 @@ import {
   updateOperationalSettings,
 } from "@/lib/api-client";
 import { useI18n } from "@/components/i18n/i18n-provider";
-import { formatOperationalDateTime } from "@/lib/date-time";
+import {
+  editableValuesFromDraft,
+  operationalTimeZoneMismatch,
+  OPERATIONAL_TIME_ZONE_SETTING_KEY,
+  stagedDefaultValues,
+  valuesFromFields,
+  type OperationalTimeZoneMismatch,
+} from "@/components/settings/operational-settings-flow";
+import { formatOperationalDateTime, OPERATIONAL_TIME_ZONE } from "@/lib/date-time";
 import {
   operationalSettingCategoryLabel,
   operationalSettingFieldDescription,
   operationalSettingFieldLabel,
   operationalSettingOptionLabel,
+  operationalSettingReadOnlyReasonLabel,
+  operationalSettingValueLabel,
+  operationalTimeZoneMismatchMessage,
 } from "@/lib/i18n/operational-settings-labels";
 import type { Locale, MessageKey } from "@/lib/i18n/catalog";
 import { createTranslator } from "@/lib/i18n/translator";
@@ -43,6 +54,11 @@ export function OperationalSettingsForm({
     () => groupFields(settings.fields.filter((field) => !palletFields.includes(field))),
     [palletFields, settings.fields],
   );
+  // The browser bundle's time zone is only known after hydration, so the
+  // warning never renders on the server.
+  const timeZoneMismatch = isHydrated
+    ? operationalTimeZoneMismatch(settings.fields, OPERATIONAL_TIME_ZONE)
+    : null;
 
   function updateDraft(key: string, value: string) {
     setDraft((current) => ({ ...current, [key]: value }));
@@ -54,11 +70,7 @@ export function OperationalSettingsForm({
   }
 
   function resetToDefaults() {
-    setDraft(
-      Object.fromEntries(
-        settings.fields.map((field) => [field.key, field.defaultValue]),
-      ),
-    );
+    setDraft((current) => stagedDefaultValues(settings.fields, current));
     setNotice({
       message: t("i18n.settings.defaultsStaged"),
       status: "success",
@@ -228,6 +240,11 @@ export function OperationalSettingsForm({
                   isHydrated={isHydrated}
                   key={field.key}
                   onChange={updateDraft}
+                  timeZoneMismatch={
+                    field.key === OPERATIONAL_TIME_ZONE_SETTING_KEY
+                      ? timeZoneMismatch
+                      : null
+                  }
                   value={draft[field.key] ?? field.value}
                 />
               ))}
@@ -244,99 +261,133 @@ function SettingInput({
   field,
   isHydrated,
   onChange,
-  value,
+  timeZoneMismatch = null,
+  value: draftValue,
 }: {
   canEdit: boolean;
   field: OperationalSettingFieldResponse;
   isHydrated: boolean;
   onChange: (key: string, value: string) => void;
+  timeZoneMismatch?: OperationalTimeZoneMismatch | null;
   value: string;
 }) {
   const { format, locale, t } = useI18n();
-  const disabled = !canEdit || !isHydrated || !field.editable;
+  const readOnly = !field.editable;
+  const disabled = !canEdit || !isHydrated || readOnly;
+  // A read-only setting shows the value the system uses, in the current
+  // language; the draft never changes it.
+  const value = readOnly ? operationalSettingValueLabel(field, locale) : draftValue;
   const isPalletDimension =
     field.key === "palletLengthM" || field.key === "palletWidthM";
   const commonClassName =
     "mt-2 min-h-11 w-full border border-zinc-300 bg-white px-3 text-sm text-zinc-950 outline-none focus:border-teal-700 disabled:bg-zinc-100 disabled:text-zinc-500";
 
   return (
-    <label className="grid min-w-0 gap-1 text-sm text-zinc-700">
-      <span className="font-semibold text-zinc-950">
-        {operationalSettingFieldLabel(field.key, locale)}
-      </span>
-      <span className="leading-5 text-zinc-500">
-        {operationalSettingFieldDescription(field.key, locale)}
-      </span>
-      {field.inputType === "select" ? (
-        <select
-          className={commonClassName}
-          disabled={disabled}
-          onChange={(event) => onChange(field.key, event.target.value)}
-          value={value}
-        >
-          {(field.options ?? []).map((option) => (
-            <option key={option.value} value={option.value}>
-              {operationalSettingOptionLabel(field.key, option.value, locale)}
-            </option>
-          ))}
-        </select>
-      ) : field.inputType === "textarea" ? (
-        <textarea
-          className={`${commonClassName} min-h-24 py-3 leading-6`}
-          disabled={disabled}
-          onChange={(event) => onChange(field.key, event.target.value)}
-          value={value}
-        />
-      ) : (
-        <div
-          className="relative min-w-0"
-          data-testid={isPalletDimension ? "pallet-dimension-control" : undefined}
-        >
-          <input
-            className={`${commonClassName} ${isPalletDimension ? "pr-12" : ""}`}
-            data-testid={
-              field.key === "palletLengthM"
-                ? "pallet-length-input"
-                : field.key === "palletWidthM"
-                  ? "pallet-width-input"
-                  : undefined
-            }
+    <div className="grid min-w-0 gap-2">
+      <label className="grid min-w-0 gap-1 text-sm text-zinc-700">
+        <span className="font-semibold text-zinc-950">
+          {operationalSettingFieldLabel(field.key, locale)}
+        </span>
+        <span className="leading-5 text-zinc-500">
+          {operationalSettingFieldDescription(field.key, locale)}
+        </span>
+        {field.inputType === "select" ? (
+          <select
+            className={commonClassName}
             disabled={disabled}
-            max={field.max}
-            min={field.min}
             onChange={(event) => onChange(field.key, event.target.value)}
-            step={isPalletDimension ? "0.001" : undefined}
-            type={field.inputType === "number" ? "number" : "text"}
+            value={value}
+          >
+            {readOnly ? (
+              <option value={value}>{value}</option>
+            ) : (
+              (field.options ?? []).map((option) => (
+                <option key={option.value} value={option.value}>
+                  {operationalSettingOptionLabel(field.key, option.value, locale)}
+                </option>
+              ))
+            )}
+          </select>
+        ) : field.inputType === "textarea" ? (
+          <textarea
+            className={`${commonClassName} min-h-24 py-3 leading-6`}
+            disabled={disabled}
+            onChange={(event) => onChange(field.key, event.target.value)}
             value={value}
           />
-          {isPalletDimension ? (
-            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-zinc-500">
-              {t("i18n.settings.unitMeter")}
-            </span>
-          ) : null}
-        </div>
-      )}
-      <span className="text-xs text-zinc-500">
-        {format("i18n.settings.defaultValue", {
-          value:
-            field.inputType === "select"
-              ? operationalSettingOptionLabel(
-                  field.key,
-                  field.defaultValue,
-                  locale,
-                )
-              : field.defaultValue,
-        })}
-        {field.updatedAt ? (
-          <>
-            {" "}
-            {format("i18n.settings.fieldSavedAt", {
-              date: formatOperationalDateTime(field.updatedAt),
+        ) : (
+          <div
+            className="relative min-w-0"
+            data-testid={isPalletDimension ? "pallet-dimension-control" : undefined}
+          >
+            <input
+              className={`${commonClassName} ${isPalletDimension ? "pr-12" : ""}`}
+              data-testid={
+                field.key === "palletLengthM"
+                  ? "pallet-length-input"
+                  : field.key === "palletWidthM"
+                    ? "pallet-width-input"
+                    : undefined
+              }
+              disabled={disabled}
+              max={field.max}
+              min={field.min}
+              onChange={(event) => onChange(field.key, event.target.value)}
+              step={isPalletDimension ? "0.001" : undefined}
+              type={field.inputType === "number" ? "number" : "text"}
+              value={value}
+            />
+            {isPalletDimension ? (
+              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-zinc-500">
+                {t("i18n.settings.unitMeter")}
+              </span>
+            ) : null}
+          </div>
+        )}
+        {readOnly ? (
+          <span
+            className="text-xs text-zinc-500"
+            data-read-only-reason={field.readOnlyReason ?? "SYSTEM_FIXED"}
+            data-testid="setting-read-only-reason"
+          >
+            {operationalSettingReadOnlyReasonLabel(
+              field.readOnlyReason ?? "SYSTEM_FIXED",
+              locale,
+            )}
+          </span>
+        ) : (
+          <span className="text-xs text-zinc-500">
+            {format("i18n.settings.defaultValue", {
+              value:
+                field.inputType === "select"
+                  ? operationalSettingOptionLabel(
+                      field.key,
+                      field.defaultValue,
+                      locale,
+                    )
+                  : field.defaultValue,
             })}
-          </>
-        ) : null}
-      </span>
-    </label>
+            {field.updatedAt ? (
+              <>
+                {" "}
+                {format("i18n.settings.fieldSavedAt", {
+                  date: formatOperationalDateTime(field.updatedAt),
+                })}
+              </>
+            ) : null}
+          </span>
+        )}
+      </label>
+      {timeZoneMismatch ? (
+        <p
+          className="border border-amber-300 bg-amber-50 p-2 text-xs font-medium text-amber-950"
+          data-testid="time-zone-mismatch-warning"
+          role="status"
+        >
+          {operationalTimeZoneMismatchMessage(timeZoneMismatch, locale)}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
@@ -364,23 +415,6 @@ function SaveNoticePanel({ notice }: { notice: SaveNotice }) {
         </p>
       ) : null}
     </div>
-  );
-}
-
-function valuesFromFields(
-  fields: OperationalSettingFieldResponse[],
-): Record<string, string> {
-  return Object.fromEntries(fields.map((field) => [field.key, field.value]));
-}
-
-function editableValuesFromDraft(
-  fields: OperationalSettingFieldResponse[],
-  draft: Record<string, string>,
-): Record<string, string> {
-  return Object.fromEntries(
-    fields
-      .filter((field) => field.editable)
-      .map((field) => [field.key, draft[field.key] ?? field.value]),
   );
 }
 

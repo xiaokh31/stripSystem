@@ -1,6 +1,11 @@
 # 执行 WEB-OPS-13：Operational Clock Render Rate and Effective Settings Only
 
-Task-Status: OPEN
+Task-Status: DONE
+
+> 2026-12-18 DONE（Claude Code `/bestar-task`）：时钟提前触发且秒数未变时不渲染、延迟向上取整，`web-ops-clock` 原样通过
+> （两个 60 秒窗口各 60 次）；设置页只有托盘长宽和两个拆柜工资单价可编辑，其余 13 项只读并显示系统实际值和本地化原因，
+> `PATCH` 含只读键整体 400 `SETTING_NOT_EDITABLE`；`WEB-E2E-02` 已改为 DONE。报告：
+> `docs/reports/web-ops-13-clock-and-settings-verification.md`。
 
 > 2026-12-18 规划（claude-code product planning）。两个问题合在一个 Task（用户要求）：
 > 1. 运营时钟（Operational Clock）同一秒渲染两次，导致 `web-ops-clock` 失败、`WEB-E2E-02` 为 `BLOCKED`；
@@ -223,3 +228,16 @@ git diff --check
 - `DONE`：全部验收标准通过，测试真实运行。本 Task 没有外部验收项。
 - `BLOCKED`：只有出现无法在本 Task 范围内解决的产品缺陷或环境问题时才可以用，写清原因和建议的新 Task。
 - 不得自动开始下一个 Task。
+
+## 完成证据（2026-12-18）
+
+- 时钟：`operational-clock-scheduler.ts` 记住最近渲染的显示秒，提前触发时只做漂移检查并重新排程；延迟 `Math.max(1, Math.ceil(1000 - remainder))`。
+  红灯 1 在旧代码上 151 次、修复后 ≤ 61 次且没有同秒重复；原 4 个时钟测试断言未改。
+- 设置：API 只读项值来自代码或 `operationalTimeZone()`，不读数据库旧行（查询只取 4 个可编辑键）；新增 `readOnlyReason`；
+  `PATCH /api/settings/operational`（Task 正文写作 `PUT /api/settings`）先检查键，任何只读键整体 400，不写库。
+  Web 只读项禁用、显示本地化原因和本地化值，不显示默认值行；时区不一致警告只在 hydration 后渲染。
+  `siteName`、`deliveryPhase`、`operationalTimeZone` 的 en/zh 说明已改。
+- 测试（Docker）：API lint 0、typecheck 0、unit 62/545、`test:e2e` 28/185；Web lint 0、typecheck 0、test 346/346；
+  `e2e/` eslint、tsc 通过；runner `webops13-20261218`：`web-ops-clock`、`settings`、`pallet-policy-full-stack`、`brand-identity`、
+  `locale-switch`、`core-pages`、`dashboard-clock-integrity` 全部 PASS，`RESIDUE` 0；healthcheck 通过；`git diff --check` 无输出。
+- 数据：`operational_settings` 15 行与值部署前后不变，只有 4 个可编辑键的 `updated_at` 改变。没有 migration、schema、worker、移动端或依赖改动。

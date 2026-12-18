@@ -877,7 +877,8 @@ export const zhMessages = {
   "Company unloading report template name.": "公司拆柜报告模板名称。",
   "Configure the live operational profile used by office and warehouse workflows. Values are read from and saved to the backend Settings API.":
     "配置办公室和仓库流程使用的实时运营配置。配置值从后端 Settings API 读取并保存。",
-  "Current rollout stage shown on the dashboard.": "仪表盘显示的当前上线阶段。",
+  "Current rollout stage of this system, for reference.":
+    "本系统当前的上线阶段，仅供参考。",
   "Daily PostgreSQL backup before schema migrations.":
     "数据库结构迁移前执行每日 PostgreSQL 备份。",
   "Default values are staged. Save changes to persist them.":
@@ -893,13 +894,14 @@ export const zhMessages = {
   "Expected local and production runtime mode.": "本地和生产环境预期运行方式。",
   "How office corrections are tracked after parser output.":
     "解析输出后办公室修正的记录方式。",
-  "IANA time zone used for local warehouse timestamps.":
-    "本地仓库时间戳使用的 IANA 时区。",
+  "IANA time zone in which business times are shown and grouped into work days and pay months.":
+    "显示业务时间、划分工作日和工资月份所用的 IANA 时区。",
   "Label height mm": "面单高度 mm",
   "Label width mm": "面单宽度 mm",
   "Last saved:": "最近保存：",
   "Manual correction policy": "手工修正策略",
-  "Name shown to office and warehouse users.": "显示给办公室和仓库用户的名称。",
+  "Name of this warehouse site, for reference. Other pages do not show it.":
+    "本仓库站点的名称，仅供参考，其他页面不显示。",
   "Not saved yet": "尚未保存",
   "Operational settings could not be loaded.": "无法加载运营设置。",
   "Operational settings could not be saved.": "无法保存运营设置。",
@@ -1931,6 +1933,11 @@ export const zhMessages = {
   "i18n.settings.updatedFields": "运营设置已保存，已更新 {count} 个字段。",
   "i18n.settings.defaultValue": "默认值：{value}",
   "i18n.settings.fieldSavedAt": "保存于 {date}",
+  "i18n.settings.readOnly.systemFixed": "由系统固定，不能在这里修改。",
+  "i18n.settings.readOnly.deploymentConfig":
+    "由部署配置决定。要修改，需要修改部署配置并重启服务。",
+  "i18n.settings.timeZoneMismatch":
+    "API 服务使用 {apiTimeZone}，但本网页使用 {webTimeZone}，显示的时间可能不正确。请在部署配置中设置相同的时区，然后重启服务。",
   "i18n.destinationType.amazonFba": "亚马逊 FBA",
   "i18n.destinationType.courier": "快递",
   "i18n.destinationType.parcelCommercial": "商业地址",

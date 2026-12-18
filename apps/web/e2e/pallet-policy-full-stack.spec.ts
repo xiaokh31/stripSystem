@@ -26,10 +26,11 @@ import {
 } from "./fixtures/db-fixture";
 
 const execFileAsync = promisify(execFile);
+// WEB-OPS-13: only the pallet footprint is editable here; qrTargetSizeMm is a
+// read-only system value (25 mm) and must never be submitted.
 const DEFAULT_SETTINGS = {
   palletLengthM: "1.0",
   palletWidthM: "1.2",
-  qrTargetSizeMm: "25",
 } as const;
 
 interface PalletPolicy {
@@ -89,6 +90,7 @@ interface InventorySummary {
 }
 
 interface OperationalSetting {
+  editable: boolean;
   key: string;
   updatedById: string | null;
   value: string;
@@ -134,6 +136,9 @@ test("pallet policy survives settings, real import, correction, artifacts, inven
     });
 
     await expectOperationalSetting(request, headers, "qrTargetSizeMm", "25");
+    expect(
+      await operationalSetting(request, headers, "qrTargetSizeMm"),
+    ).toMatchObject({ editable: false });
 
     const { containerId: historicalContainerId, importId: historicalImportId } =
       await importRealWorkbookThroughBrowser(
@@ -822,7 +827,6 @@ async function currentSettings(
   return {
     palletLengthM: value("palletLengthM"),
     palletWidthM: value("palletWidthM"),
-    qrTargetSizeMm: value("qrTargetSizeMm"),
   };
 }
 

@@ -915,8 +915,8 @@ export const enMessages = {
     "Company unloading report template name.",
   "Configure the live operational profile used by office and warehouse workflows. Values are read from and saved to the backend Settings API.":
     "Configure the live operational profile used by office and warehouse workflows. Values are read from and saved to the backend Settings API.",
-  "Current rollout stage shown on the dashboard.":
-    "Current rollout stage shown on the dashboard.",
+  "Current rollout stage of this system, for reference.":
+    "Current rollout stage of this system, for reference.",
   "Daily PostgreSQL backup before schema migrations.":
     "Daily PostgreSQL backup before schema migrations.",
   "Default values are staged. Save changes to persist them.":
@@ -933,14 +933,14 @@ export const enMessages = {
     "Expected local and production runtime mode.",
   "How office corrections are tracked after parser output.":
     "How office corrections are tracked after parser output.",
-  "IANA time zone used for local warehouse timestamps.":
-    "IANA time zone used for local warehouse timestamps.",
+  "IANA time zone in which business times are shown and grouped into work days and pay months.":
+    "IANA time zone in which business times are shown and grouped into work days and pay months.",
   "Label height mm": "Label height mm",
   "Label width mm": "Label width mm",
   "Last saved:": "Last saved:",
   "Manual correction policy": "Manual correction policy",
-  "Name shown to office and warehouse users.":
-    "Name shown to office and warehouse users.",
+  "Name of this warehouse site, for reference. Other pages do not show it.":
+    "Name of this warehouse site, for reference. Other pages do not show it.",
   "Not saved yet": "Not saved yet",
   "Operational settings could not be loaded.":
     "Operational settings could not be loaded.",
@@ -2083,6 +2083,12 @@ export const enMessages = {
     "Operational settings saved. {count} field(s) updated.",
   "i18n.settings.defaultValue": "Default: {value}",
   "i18n.settings.fieldSavedAt": "Saved {date}",
+  "i18n.settings.readOnly.systemFixed":
+    "Fixed by the system. It cannot be changed here.",
+  "i18n.settings.readOnly.deploymentConfig":
+    "Set by the deployment configuration. To change it, change the deployment configuration and restart the services.",
+  "i18n.settings.timeZoneMismatch":
+    "The API service uses {apiTimeZone}, but this web app uses {webTimeZone}. Times may be shown wrongly. Set the same time zone in the deployment configuration and restart the services.",
   "i18n.destinationType.amazonFba": "Amazon FBA",
   "i18n.destinationType.courier": "Courier",
   "i18n.destinationType.parcelCommercial": "Commercial address",

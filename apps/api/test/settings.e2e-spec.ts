@@ -4,6 +4,7 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from './../src/app.module';
 import { configureApp } from './../src/app.setup';
+import { operationalTimeZone } from './../src/common/operational-time';
 import { PrismaService } from './../src/prisma/prisma.service';
 import {
   adminAuthHeader,
@@ -16,9 +17,49 @@ interface ErrorBody {
   code: string;
 }
 
-interface OperationalSettingsBody {
-  fields: Array<{ key: string; value: string }>;
+interface OperationalSettingField {
+  key: string;
+  value: string;
+  editable: boolean;
+  inputType: string;
+  readOnlyReason: string | null;
+  options?: Array<{ label: string; value: string }>;
+  updatedAt: string | null;
 }
+
+interface OperationalSettingsBody {
+  fields: OperationalSettingField[];
+}
+
+const EDITABLE_KEYS = [
+  'palletLengthM',
+  'palletWidthM',
+  'unloadingWageOceanContainerRateCad',
+  'unloadingWageUsToCanadaTransferRateCad',
+];
+
+// WEB-OPS-13 business rule 3: read-only values are what the system uses.
+const READ_ONLY_VALUES: Record<string, [string, string]> = {
+  operationalTimeZone: [operationalTimeZone(), 'DEPLOYMENT_CONFIG'],
+  qrTargetSizeMm: ['25', 'SYSTEM_FIXED'],
+  duplicateImportPolicy: ['block', 'SYSTEM_FIXED'],
+  manualCorrectionPolicy: ['audit_required', 'SYSTEM_FIXED'],
+  inventorySource: ['backend_state', 'SYSTEM_FIXED'],
+  runtimeMode: ['docker_compose', 'SYSTEM_FIXED'],
+  reportTemplateName: ['Company Excel template', 'SYSTEM_FIXED'],
+  backupPolicy: [
+    'Daily PostgreSQL backup before schema migrations.',
+    'SYSTEM_FIXED',
+  ],
+  storagePolicy: [
+    'Persistent upload, report, and label file storage.',
+    'SYSTEM_FIXED',
+  ],
+  siteName: ['Bestar Warehouse Office', 'SYSTEM_FIXED'],
+  deliveryPhase: ['Production', 'SYSTEM_FIXED'],
+  labelWidthMm: ['150', 'SYSTEM_FIXED'],
+  labelHeightMm: ['100', 'SYSTEM_FIXED'],
+};
 
 interface PalletPolicyBody {
   palletLengthM: string;
@@ -44,7 +85,14 @@ describe('Settings API (e2e)', () => {
 
   beforeEach(async () => {
     configureAuthTestEnv();
-    prisma = createSettingsPrismaMock();
+    // Old rows for keys that are read-only now stay in the database and must
+    // not change what the API returns.
+    prisma = createSettingsPrismaMock([
+      storedSetting('deliveryPhase', 'P2 Office'),
+      storedSetting('siteName', 'Old site name'),
+      storedSetting('operationalTimeZone', 'America/Toronto'),
+      storedSetting('qrTargetSizeMm', '30'),
+    ]);
     installAuthMock(prisma);
 
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -70,14 +118,31 @@ describe('Settings API (e2e)', () => {
       .expect(200)
       .expect((response) => {
         const body = response.body as OperationalSettingsBody;
-        expect(body.fields).toEqual(
-          expect.arrayContaining([
-            expect.objectContaining({
-              key: 'deliveryPhase',
-              value: 'P5 Pilot Ready',
-            }),
-          ]),
-        );
+        expect(body.fields).toHaveLength(17);
+        expect(
+          body.fields
+            .filter((field) => field.editable)
+            .map((field) => field.key)
+            .sort(),
+        ).toEqual(EDITABLE_KEYS);
+        for (const field of body.fields.filter((item) => item.editable)) {
+          expect(field.readOnlyReason).toBeNull();
+        }
+        for (const [key, [value, reason]] of Object.entries(READ_ONLY_VALUES)) {
+          const field = body.fields.find((item) => item.key === key);
+          expect({ key, ...field }).toMatchObject({
+            key,
+            editable: false,
+            readOnlyReason: reason,
+            updatedAt: null,
+            value,
+          });
+          if (field?.inputType === 'select') {
+            expect(field.options?.map((option) => option.value)).toEqual([
+              value,
+            ]);
+          }
+        }
       });
 
     await request(app.getHttpServer())
@@ -98,12 +163,13 @@ describe('Settings API (e2e)', () => {
     await request(app.getHttpServer())
       .patch('/api/settings/operational')
       .set('Authorization', adminAuthHeader())
+      // WEB-OPS-13: only settings the backend reads are sent; deliveryPhase
+      // and siteName are read-only now.
       .send({
         values: {
-          deliveryPhase: 'Production',
           palletLengthM: '1.1',
           palletWidthM: '1.2',
-          siteName: 'Bestar CCA',
+          unloadingWageOceanContainerRateCad: '320',
         },
       })
       .expect(200)
@@ -113,10 +179,9 @@ describe('Settings API (e2e)', () => {
           actorUserId: 'auth-admin',
           action: 'settings.update',
           changedKeys: [
-            'deliveryPhase',
             'palletLengthM',
             'palletWidthM',
-            'siteName',
+            'unloadingWageOceanContainerRateCad',
           ],
         });
         expect(body.palletPolicy).toMatchObject({
@@ -126,16 +191,80 @@ describe('Settings API (e2e)', () => {
           otherDestinationCapacityCbm: '2.904',
         });
         expect(
+          body.settings.fields.find(
+            (field) => field.key === 'unloadingWageOceanContainerRateCad',
+          ),
+        ).toEqual(expect.objectContaining({ value: '320' }));
+        expect(
           body.settings.fields.find((field) => field.key === 'deliveryPhase'),
-        ).toEqual(expect.objectContaining({ value: 'Production' }));
+        ).toEqual(
+          expect.objectContaining({ value: 'Production', updatedAt: null }),
+        );
       });
+  });
+
+  it('rejects every read-only key and mixed requests without writing', async () => {
+    for (const key of Object.keys(READ_ONLY_VALUES)) {
+      await request(app.getHttpServer())
+        .patch('/api/settings/operational')
+        .set('Authorization', adminAuthHeader())
+        .send({ values: { [key]: READ_ONLY_VALUES[key][0] } })
+        .expect(400)
+        .expect((response) => {
+          expect(response.body as ErrorBody).toMatchObject({
+            code: 'SETTING_NOT_EDITABLE',
+          });
+        });
+    }
+
+    await request(app.getHttpServer())
+      .patch('/api/settings/operational')
+      .set('Authorization', adminAuthHeader())
+      .send({
+        values: {
+          unloadingWageOceanContainerRateCad: '320',
+          operationalTimeZone: 'America/Vancouver',
+        },
+      })
+      .expect(400)
+      .expect((response) => {
+        expect((response.body as ErrorBody).code).toBe('SETTING_NOT_EDITABLE');
+      });
+    expect(prisma.operationalSetting.upsert).not.toHaveBeenCalled();
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+
+    await request(app.getHttpServer())
+      .get('/api/settings/operational')
+      .set('Authorization', adminAuthHeader())
+      .expect(200)
+      .expect((response) => {
+        const body = response.body as OperationalSettingsBody;
+        expect(
+          body.fields.find(
+            (field) => field.key === 'unloadingWageOceanContainerRateCad',
+          ),
+        ).toMatchObject({ value: '300', updatedAt: null });
+      });
+
+    await request(app.getHttpServer())
+      .patch('/api/settings/operational')
+      .set('Authorization', adminAuthHeader())
+      .send({ values: { unloadingWageUsToCanadaTransferRateCad: '380' } })
+      .expect(200)
+      .expect((response) => {
+        const body = response.body as OperationalSettingsMutationBody;
+        expect(body.audit.changedKeys).toEqual([
+          'unloadingWageUsToCanadaTransferRateCad',
+        ]);
+      });
+    expect(prisma.operationalSetting.upsert).toHaveBeenCalledTimes(1);
   });
 
   it('rejects OFFICE updates and invalid ADMIN payloads', async () => {
     await request(app.getHttpServer())
       .patch('/api/settings/operational')
       .set('Authorization', officeAuthHeader())
-      .send({ values: { deliveryPhase: 'Production' } })
+      .send({ values: { unloadingWageOceanContainerRateCad: '320' } })
       .expect(403)
       .expect((response) => {
         expect((response.body as ErrorBody).code).toBe('FORBIDDEN');
@@ -198,11 +327,13 @@ describe('Settings API (e2e)', () => {
     await request(app.getHttpServer())
       .patch('/api/settings/operational')
       .set('Authorization', adminAuthHeader())
-      .send({ values: { deliveryPhase: 'Unsupported' } })
+      // WEB-OPS-13: no editable select setting is left (deliveryPhase is
+      // read-only), so the range check of an editable rate is covered instead.
+      .send({ values: { unloadingWageOceanContainerRateCad: '-1' } })
       .expect(400)
       .expect((response) => {
         expect((response.body as ErrorBody).code).toBe(
-          'SETTING_VALUE_UNSUPPORTED',
+          'SETTING_VALUE_TOO_SMALL',
         );
       });
 
@@ -217,8 +348,8 @@ describe('Settings API (e2e)', () => {
   });
 });
 
-function createSettingsPrismaMock() {
-  const records: SettingRecord[] = [];
+function createSettingsPrismaMock(initialRecords: SettingRecord[] = []) {
+  const records: SettingRecord[] = [...initialRecords];
   const operationalSetting = {
     findMany: jest.fn((): Promise<SettingRecord[]> => Promise.resolve(records)),
     upsert: jest.fn((args: UpsertArgs): Promise<SettingRecord> => {
@@ -247,6 +378,15 @@ function createSettingsPrismaMock() {
       (operations: Array<Promise<unknown>>): Promise<unknown[]> =>
         Promise.all(operations),
     ),
+  };
+}
+
+function storedSetting(key: string, value: string): SettingRecord {
+  return {
+    key,
+    value,
+    updatedById: 'previous-admin',
+    updatedAt: new Date('2026-06-01T12:00:00.000Z'),
   };
 }
 

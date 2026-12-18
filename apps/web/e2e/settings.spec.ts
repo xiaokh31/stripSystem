@@ -1,5 +1,12 @@
-import { expect, test, type Page } from "@playwright/test";
 import {
+  expect,
+  test,
+  type APIRequestContext,
+  type Locator,
+  type Page,
+} from "@playwright/test";
+import {
+  authHeaders,
   E2E_BASE_URL,
   ensureTestUser,
   expectNoPageError,
@@ -14,11 +21,58 @@ const officeSettingsUser = {
   roleCodes: ["OFFICE"],
 } as const;
 
-test("admin can edit pallet dimensions and immediately receives backend capacities", async ({
+// WEB-OPS-13: only the four settings the backend reads at runtime are
+// editable; every other setting shows the value the system uses, read-only.
+const EDITABLE_LABELS = [
+  /Pallet length m/,
+  /Pallet width m/,
+  /Ocean container unloading wage CAD/,
+  /US-to-Canada transfer unloading wage CAD/,
+] as const;
+
+const READ_ONLY_FIELDS = [
+  { label: "Site name", reason: "SYSTEM_FIXED" },
+  { label: "Delivery phase", reason: "SYSTEM_FIXED" },
+  { label: "Operational time zone", reason: "DEPLOYMENT_CONFIG" },
+  { label: "Duplicate import policy", reason: "SYSTEM_FIXED" },
+  { label: "Manual correction policy", reason: "SYSTEM_FIXED" },
+  { label: "Inventory source", reason: "SYSTEM_FIXED" },
+  { label: "Report template", reason: "SYSTEM_FIXED" },
+  { label: "Label width mm", reason: "SYSTEM_FIXED" },
+  { label: "Label height mm", reason: "SYSTEM_FIXED" },
+  { label: "QR target size mm", reason: "SYSTEM_FIXED" },
+  { label: "Runtime mode", reason: "SYSTEM_FIXED" },
+  { label: "Backup policy", reason: "SYSTEM_FIXED" },
+  { label: "Storage policy", reason: "SYSTEM_FIXED" },
+] as const;
+
+const READ_ONLY_REASON_TEXT = {
+  en: {
+    DEPLOYMENT_CONFIG:
+      "Set by the deployment configuration. To change it, change the deployment configuration and restart the services.",
+    SYSTEM_FIXED: "Fixed by the system. It cannot be changed here.",
+  },
+  "zh-CN": {
+    DEPLOYMENT_CONFIG: "由部署配置决定。要修改，需要修改部署配置并重启服务。",
+    SYSTEM_FIXED: "由系统固定，不能在这里修改。",
+  },
+} as const;
+
+const EDITABLE_KEYS = [
+  "palletLengthM",
+  "palletWidthM",
+  "unloadingWageOceanContainerRateCad",
+  "unloadingWageUsToCanadaTransferRateCad",
+] as const;
+
+test("admin edits only effective settings; the rest are read-only with a reason", async ({
   page,
   request,
 }) => {
-  await loginThroughApi(page, request);
+  const accessToken = await loginThroughApi(page, request);
+  const headers = authHeaders(accessToken);
+  // Restore exactly what this run found, never hard-coded defaults.
+  const originalSettings = await editableSettings(request, headers);
   await page.goto("/settings");
 
   await expect(
@@ -33,19 +87,39 @@ test("admin can edit pallet dimensions and immediately receives backend capaciti
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Save settings" })).toBeEnabled();
 
-  const originalSettings = {
-    deliveryPhase: await page.getByLabel(/Delivery phase/).inputValue(),
-    palletLengthM: await page.getByTestId("pallet-length-input").inputValue(),
-    palletWidthM: await page.getByTestId("pallet-width-input").inputValue(),
-    qrTargetSizeMm: await page.getByLabel(/QR target size mm/).inputValue(),
-    siteName: await page.getByLabel(/Site name/).inputValue(),
-  };
+  for (const label of EDITABLE_LABELS) {
+    await expect(page.getByLabel(label)).toBeEnabled();
+    await expect(settingField(page, label)).toContainText("Default:");
+  }
+  for (const field of READ_ONLY_FIELDS) {
+    const control = page.getByLabel(new RegExp(field.label));
+    await expect(control, field.label).toBeDisabled();
+    const container = settingField(page, new RegExp(field.label));
+    await expect(container.getByTestId("setting-read-only-reason")).toHaveText(
+      READ_ONLY_REASON_TEXT.en[field.reason],
+    );
+    await expect(container.getByTestId("setting-read-only-reason")).toHaveAttribute(
+      "data-read-only-reason",
+      field.reason,
+    );
+    await expect(container, field.label).not.toContainText("Default:");
+  }
+  await expect(page.getByLabel(/Report template/)).toHaveValue(
+    "Company Excel template",
+  );
+  await expect(page.getByLabel(/Delivery phase/)).toHaveValue("Production");
+  await expect(page.getByLabel(/Operational time zone/)).toHaveValue(
+    "Calgary / Edmonton",
+  );
+  await expect(page.getByLabel(/QR target size mm/)).toHaveValue("25");
+  // API and web use the same time zone locally, so no warning is shown.
+  await expect(page.getByTestId("time-zone-mismatch-warning")).toHaveCount(0);
 
+  const oceanRate = originalSettings.unloadingWageOceanContainerRateCad === "321"
+    ? "322"
+    : "321";
   try {
-    const siteName = `Bestar E2E ${Date.now()}`;
-    await page.getByLabel(/Site name/).fill(siteName);
-    await page.getByLabel(/Delivery phase/).selectOption("Production");
-    await page.getByLabel(/QR target size mm/).fill("28");
+    await page.getByLabel(/Ocean container unloading wage CAD/).fill(oceanRate);
     await page.getByTestId("pallet-length-input").fill("1.1");
     await page.getByTestId("pallet-width-input").fill("1.2");
     await page.getByRole("button", { name: "Save settings" }).click();
@@ -59,9 +133,9 @@ test("admin can edit pallet dimensions and immediately receives backend capaciti
     );
     await page.reload();
 
-    await expect(page.getByLabel(/Site name/)).toHaveValue(siteName);
-    await expect(page.getByLabel(/Delivery phase/)).toHaveValue("Production");
-    await expect(page.getByLabel(/QR target size mm/)).toHaveValue("28");
+    await expect(page.getByLabel(/Ocean container unloading wage CAD/)).toHaveValue(
+      oceanRate,
+    );
     await expect(page.getByTestId("pallet-length-input")).toHaveValue("1.1");
     await expect(page.getByTestId("pallet-width-input")).toHaveValue("1.2");
     await expect(page.getByTestId("pallet-low-height-capacity")).toHaveText(
@@ -70,26 +144,58 @@ test("admin can edit pallet dimensions and immediately receives backend capaciti
     await expect(page.getByTestId("pallet-other-height-capacity")).toHaveText(
       "2.904 CBM",
     );
+    await expect(page.getByLabel(/Delivery phase/)).toHaveValue("Production");
+    await expectNoPageError(page);
+
+    // Read-only text values are system copy: they follow the language.
+    await page.context().addCookies([browserCookie("bestar_locale", "zh-CN")]);
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
+    await expect(page.getByLabel(/报告模板/)).toHaveValue("公司 Excel 模板");
+    await expect(page.getByLabel(/站点名称/)).toHaveValue("Bestar 仓库办公室");
+    await expect(page.getByLabel(/备份策略/)).toHaveValue(
+      "数据库结构迁移前执行每日 PostgreSQL 备份。",
+    );
+    await expect(page.getByLabel(/交付阶段/)).toHaveValue("生产环境");
+    await expect(page.getByLabel(/运营时区/)).toHaveValue("卡尔加里 / 埃德蒙顿");
+    await expect(page.getByLabel(/运营时区/)).toBeDisabled();
+    await expect(
+      settingField(page, /运营时区/).getByTestId("setting-read-only-reason"),
+    ).toHaveText(READ_ONLY_REASON_TEXT["zh-CN"].DEPLOYMENT_CONFIG);
+    await expect(
+      settingField(page, /站点名称/).getByTestId("setting-read-only-reason"),
+    ).toHaveText(READ_ONLY_REASON_TEXT["zh-CN"].SYSTEM_FIXED);
+    const main = page.locator("main");
+    for (const english of [
+      "Fixed by the system",
+      "deployment configuration",
+      "Company Excel template",
+      "Bestar Warehouse Office",
+      "Default:",
+    ]) {
+      await expect(main).not.toContainText(english);
+    }
+    const englishControlValues = await main
+      .locator("input, select, textarea")
+      .evaluateAll((elements) =>
+        elements
+          .map((element) => (element as HTMLInputElement).value)
+          .filter((value) =>
+            /Company Excel template|Bestar Warehouse Office|Daily PostgreSQL|Persistent upload|Docker Compose full stack|Calgary/.test(
+              value,
+            ),
+          ),
+      );
+    expect(englishControlValues).toEqual([]);
+    await expect(page.getByTestId("time-zone-mismatch-warning")).toHaveCount(0);
     await expectNoPageError(page);
   } finally {
-    if (!page.url().includes("/settings")) {
-      await page.goto("/settings");
-    }
-    await page.getByLabel(/Site name/).fill(originalSettings.siteName);
-    await page
-      .getByLabel(/Delivery phase/)
-      .selectOption(originalSettings.deliveryPhase);
-    await page
-      .getByLabel(/QR target size mm/)
-      .fill(originalSettings.qrTargetSizeMm);
-    await page
-      .getByTestId("pallet-length-input")
-      .fill(originalSettings.palletLengthM);
-    await page
-      .getByTestId("pallet-width-input")
-      .fill(originalSettings.palletWidthM);
-    await page.getByRole("button", { name: "Save settings" }).click();
-    await expect(page.getByText(/Operational settings saved/)).toBeVisible();
+    const restored = await request.patch("/api/settings/operational", {
+      data: { values: originalSettings },
+      headers,
+    });
+    expect(restored.status()).toBe(200);
+    expect(await editableSettings(request, headers)).toEqual(originalSettings);
   }
 });
 
@@ -113,6 +219,8 @@ test("OFFICE can review pallet policy but cannot edit settings", async ({
   ).toBeVisible();
   await expect(page.getByTestId("pallet-length-input")).toBeDisabled();
   await expect(page.getByTestId("pallet-width-input")).toBeDisabled();
+  await expect(page.getByLabel(/Ocean container unloading wage CAD/)).toBeDisabled();
+  await expect(page.getByLabel(/Site name/)).toBeDisabled();
   await expect(page.getByRole("button", { name: "Save settings" })).toBeDisabled();
   await expectNoPageError(page);
 });
@@ -168,6 +276,43 @@ test("pallet settings remain single-language, themed, and unclipped across viewp
     }
   }
 });
+
+/** The wrapper of one setting: its label, control, reason or default line. */
+function settingField(page: Page, label: RegExp): Locator {
+  return page
+    .locator("label")
+    .filter({ has: page.locator("span.font-semibold", { hasText: label }) });
+}
+
+async function editableSettings(
+  request: APIRequestContext,
+  headers: Record<string, string>,
+): Promise<Record<(typeof EDITABLE_KEYS)[number], string>> {
+  const response = await request.get("/api/settings/operational", { headers });
+  expect(response.status()).toBe(200);
+  const body = (await response.json()) as {
+    fields: Array<{ editable: boolean; key: string; value: string }>;
+  };
+  expect(
+    body.fields
+      .filter((field) => field.editable)
+      .map((field) => field.key)
+      .sort(),
+  ).toEqual([...EDITABLE_KEYS]);
+  const value = (key: (typeof EDITABLE_KEYS)[number]) => {
+    const field = body.fields.find((item) => item.key === key);
+    if (!field) throw new Error(`Operational setting ${key} was not found.`);
+    return field.value;
+  };
+  return {
+    palletLengthM: value("palletLengthM"),
+    palletWidthM: value("palletWidthM"),
+    unloadingWageOceanContainerRateCad: value("unloadingWageOceanContainerRateCad"),
+    unloadingWageUsToCanadaTransferRateCad: value(
+      "unloadingWageUsToCanadaTransferRateCad",
+    ),
+  };
+}
 
 async function palletValues(page: Page): Promise<Record<string, string>> {
   return {
