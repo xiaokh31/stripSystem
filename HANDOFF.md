@@ -4,33 +4,62 @@
 
 ## 交接元数据
 
-- Generated at: `2026-12-12T04:00:00Z`
-- Source: `claude-code product planning` (WEB-E2E-01/02; no code changed). Previous: `/bestar-task WEB-OPS-12`.
-- **Task `WEB-OPS-12`: `DONE`** (2026-12-11). Report: `docs/reports/web-ops-12-back-navigation-verification.md`.
-- Task `WEB-OPS-11`: `DONE` (2026-12-11). Report: `docs/reports/web-ops-11-collapsible-sidebar-verification.md`.
-- Task `WEB-OPS-10`: `DONE` (2026-12-11). Report: `docs/reports/web-ops-10-container-fba-search-verification.md`.
-- Git HEAD: `9c977f4`. **All WEB-OPS-10, WEB-OPS-11 and WEB-OPS-12 changes are uncommitted**
-  (the owner commits personally). FILE-UPLOAD-02/03 are already committed; their sections below are history.
-- `FILE-UPLOAD-03`: `CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING`. Report:
-  `docs/reports/file-upload-03-multi-sheet-consolidated-verification.md`. Runbook: `docs/runbooks/consolidated-container-marker.md`.
-- `FILE-UPLOAD-02`: `DONE`. `AMZ-POD-07`: `CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING` (office acceptance only).
+- Generated at: `2026-12-17T22:22:57Z`
+- Source: claude-code `/bestar-task WEB-E2E-01` (resumed). Session: not supervised.
+- **Task `WEB-E2E-01`: `DONE`.** No remaining implementation, no external verification, no blockers.
+- Git HEAD: `8115c48`. Worktree: WEB-E2E-01's changes only, **uncommitted** (owner commits): `apps/web/e2e`, two `scripts/`, docs.
+- `WEB-OPS-10/11/12`, `FILE-UPLOAD-02`: `DONE`. `FILE-UPLOAD-03`, `AMZ-POD-07`: `CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING` (office only).
 - Active route: **Route A**. Ops side still has the `PUBLIC-DEPLOY-04` / `PUBLIC-DEPLOY-02` field gates (see "运维进度").
-- **Next development action:** `/bestar-task WEB-E2E-01` in a fresh session (Task is `OPEN`), then `WEB-E2E-02`.
+- **Next development action:** `/bestar-task WEB-E2E-02` in a fresh session.
 
-## 本会话：规划 WEB-E2E-01/02 修复过时的 E2E（2026-12-11，product planning）
+## 本会话：WEB-E2E-01 修复过时的 E2E（DONE）
 
-- Handoff at start: current. No code changed, no tests run; only read-only queries on the local DB.
-- New Tasks (`OPEN`, whitelisted by the new `WEB-E2E*` line in `.gitignore`): `WEB-E2E-01Stale Playwright Spec Repair.md`,
-  `WEB-E2E-02Full Playwright Baseline and Runner.md`. Index entry and completion-report section added.
-- Root causes: fixtures without `storage_basename`; specs reading the removed `storedPath`/`storagePath`; stale dashboard
-  selector; stale zh heading. Besides the four reported specs, code reading found seven more with the same patterns
-  (dashboard, dashboard-drilldown, web-ops-inventory, pallet-policy-full-stack, adaptive-report-layout,
-  unload-report-rich-text, work-hours). Those seven are **not confirmed by a run yet**.
-- Correction to the WEB-OPS-12 note below: `file-upload-unicode` does have cleanup, in `scripts/run-file-upload-01-e2e.sh`.
-  It was run directly, which left one import and one deleted attendance import (both by e2e accounts) in the local DB. Until
-  they are removed, the wrapper may get 409 too.
-- Observation, no Task yet: attendance / unloading-wage / unloading-summary response DTOs still declare a server `storagePath`,
-  while import, report and label responses dropped theirs.
+- Handoff at start: current (resumed the 2026-12-12 `CONTINUE` snapshot). Report: `docs/reports/web-e2e-01-stale-spec-repair-verification.md`.
+- All 11 failures were stale tests, no product defect. Shared `apps/web/e2e/fixtures/db-fixture.ts` is the only `INSERT INTO import_files`
+  and owns DB path lookups and cleanup.
+- Two stale scripts fixed (needed for the required runners): `scripts/render-unload-report-02-visual.sh` (`height-overflow` now
+  requires exactly 1 page with all 16 destinations, per UNLOAD-REPORT-03/05; it used to require early pagination) and
+  `scripts/verify-unload-report-02.sh` (temp admin email lower-cased; the seed lower-cases, so cleanup never matched).
+
+### Changed files (uncommitted)
+
+- New: `apps/web/e2e/fixtures/db-fixture.ts`, the report (+ `.gitignore` line).
+- `apps/web/e2e/{helpers,adaptive-report-layout.spec,dashboard.spec,dashboard-drilldown.spec,detail-back-navigation.spec,`
+  `file-upload-unicode.spec,pallet-policy-full-stack.spec,parser-profile-review.spec,unload-report-rich-text.spec,`
+  `web-ops-container-detail.spec,web-ops-exit-gate.spec,web-ops-inventory.spec,work-hours.spec}.ts`, `apps/web/e2e/fixtures/dashboard-exit-gate-fixture.ts`.
+- `scripts/{render-unload-report-02-visual.sh,verify-unload-report-02.sh}`.
+- Docs: Task file (DONE), Task index, completion report, WEB-OPS-12 report §6 pointer, `HANDOFF.md`.
+
+### Tests actually run (Docker; rebuilt `api`, `web`, `e2e-web`; one spec per minute)
+
+- Every spec twice, all passed, DB row counts and storage file count unchanged around each run: `parser-profile-review` 1,
+  `web-ops-container-detail` 1, `web-ops-inventory` 1, `work-hours` 6, `detail-back-navigation` 6, `pallet-policy-full-stack` 1,
+  `web-ops-exit-gate` 1, `dashboard` 8 and `dashboard-drilldown` 3 (via `run-dashboard-exit-gate-e2e.sh`), `file-upload-unicode`
+  (via `run-file-upload-01-e2e.sh`, incl. its probe).
+- `verify-unload-report-02.sh` / `-05.sh`: before the script fix, 02 failed at the visual step twice (spec itself passed) and both
+  leaked 1 user per run (4 removed). After the fix: both scripts passed twice, counts unchanged.
+- Mid-run failure probes (temp copies mounted over the spec, repo untouched) for `web-ops-container-detail` and `web-ops-exit-gate`:
+  failed as intended, cleaned up. Direct `file-upload-unicode` run: fails at once naming the script, uploads nothing.
+- Web lint 0, typecheck 0, test 338/338; eslint on `e2e/` in the `e2e-web` image 0; `scripts/healthcheck.sh` passed; `git diff --check` clean.
+- Local E2E admin `e2e-admin-webe2e01@example.invalid` re-seeded; password only in a session temp dir (not in repo).
+
+### Local cleanup (owner approved 2026-12-17, after the Task)
+
+- Deleted 17 test accounts (14 `e2e-web-ops-02-*`, 3 `unload-report-02-*`) + 12 `E2E_WEB_OPS_02_*` roles, and 40 orphan storage
+  dirs with no DB row or path reference (`WEBOPS02/09`, `TSPU…`, 2 empty attendance dirs). New baseline: users 82, roles 13,
+  storage files 676; other tables unchanged. Healthcheck passed.
+- Second approval: deleted `unload-report-01-e2e`'s 12 TSPU test containers with their 12 imports and 24 stored files, plus
+  15 `unload-report-03/05-*` accounts with their 86 corrections and 23 failed report jobs. Baseline now: imports 100,
+  containers 218, generated 220, users 67, roles 13, attendance 12, load_jobs 112, storage files 676 -> 652.
+- Third approval: deleted `unload-report-01-e2e` + its last 14 imports with the 14 learning cases, 10 DRAFT profile versions,
+  their 10 now-empty families, replay files, jobs and profile audit rows (24 stored files). 3 role rows it had assigned to other
+  `e2e…` users were kept with `assigned_by_id` set to NULL. Baseline now: imports 86, containers 218, generated 210, users 66,
+  roles 13, attendance 12, load_jobs 112, learning cases 13, profile versions 7, families 7, storage files 628.
+- Fourth approval: deleted 8 `unload-report-…@example.invalid` accounts with their 1222 detached pallet events (CREATED /
+  LABEL_PRINTED, no pallet/load job/adjustment), 5 corrections, 20 jobs, and the last 4 orphan dirs. Final local baseline:
+  imports 86, containers 218, attendance 12, generated 210, load_jobs 112, users 58, roles 13, storage files 593. Nothing left
+  from the residue list.
+- Observation, no Task: attendance / unloading-wage / unloading-summary DTOs still expose `storagePath`.
 
 ## 之前的会话：WEB-OPS-12 详情页返回导航（DONE）
 
@@ -314,17 +343,24 @@ operator **reported**. The agent had no access to the host or to Cloudflare, so 
 
 ## 下一步
 
-- Development: `/bestar-task WEB-E2E-01`, then `/bestar-task WEB-E2E-02`, each in its own fresh session. Committing WEB-OPS-10/11/12
-  first is recommended: WEB-E2E-01 edits some of the same specs.
+- Development: `/bestar-task WEB-E2E-02` in a fresh session (prerequisite: owner may commit WEB-E2E-01 first; keep its changes either way).
 - Office/ops: AMZ-POD-07 acceptance, step-12 backups, `PUBLIC-DEPLOY-04`/`02` field gates.
 
 ## 不要再踩的坑
 
+- WEB-E2E-01 specifics:
+  - New DB fixtures go through `e2e/fixtures/db-fixture.ts` (`insertImportFilesSql`, `*StoragePath`, `cleanup*`); never read
+    `storedPath`/`storagePath` from import/report/label responses.
+  - Dashboard tiles: `dashboardRemainingTile(page)`, not `a[href="/inventory"]`.
+  - `file-upload-unicode`, `dashboard*`, rich-text, adaptive specs only via their scripts; the verify-unload-report scripts run
+    `up -d --build` (restart nginx after).
+  - Emails passed to `prisma db seed` are stored lower-cased; exact-match cleanup must lower-case too.
+  - `pnpm --filter web lint` does not cover `e2e/`; lint it in the `e2e-web` image.
+  - Docker Desktop may be stopped at session start: `open -a Docker`.
 - WEB-OPS-12 specifics:
   - Back targets go through `BackLink` + `resolveReturnTo(value, parent)`; never put a raw `returnTo` into an href or use
     `router.back()`. A new list filter must be part of the list's href helper, or it is lost on return.
   - Detail URLs opened from a filtered list now end in `?returnTo=…`; do not assert them with `$`.
-  - `web-ops-container-detail` leaves `WEBOPS02-…` containers in the local DB (old behaviour of that spec).
 
 - WEB-OPS-11 specifics:
   - Rail width and content offset come only from `--office-sidebar-width`; never hard-code `w-64` / `lg:pl-64` again.
@@ -387,8 +423,8 @@ operator **reported**. The agent had no access to the host or to Cloudflare, so 
 ## 新会话启动清单
 
 1. Read `AGENTS.md` and `.codex/skills/bestar-handoff/SKILL.md` (Claude Code: `/bestar-start`).
-2. Check `git status`. Keep the uncommitted WEB-OPS-10/11/12 changes unless the owner has committed them.
-3. For development, no Task is queued; ask the owner.
+2. Check `git status`. Keep any uncommitted WEB-E2E-01 changes.
+3. For development, start `WEB-E2E-02`.
 4. For operations, the next items are:
    - the AMZ-POD-07 office acceptance;
    - the step-12 backup routine;
@@ -397,6 +433,7 @@ operator **reported**. The agent had no access to the host or to Cloudflare, so 
 
 ## 权威参考
 
+- `docs/reports/web-e2e-01-stale-spec-repair-verification.md`, `prompts/tasks/WEB-E2E-02Full Playwright Baseline and Runner.md`
 - `docs/reports/web-ops-12-back-navigation-verification.md`, `docs/reports/web-ops-11-collapsible-sidebar-verification.md`
 - `docs/reports/file-upload-03-multi-sheet-consolidated-verification.md`, `docs/runbooks/consolidated-container-marker.md`,
   `prompts/tasks/FILE-UPLOAD-03Multi Sheet Shipment Id Layout via Parser Profile.md`, `prompts/tasks/WEB-OPS-10Container Search by FBA Shipment Id.md`

@@ -1,6 +1,9 @@
 # 执行 WEB-E2E-01：Stale Playwright Spec Repair
 
-Task-Status: OPEN
+Task-Status: DONE
+
+> 2026-12-17 DONE：11 个 spec 全为测试过时（无产品缺陷），各按规定方式连续两次通过且无残留；另修复两个过时的报告验证脚本。
+> 报告：`docs/reports/web-e2e-01-stale-spec-repair-verification.md`。
 
 ## 优先级与前置任务
 

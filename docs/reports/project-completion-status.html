@@ -2365,8 +2365,8 @@
             <tr><th>Task</th><th>状态</th><th>范围与门禁</th></tr>
           </thead>
           <tbody>
-            <tr><td>WEB-E2E-01 Stale Playwright Spec Repair</td><td><span class="badge deferred">Open · next</span></td><td>按根因修复 11 个 spec：fixture 缺 <code>storage_basename</code>、读取 API 已移除的 <code>storedPath</code>/<code>storagePath</code>、仪表盘选择器、中文标题、绕过专用脚本直接运行。其中 4 个有实际失败记录，7 个为读代码判断，执行时先跑红灯。只改测试，不削弱断言，连续两次运行通过且无残留。</td></tr>
-            <tr><td>WEB-E2E-02 Full Playwright Baseline and Runner</td><td><span class="badge deferred">Open · after WEB-E2E-01</span></td><td>全部 41 个 spec 的基线与修复；统一 runner <code>scripts/run-web-e2e.sh</code>（登记清单、逐个运行、汇总、公网模式拒绝执行）；全量运行前后业务表行数和存储文件数一致；英文 runbook。</td></tr>
+            <tr><td>WEB-E2E-01 Stale Playwright Spec Repair</td><td><span class="badge done">Done</span></td><td>2026-12-17 完成：11 个 spec 失败全因测试过时（fixture 缺 <code>storage_basename</code>、读取已移除的 <code>storedPath</code>/<code>storagePath</code>、仪表盘选择器、中文标题、绕过脚本运行），无产品缺陷；各按规定方式连续两次通过，运行前后业务表行数和存储文件数不变；两个 spec 的中途失败探针也能清理干净；<code>import_files</code> 插入收进共用 fixture。另修复 UNLOAD-REPORT-02 视觉脚本过时的提前分页断言和临时账号残留。web test 338/338。报告：<code>docs/reports/web-e2e-01-stale-spec-repair-verification.md</code>。</td></tr>
+            <tr><td>WEB-E2E-02 Full Playwright Baseline and Runner</td><td><span class="badge deferred">Open · next</span></td><td>全部 41 个 spec 的基线与修复；统一 runner <code>scripts/run-web-e2e.sh</code>（登记清单、逐个运行、汇总、公网模式拒绝执行）；全量运行前后业务表行数和存储文件数一致；英文 runbook。</td></tr>
           </tbody>
         </table>
       </section>

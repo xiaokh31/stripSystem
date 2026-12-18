@@ -1,9 +1,9 @@
-import { spawnSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { E2E_ADMIN_EMAIL, E2E_BASE_URL, expectNoPageError, loginThroughApi } from "./helpers";
+import { insertImportFilesSql, runSql } from "./fixtures/db-fixture";
 
 // WEB-OPS-12: back links on detail pages. Run alone (login limit 10/60 s).
 // All rows are synthetic navigation fixtures with a per-run prefix, inserted by
@@ -290,10 +290,17 @@ function seed() {
   const sha = createHash("sha256").update(prefix).digest("hex");
   runSql(`
 BEGIN;
-INSERT INTO import_files (id, original_filename, storage_basename, stored_path, file_sha256,
-  import_status, parse_status, error_count, updated_at)
-VALUES ('${importId}', '${prefix}.xlsx', '${prefix}.xlsx', '/nonexistent/${prefix}.xlsx', '${sha}',
-  'FAILED', 'ERROR', 1, now());
+${insertImportFilesSql([
+  {
+    id: importId,
+    originalFilename: `${prefix}.xlsx`,
+    storedPath: `/nonexistent/${prefix}.xlsx`,
+    fileSha256: sha,
+    importStatus: "FAILED",
+    parseStatus: "ERROR",
+    errorCount: 1,
+  },
+])}
 INSERT INTO containers (id, import_file_id, container_no, status, is_consolidated, consolidated_source, updated_at)
 VALUES ('${containerId}', '${importId}', '${PREFIX}', 'PARSED', true, 'filename', now());
 INSERT INTO parser_profile_families (id, stable_name, created_by_id, updated_at)
@@ -337,22 +344,4 @@ DELETE FROM parser_profile_families WHERE id = '${prefix}fam';
 DELETE FROM containers WHERE id = '${containerId}';
 DELETE FROM import_files WHERE id = '${importId}';
 COMMIT;`);
-}
-
-function runSql(input: string) {
-  const result = spawnSync(
-    "psql",
-    [
-      "-h", process.env.POSTGRES_HOST!,
-      "-U", process.env.POSTGRES_USER!,
-      "-d", process.env.POSTGRES_DB!,
-      "-v", "ON_ERROR_STOP=1",
-    ],
-    {
-      encoding: "utf8",
-      env: { ...process.env, PGPASSWORD: process.env.POSTGRES_PASSWORD },
-      input,
-    },
-  );
-  expect(result.status, result.stderr).toBe(0);
 }

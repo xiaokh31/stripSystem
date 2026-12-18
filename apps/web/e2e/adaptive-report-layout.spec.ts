@@ -1,3 +1,4 @@
+// Run through scripts/verify-unload-report-05.sh, which owns the temporary admin and the cleanup.
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -14,6 +15,7 @@ import {
   createDerivedRealWorkbook,
   uniquePolicyContainerNo,
 } from "./real-workbook-fixture";
+import { importStoragePath } from "./fixtures/db-fixture";
 
 const execFileAsync = promisify(execFile);
 
@@ -120,17 +122,21 @@ test("real current report switches 8 -> 9 -> 8 layouts and preserves current byt
   const imported = (await upload.json()) as {
     fileSha256: string;
     id: string;
-    storedPath: string;
+    originalFilename: string;
   };
   expect(imported.fileSha256).toBe(sha256(workbookBytes));
+  expect(imported).not.toHaveProperty("storedPath");
+  expect(imported.originalFilename).toBe(path.basename(workbookPath));
   await writeFile(path.join(artifactDir, "import-file-id.txt"), `${imported.id}\n`);
   await writeFile(
     path.join(artifactDir, "uploaded-file-sha256.txt"),
     `${imported.fileSha256}\n`,
   );
+  const storedPath = importStoragePath(imported.id);
+  expect(storedPath).toContain("/storage/original_files/");
   await writeFile(
     path.join(artifactDir, "original-storage-path.txt"),
-    `${imported.storedPath}\n`,
+    `${storedPath}\n`,
   );
 
   const parse = await request.post(`/api/imports/${imported.id}/parse`, { headers });

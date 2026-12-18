@@ -1,3 +1,5 @@
+// Run only through scripts/run-file-upload-01-e2e.sh, which owns the temporary
+// admin, the stored-filename evidence check and the cleanup.
 import {
   chromium,
   expect,
@@ -15,7 +17,7 @@ import {
 
 const expectedUnloadingFilename = "卸柜清单_(中文).xlsx";
 const expectedAttendanceFilename = "1_(7月)员工刷卡记录表.xls";
-const runId = process.env.FILE_UPLOAD_01_RUN_ID ?? "local-repro";
+const runId = process.env.FILE_UPLOAD_01_RUN_ID ?? "";
 const repoRoot = path.resolve(process.cwd(), "../..");
 const runtimeDirectory = path.join(
   process.cwd(),
@@ -34,6 +36,13 @@ const attendanceFixturePath = path.join(
 );
 
 test.beforeAll(async () => {
+  // Both uploads keep their original SHA-256, so without the script's cleanup
+  // every later run would be rejected as a duplicate (409).
+  if (!runId) {
+    throw new Error(
+      "FILE_UPLOAD_01_RUN_ID is missing: run scripts/run-file-upload-01-e2e.sh instead of this spec. Nothing was uploaded.",
+    );
+  }
   const [unloadingSource, attendanceSource] = await Promise.all([
     readFile(
       path.join(
@@ -60,6 +69,7 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
+  if (!runId) return;
   await rm(runtimeDirectory, { force: true, recursive: true });
 });
 
@@ -229,15 +239,19 @@ function escapedCodePoints(value: string): string {
 }
 
 async function assertNoPageOverflow(page: import('@playwright/test').Page) {
-  expect(
-    await page.evaluate(
-      () =>
-        Math.max(
-          document.documentElement.scrollWidth,
-          document.body.scrollWidth,
-        ) <= document.documentElement.clientWidth + 1,
-    ),
-  ).toBe(true);
+  // Crossing the desktop breakpoint animates the content offset for 180 ms, so
+  // wait for the settled layout before judging it.
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          Math.max(
+            document.documentElement.scrollWidth,
+            document.body.scrollWidth,
+          ) <= document.documentElement.clientWidth + 1,
+      ),
+    )
+    .toBe(true);
 }
 
 async function verifyRealBrowserZoom(

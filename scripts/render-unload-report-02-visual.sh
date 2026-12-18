@@ -138,12 +138,18 @@ PY
       grep -Fq "TOKEN-END" "$text_dir/$name.txt"
       ;;
     height-overflow)
-      grep -Fq "HEIGHT-01" "$text_dir/$name.txt"
-      grep -Fq "HEIGHT-16" "$text_dir/$name.txt"
-      if [ "$pages" -le 1 ]; then
-        echo "$name: expected content-aware early pagination" >&2
+      # UNLOAD-REPORT-03/05: up to 16 destinations always stay on one A4 page;
+      # estimated row height must not paginate early.
+      if [ "$pages" -ne 1 ]; then
+        echo "$name: expected one page for 16 destinations, got $pages" >&2
         exit 1
       fi
+      for slot in 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16; do
+        if ! grep -Fq "HEIGHT-$slot" "$text_dir/$name.txt"; then
+          echo "$name: missing HEIGHT-$slot in rendered PDF text" >&2
+          exit 1
+        fi
+      done
       ;;
   esac
 

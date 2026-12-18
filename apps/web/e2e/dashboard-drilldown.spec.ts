@@ -1,3 +1,4 @@
+// Run through scripts/run-dashboard-exit-gate-e2e.sh, which owns the temporary admin.
 import {
   expect,
   test,

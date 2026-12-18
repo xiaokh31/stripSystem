@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { promisify } from "node:util";
 import {
   expect,
@@ -19,6 +20,10 @@ import {
   createDerivedRealWorkbook,
   uniquePolicyContainerNo,
 } from "./real-workbook-fixture";
+import {
+  cleanupContainerFixtures,
+  generatedFileStoragePath,
+} from "./fixtures/db-fixture";
 
 const execFileAsync = promisify(execFile);
 const DEFAULT_SETTINGS = {
@@ -61,9 +66,9 @@ interface ContainerDetail {
 interface GeneratedFile {
   fileSha256: string | null;
   fileType: string;
+  filename: string;
   id: string;
   status: string;
-  storagePath: string;
 }
 
 interface Pallet {
@@ -361,11 +366,11 @@ test("pallet policy survives settings, real import, correction, artifacts, inven
     await setBrowserPreference(page, "zh-CN", "dark");
     await page.goto(`/containers/${containerId}`);
     await page.getByRole("button", { name: "生成 Excel 拆柜报告" }).click();
-    await expect(page.getByText("Excel 报告已生成，文件历史已刷新。")).toBeVisible({
+    await expect(page.getByText("Excel 报告已生成，当前报告已替换。")).toBeVisible({
       timeout: 90_000,
     });
     await page.getByRole("button", { name: "生成托盘面单 PDF" }).click();
-    await expect(page.getByText("标签 PDF 已生成，文件历史已刷新。")).toBeVisible({
+    await expect(page.getByText("标签 PDF 已生成，当前面单已替换。")).toBeVisible({
       timeout: 90_000,
     });
     await expect(page.getByText("Excel report generated. Current report replaced.")).toHaveCount(0);
@@ -381,8 +386,13 @@ test("pallet policy survives settings, real import, correction, artifacts, inven
     );
     const reportFile = currentFile(currentFiles, "EXCEL_REPORT");
     const labelFile = currentFile(currentFiles, "PALLET_LABEL_PDF");
-    expect(reportFile.storagePath).toContain("/storage/reports/");
-    expect(labelFile.storagePath).toContain("/storage/labels/");
+    for (const file of [reportFile, labelFile]) {
+      expect(file).not.toHaveProperty("storagePath");
+    }
+    expect(reportFile.filename).toMatch(/\.xlsx$/);
+    expect(labelFile.filename).toMatch(/\.pdf$/);
+    expect(generatedFileStoragePath(reportFile.id)).toContain("/storage/reports/");
+    expect(generatedFileStoragePath(labelFile.id)).toContain("/storage/labels/");
     expect(reportFile.fileSha256).toMatch(/^[a-f0-9]{64}$/);
     expect(labelFile.fileSha256).toMatch(/^[a-f0-9]{64}$/);
 
@@ -460,14 +470,23 @@ test("pallet policy survives settings, real import, correction, artifacts, inven
     expect(consoleErrors).toEqual([]);
     expect(pageErrors).toEqual([]);
   } finally {
-    const restored = await restoreDefaultSettings(request, headers);
-    expect(restored).toMatchObject({
-      lowHeightCapacityCbm: "2.04",
-      otherDestinationCapacityCbm: "2.64",
-      palletLengthM: "1.0",
-      palletWidthM: "1.2",
-    });
-    await expectOperationalSetting(request, headers, "qrTargetSizeMm", "25");
+    try {
+      const restored = await restoreDefaultSettings(request, headers);
+      expect(restored).toMatchObject({
+        lowHeightCapacityCbm: "2.04",
+        otherDestinationCapacityCbm: "2.64",
+        palletLengthM: "1.0",
+        palletWidthM: "1.2",
+      });
+      await expectOperationalSetting(request, headers, "qrTargetSizeMm", "25");
+    } finally {
+      await cleanupContainerFixtures({
+        containerNos: [historicalContainerNo, currentContainerNo],
+        importFilenames: [historicalWorkbookPath, currentWorkbookPath].map(
+          (workbookPath) => path.basename(workbookPath),
+        ),
+      });
+    }
   }
 });
 

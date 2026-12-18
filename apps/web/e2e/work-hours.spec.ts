@@ -20,6 +20,11 @@ import {
   loginWithCredentials,
   E2E_BASE_URL,
 } from "./helpers";
+import {
+  attendanceStoragePath,
+  cleanupAttendanceImports,
+  cleanupTestActors,
+} from "./fixtures/db-fixture";
 
 const repoRoot = path.resolve(process.cwd(), "../..");
 const sourceAttendanceFixturePath = path.join(
@@ -49,6 +54,11 @@ const exitGateManifestPath = path.join(exitGateDirectory, "evidence-manifest.jso
 const screenshotDirectory = path.join(exitGateDirectory, "browser");
 const auditedDeletionScreenshotDirectory = screenshotDirectory;
 
+// Every workbook copy this worker uploads has its own SHA-256, so cleanup can
+// target exactly those attendance imports.
+const derivedFixtureShas: string[] = [];
+const readOnlyActorSuffixes: string[] = [];
+
 test.beforeAll(async () => {
   const source = await readFile(sourceAttendanceFixturePath);
   const runId = randomUUID();
@@ -70,6 +80,17 @@ test.beforeAll(async () => {
   await mkdir(derivedDirectory, { recursive: true });
   await writeFile(attendanceFixturePath, derived);
   attendanceFixtureSha256 = sha256(derived);
+  derivedFixtureShas.push(attendanceFixtureSha256);
+});
+
+test.afterAll(async () => {
+  if (derivedFixtureShas.length > 0) {
+    await cleanupAttendanceImports(derivedFixtureShas);
+  }
+  cleanupTestActors({
+    emails: readOnlyActorSuffixes.map(readOnlyActorEmail),
+    roleCodes: readOnlyActorSuffixes.map(readOnlyActorRoleCode),
+  });
 });
 
 test("HR can review attendance import, parse rows, generate wage file, and use download links", async ({
@@ -709,6 +730,7 @@ test("whole attendance import deletion preserves evidence, falls back safely, an
   await mkdir(fixtureDirectory, { recursive: true });
   await writeFile(fixturePath, fixture);
   const fixtureSha = sha256(fixture);
+  derivedFixtureShas.push(fixtureSha);
   const reason = `WAGE-HOURS-07 audited import removal ${Date.now()}`;
   const browserErrors: string[] = [];
   const failedRequests: string[] = [];
@@ -779,6 +801,8 @@ test("whole attendance import deletion preserves evidence, falls back safely, an
   const uploadResponse = await uploadResponsePromise;
   expect(uploadResponse.status()).toBe(201);
   const uploaded = (await uploadResponse.json()) as AttendanceImportUploadBody;
+  expect(uploaded).not.toHaveProperty("storedPath");
+  expect(uploaded.originalFilename).toBe(path.basename(fixturePath));
   expect(uploaded.fileSha256).toBe(fixtureSha);
   await expect(page).toHaveURL(
     new RegExp(`attendanceImportId=${uploaded.id}`),
@@ -808,7 +832,9 @@ test("whole attendance import deletion preserves evidence, falls back safely, an
     hrToken,
     uploaded.id,
   );
-  const originalBefore = await readFile(uploaded.storedPath);
+  const uploadedStoragePath = attendanceStoragePath(uploaded.id);
+  const originalBefore = await readFile(uploadedStoragePath);
+  expect(sha256(originalBefore)).toBe(fixtureSha);
   const generatedBefore = await Promise.all(
     filesBeforeDelete.map(async (file) => ({
       id: file.id,
@@ -923,7 +949,7 @@ test("whole attendance import deletion preserves evidence, falls back safely, an
   ).toBeVisible();
   await expect(page.getByText(reason)).toBeVisible();
 
-  expect(await readFile(uploaded.storedPath)).toEqual(originalBefore);
+  expect(await readFile(uploadedStoragePath)).toEqual(originalBefore);
   for (const file of generatedBefore) {
     expect(sha256(await readFile(file.path))).toBe(file.sha256);
   }
@@ -1011,6 +1037,7 @@ test("whole attendance import deletion preserves evidence, falls back safely, an
     .update(`WAGE-HOURS-07-concurrent:${randomUUID()}`)
     .digest()
     .copy(concurrentFixture, 52, 0, 4);
+  derivedFixtureShas.push(sha256(concurrentFixture));
   const concurrentUploads = await Promise.all([
     request.post("/api/attendance-imports", {
       headers: authHeaders(hrToken),
@@ -1149,7 +1176,6 @@ interface AttendanceImportUploadBody {
   fileSha256: string;
   id: string;
   originalFilename: string;
-  storedPath: string;
 }
 
 async function saveBaselineExitGateEvidence(input: {
@@ -1172,12 +1198,13 @@ async function saveBaselineExitGateEvidence(input: {
       errorCount: number;
       fileSha256: string;
       parserVersion: string | null;
-      storedPath: string;
       warningCount: number;
     };
     deletedRowCount: number;
     errors: unknown[];
   };
+  expect(parseResult.attendanceImport).not.toHaveProperty("storedPath");
+  const originalStoragePath = attendanceStoragePath(input.attendanceImportId);
   expect(parseResult.activeRowCount).toBe(390);
   expect(parseResult.deletedRowCount).toBe(0);
   expect(parseResult.attendanceImport.employeeCount).toBe(13);
@@ -1203,7 +1230,7 @@ async function saveBaselineExitGateEvidence(input: {
 
   await mkdir(exitGateSourceDirectory, { recursive: true });
   await copyFile(
-    parseResult.attendanceImport.storedPath,
+    originalStoragePath,
     path.join(exitGateSourceDirectory, "attendance-original.xls"),
   );
   await copyFile(wageTemplatePath, path.join(exitGateSourceDirectory, "template.xls"));
@@ -1216,7 +1243,7 @@ async function saveBaselineExitGateEvidence(input: {
     downloadBuffer,
   );
 
-  const storedOriginal = await readFile(parseResult.attendanceImport.storedPath);
+  const storedOriginal = await readFile(originalStoragePath);
   expect(sha256(storedOriginal)).toBe(attendanceFixtureSha256);
   const templateBuffer = await readFile(wageTemplatePath);
   const methodCounts = input.rows.reduce<Record<string, number>>((counts, row) => {
@@ -2080,8 +2107,9 @@ async function createReadOnlyAttendanceUser(
   projectName: string,
 ): Promise<{ email: string; password: string }> {
   const suffix = uniqueSuffix(projectName);
-  const roleCode = `E2E_ATTENDANCE_READ_${suffix}`;
-  const email = `e2e-attendance-read-${suffix}@bestarcca.com`;
+  readOnlyActorSuffixes.push(suffix);
+  const roleCode = readOnlyActorRoleCode(suffix);
+  const email = readOnlyActorEmail(suffix);
   const password = "Bestar-E2E-HR-Read-123!";
 
   const roleResponse = await request.post("/api/roles", {
@@ -2115,6 +2143,14 @@ async function createReadOnlyAttendanceUser(
   });
   expect(userResponse.status()).toBe(201);
   return { email, password };
+}
+
+function readOnlyActorRoleCode(suffix: string): string {
+  return `E2E_ATTENDANCE_READ_${suffix}`;
+}
+
+function readOnlyActorEmail(suffix: string): string {
+  return `e2e-attendance-read-${suffix}@bestarcca.com`;
 }
 
 async function roleIdFromCreateResponse(response: {

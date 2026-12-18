@@ -1,3 +1,4 @@
+// Run through scripts/run-dashboard-exit-gate-e2e.sh, which owns the temporary admin.
 import { mkdir, writeFile } from "node:fs/promises";
 import { operationalMonthValue } from "../src/lib/date-time";
 import path from "node:path";
@@ -27,6 +28,10 @@ import {
   DASHBOARD_AGGREGATE_CLICK_SURFACES,
   DASHBOARD_RECORD_CLICK_SURFACES,
 } from "../tests/fixtures/dashboard-click-surface-inventory";
+import {
+  insertAttendanceImportsSql,
+  insertImportFilesSql,
+} from "./fixtures/db-fixture";
 import {
   cleanupDashboardExitGateFixture,
   createDashboardExitGateFixture,
@@ -1486,18 +1491,22 @@ function createDashboardDrilldownFixture(
   runDashboardSql(
     String.raw`
 BEGIN;
-INSERT INTO import_files
-  (id, original_filename, stored_path, file_sha256, format, import_status,
-   parse_status, created_at, updated_at)
-VALUES
-  (:'match_import_id', :'prefix' || '-import-match.xlsx',
-   'e2e/dashboard/' || :'prefix' || '/match.xlsx',
-   :'prefix' || '-sha-import-match', 'UNKNOWN', 'UPLOADED', 'NOT_PARSED',
-   NOW(), NOW()),
-  (:'other_import_id', :'prefix' || '-import-other.xlsx',
-   'e2e/dashboard/' || :'prefix' || '/other.xlsx',
-   :'prefix' || '-sha-import-other', 'UNKNOWN', 'UPLOADED', 'PARSED',
-   NOW(), NOW());
+${insertImportFilesSql([
+  {
+    id: fixture.matchImportId,
+    originalFilename: `${prefix}-import-match.xlsx`,
+    storedPath: `e2e/dashboard/${prefix}/match.xlsx`,
+    fileSha256: `${prefix}-sha-import-match`,
+    parseStatus: "NOT_PARSED",
+  },
+  {
+    id: fixture.otherImportId,
+    originalFilename: `${prefix}-import-other.xlsx`,
+    storedPath: `e2e/dashboard/${prefix}/other.xlsx`,
+    fileSha256: `${prefix}-sha-import-other`,
+    parseStatus: "PARSED",
+  },
+])}
 
 INSERT INTO containers
   (id, container_no, source_format, status, created_at, updated_at)
@@ -1556,16 +1565,22 @@ VALUES
    :'prefix' || '-MATCH', :'match_container_id', :'prefix' || '-destination-match',
    :'destination_code', 30, false, NOW(), NOW());
 
-INSERT INTO attendance_imports
-  (id, original_filename, stored_path, file_sha256, import_status, parse_status,
-   created_at, updated_at)
-VALUES
-  (:'prefix' || '-attendance-match', :'match_attendance_filename',
-   'e2e/dashboard/' || :'prefix' || '/attendance-match.xls',
-   :'prefix' || '-sha-attendance-match', 'UPLOADED', 'NOT_PARSED', NOW(), NOW()),
-  (:'prefix' || '-attendance-other', :'other_attendance_filename',
-   'e2e/dashboard/' || :'prefix' || '/attendance-other.xls',
-   :'prefix' || '-sha-attendance-other', 'UPLOADED', 'ERROR', NOW(), NOW());
+${insertAttendanceImportsSql([
+  {
+    id: `${prefix}-attendance-match`,
+    originalFilename: fixture.matchAttendanceFilename,
+    storedPath: `e2e/dashboard/${prefix}/attendance-match.xls`,
+    fileSha256: `${prefix}-sha-attendance-match`,
+    parseStatus: "NOT_PARSED",
+  },
+  {
+    id: `${prefix}-attendance-other`,
+    originalFilename: fixture.otherAttendanceFilename,
+    storedPath: `e2e/dashboard/${prefix}/attendance-other.xls`,
+    fileSha256: `${prefix}-sha-attendance-other`,
+    parseStatus: "ERROR",
+  },
+])}
 
 INSERT INTO unloading_wage_settlements
   (id, settlement_month, currency, status, total_amount, warning_count,
@@ -1580,8 +1595,8 @@ INSERT INTO generated_files
   (id, container_id, file_type, storage_path, file_sha256, status,
    created_at, updated_at)
 VALUES
-  (:'generated_file_id', :'other_container_id', 'TASK_REPORT_HTML',
-   'e2e/dashboard/' || :'prefix' || '/recent-task-report.html',
+  (:'generated_file_id', :'other_container_id', 'EXCEL_REPORT',
+   'e2e/dashboard/' || :'prefix' || '/recent-report.xlsx',
    :'prefix' || '-sha-generated', 'GENERATED', NOW(), NOW() + INTERVAL '1 minute');
 
 INSERT INTO correction_feedback
@@ -1647,16 +1662,12 @@ function dashboardFixtureVariables(
 ): string[] {
   return [
     "-v", `prefix=${prefix}`,
-    "-v", `match_import_id=${fixture.matchImportId}`,
-    "-v", `other_import_id=${fixture.otherImportId}`,
     "-v", `match_container_id=${fixture.lifecycleContainerId}`,
     "-v", `other_container_id=${fixture.otherContainerId}`,
     "-v", `destination_code=${fixture.destinationCode}`,
     "-v", `exception_line_id=${fixture.exceptionLineId}`,
     "-v", `normal_line_id=${fixture.normalLineId}`,
     "-v", `load_job_id=${fixture.loadJobId}`,
-    "-v", `match_attendance_filename=${fixture.matchAttendanceFilename}`,
-    "-v", `other_attendance_filename=${fixture.otherAttendanceFilename}`,
     "-v", `generated_file_id=${fixture.generatedFileId}`,
     "-v", `correction_id=${fixture.correctionId}`,
   ];

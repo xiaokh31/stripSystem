@@ -2,6 +2,7 @@ import {
   expect,
   type APIRequestContext,
   type BrowserContext,
+  type Locator,
   type Page,
 } from "@playwright/test";
 
@@ -224,4 +225,11 @@ interface UserResponse {
   isActive: boolean;
   name: string | null;
   roles: Array<{ code: string }>;
+}
+
+/** Remaining-pallets tile on the dashboard, not the sidebar or panel links. */
+export function dashboardRemainingTile(page: Page): Locator {
+  return page.locator(
+    '[data-drilldown-code="INVENTORY_REMAINING"][href^="/inventory?"][href*="scope=REMAINING"]',
+  );
 }

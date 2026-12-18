@@ -1,5 +1,4 @@
-import { spawnSync } from "node:child_process";
-import { mkdir, unlink, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import {
   chromium,
@@ -7,18 +6,26 @@ import {
   test,
   type APIRequestContext,
   type BrowserContext,
+  type Locator,
   type Page,
   type Worker,
 } from "@playwright/test";
 import {
   authHeaders,
   configureBrowserActor,
+  dashboardRemainingTile,
   E2E_BASE_URL,
   ensureTestUser,
   loginThroughApi,
   loginWithCredentials,
   type E2ETestUser,
 } from "./helpers";
+import {
+  cleanupContainerFixtures,
+  cleanupTestActors,
+  expectStoredFileMissing,
+  generatedFileStoragePath,
+} from "./fixtures/db-fixture";
 
 const OUTPUT_DIR = "test-results/web-ops-03";
 const viewportMatrix = [
@@ -37,14 +44,12 @@ interface InventoryFixture {
   containerNo: string;
   destinationCode: string;
   destinationId: string;
-  storagePaths: string[];
+  labelStoragePath: string;
 }
 
 interface PermissionActors {
   noInventory: E2ETestUser;
-  noInventoryRoleId: string;
   readOnly: E2ETestUser;
-  readOnlyRoleId: string;
 }
 
 test("dedicated inventory workspace performs audited destination depletion and refreshes open views", async ({
@@ -139,10 +144,8 @@ test("dedicated inventory workspace performs audited destination depletion and r
     const containerPage = await page.context().newPage();
     await dashboardPage.goto("/");
     await containerPage.goto(`/containers/${fixture.containerId}`);
-    const dashboardRemaining = dashboardInventoryMetric(
-      dashboardPage,
-      "Remaining pallets",
-    );
+    const dashboardRemaining = dashboardRemainingTile(dashboardPage);
+    await expect(dashboardRemaining).toContainText("Remaining pallets");
     const dashboardRemainingBefore = await metricNumber(dashboardRemaining);
     const containerInventory = sectionForHeading(
       containerPage,
@@ -286,25 +289,17 @@ test("dedicated inventory workspace performs audited destination depletion and r
     );
     expect(forbidden.status()).toBe(403);
 
-    await cleanupFixture(fixture, actors);
+    await cleanupFixture(suffix);
     cleaned = true;
     const removed = await request.get(
       `/api/containers/${fixture.containerId}/summary`,
       { headers: authHeaders(adminToken) },
     );
     expect(removed.status()).toBe(404);
-    for (const storagePath of fixture.storagePaths) {
-      await expectFileMissing(storagePath);
-    }
+    await expectStoredFileMissing(fixture.labelStoragePath);
     expect(errors, "Inventory workspace console/page errors").toEqual([]);
   } finally {
-    if (!cleaned) {
-      if (fixture && actors) {
-        await cleanupFixture(fixture, actors);
-      } else {
-        await cleanupPartialFixture(suffix);
-      }
-    }
+    if (!cleaned) await cleanupFixture(suffix);
   }
 });
 
@@ -348,17 +343,21 @@ async function createInventoryFixture(
   );
   expect(labelsResponse.status()).toBe(201);
   const labels = (await labelsResponse.json()) as {
-    generatedFile: { storagePath: string };
+    generatedFile: { fileSha256: string; filename: string; id: string };
     pallets: Array<{ palletId: string }>;
   };
   expect(labels.pallets).toHaveLength(3);
+  const generatedFile = labels.generatedFile;
+  expect(generatedFile).not.toHaveProperty("storagePath");
+  expect(generatedFile.filename).toMatch(/\.pdf$/);
+  expect(generatedFile.fileSha256).toMatch(/^[a-f0-9]{64}$/);
   expect(labels.pallets.every((pallet) => pallet.palletId.includes(containerNo))).toBe(true);
   return {
     containerId: body.container.id,
     containerNo,
     destinationCode,
     destinationId: body.container.destinations[0]!.id,
-    storagePaths: [labels.generatedFile.storagePath],
+    labelStoragePath: generatedFileStoragePath(generatedFile.id),
   };
 }
 
@@ -369,13 +368,13 @@ async function createPermissionActors(
 ): Promise<PermissionActors> {
   const readOnlyRoleCode = `E2E_WEB_OPS_03_READ_${suffix}`;
   const noInventoryRoleCode = `E2E_WEB_OPS_03_NONE_${suffix}`;
-  const readOnlyRoleId = await createRole(
+  await createRole(
     request,
     adminToken,
     readOnlyRoleCode,
     ["containers.read", "inventory.read", "reports.read"],
   );
-  const noInventoryRoleId = await createRole(
+  await createRole(
     request,
     adminToken,
     noInventoryRoleCode,
@@ -395,9 +394,7 @@ async function createPermissionActors(
   });
   return {
     noInventory,
-    noInventoryRoleId,
     readOnly,
-    readOnlyRoleId,
   };
 }
 
@@ -439,13 +436,7 @@ async function inventorySummary(
   };
 }
 
-function dashboardInventoryMetric(page: Page, label: string) {
-  return sectionForHeading(page, "Pallet pressure")
-    .locator('a[href="/inventory"]')
-    .filter({ hasText: label });
-}
-
-async function metricNumber(locator: ReturnType<typeof dashboardInventoryMetric>) {
+async function metricNumber(locator: Locator) {
   const text = await locator.textContent();
   const match = text?.match(/\d[\d,]*/);
   if (!match) throw new Error(`Inventory metric number was not found in ${text}`);
@@ -647,209 +638,18 @@ async function captureBrowserViewport(page: Page, screenshotPath: string) {
   }
 }
 
-async function cleanupFixture(
-  fixture: InventoryFixture,
-  actors: PermissionActors,
-): Promise<void> {
-  const sql = String.raw`
-BEGIN;
-DELETE FROM correction_feedback
- WHERE container_id = :'container_id'
-    OR container_destination_id IN (
-      SELECT id FROM container_destinations WHERE container_id = :'container_id'
-    )
-    OR pallet_id IN (
-      SELECT p.id FROM pallets p
-      JOIN container_destinations d ON d.id = p.container_destination_id
-      WHERE d.container_id = :'container_id'
-    );
-DELETE FROM pallet_events
- WHERE pallet_id IN (
-      SELECT p.id FROM pallets p
-      JOIN container_destinations d ON d.id = p.container_destination_id
-      WHERE d.container_id = :'container_id'
-    )
-    OR inventory_adjustment_id IN (
-      SELECT id FROM inventory_adjustments WHERE container_id = :'container_id'
-    );
-DELETE FROM inventory_adjustments WHERE container_id = :'container_id';
-DELETE FROM generated_files WHERE container_id = :'container_id';
-DELETE FROM pallets WHERE container_destination_id IN (
-  SELECT id FROM container_destinations WHERE container_id = :'container_id'
-);
-DELETE FROM container_lines WHERE container_id = :'container_id';
-DELETE FROM container_destinations WHERE container_id = :'container_id';
-DELETE FROM containers WHERE id = :'container_id';
-DELETE FROM users WHERE id IN (:'read_user_id', :'no_user_id');
-DELETE FROM roles WHERE id IN (:'read_role_id', :'no_role_id');
-COMMIT;
-`;
-  const result = spawnSync(
-    "psql",
-    [
-      "-h",
-      requiredEnv("POSTGRES_HOST"),
-      "-U",
-      requiredEnv("POSTGRES_USER"),
-      "-d",
-      requiredEnv("POSTGRES_DB"),
-      "-v",
-      "ON_ERROR_STOP=1",
-      "-v",
-      `container_id=${fixture.containerId}`,
-      "-v",
-      `read_user_id=${actors.readOnly.id}`,
-      "-v",
-      `no_user_id=${actors.noInventory.id}`,
-      "-v",
-      `read_role_id=${actors.readOnlyRoleId}`,
-      "-v",
-      `no_role_id=${actors.noInventoryRoleId}`,
+async function cleanupFixture(suffix: string): Promise<void> {
+  await cleanupContainerFixtures({ containerNos: [`WEBOPS03-${suffix}`] });
+  cleanupTestActors({
+    emails: [
+      `e2e-web-ops-03-read-${suffix}@bestarcca.com`,
+      `e2e-web-ops-03-none-${suffix}@bestarcca.com`,
     ],
-    {
-      encoding: "utf8",
-      env: { ...process.env, PGPASSWORD: requiredEnv("POSTGRES_PASSWORD") },
-      input: sql,
-    },
-  );
-  expect(result.status, result.stderr).toBe(0);
-  for (const storagePath of fixture.storagePaths) {
-    try {
-      await unlink(storagePath);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-    }
-  }
-}
-
-async function cleanupPartialFixture(suffix: string): Promise<void> {
-  const containerNo = `WEBOPS03-${suffix}`;
-  const readEmail = `e2e-web-ops-03-read-${suffix}@bestarcca.com`;
-  const noEmail = `e2e-web-ops-03-none-${suffix}@bestarcca.com`;
-  const readRoleCode = `E2E_WEB_OPS_03_READ_${suffix}`;
-  const noRoleCode = `E2E_WEB_OPS_03_NONE_${suffix}`;
-  const connectionArgs = [
-    "-h",
-    requiredEnv("POSTGRES_HOST"),
-    "-U",
-    requiredEnv("POSTGRES_USER"),
-    "-d",
-    requiredEnv("POSTGRES_DB"),
-    "-v",
-    "ON_ERROR_STOP=1",
-    "-v",
-    `container_no=${containerNo}`,
-    "-v",
-    `read_email=${readEmail}`,
-    "-v",
-    `no_email=${noEmail}`,
-    "-v",
-    `read_role_code=${readRoleCode}`,
-    "-v",
-    `no_role_code=${noRoleCode}`,
-  ];
-  const spawnOptions = {
-    encoding: "utf8" as const,
-    env: { ...process.env, PGPASSWORD: requiredEnv("POSTGRES_PASSWORD") },
-  };
-  const storageResult = spawnSync("psql", [...connectionArgs, "-At"], {
-    ...spawnOptions,
-    input: String.raw`
-SELECT generated_files.storage_path
-FROM generated_files
-JOIN containers ON containers.id = generated_files.container_id
-WHERE containers.container_no = :'container_no'
-  AND generated_files.storage_path IS NOT NULL;
-`,
+    roleCodes: [
+      `E2E_WEB_OPS_03_READ_${suffix}`,
+      `E2E_WEB_OPS_03_NONE_${suffix}`,
+    ],
   });
-  expect(storageResult.status, storageResult.stderr).toBe(0);
-  const storagePaths = storageResult.stdout
-    .split("\n")
-    .map((value) => value.trim())
-    .filter(Boolean);
-  const cleanupResult = spawnSync("psql", connectionArgs, {
-    ...spawnOptions,
-    input: String.raw`
-BEGIN;
-DELETE FROM correction_feedback
- WHERE container_id IN (SELECT id FROM containers WHERE container_no = :'container_no')
-    OR container_destination_id IN (
-      SELECT destinations.id
-      FROM container_destinations destinations
-      JOIN containers ON containers.id = destinations.container_id
-      WHERE containers.container_no = :'container_no'
-    )
-    OR pallet_id IN (
-      SELECT pallets.id
-      FROM pallets
-      JOIN container_destinations destinations
-        ON destinations.id = pallets.container_destination_id
-      JOIN containers ON containers.id = destinations.container_id
-      WHERE containers.container_no = :'container_no'
-    );
-DELETE FROM pallet_events
- WHERE pallet_id IN (
-      SELECT pallets.id
-      FROM pallets
-      JOIN container_destinations destinations
-        ON destinations.id = pallets.container_destination_id
-      JOIN containers ON containers.id = destinations.container_id
-      WHERE containers.container_no = :'container_no'
-    )
-    OR inventory_adjustment_id IN (
-      SELECT adjustments.id
-      FROM inventory_adjustments adjustments
-      JOIN containers ON containers.id = adjustments.container_id
-      WHERE containers.container_no = :'container_no'
-    );
-DELETE FROM inventory_adjustments
- WHERE container_id IN (SELECT id FROM containers WHERE container_no = :'container_no');
-DELETE FROM generated_files
- WHERE container_id IN (SELECT id FROM containers WHERE container_no = :'container_no');
-DELETE FROM pallets
- WHERE container_destination_id IN (
-   SELECT destinations.id
-   FROM container_destinations destinations
-   JOIN containers ON containers.id = destinations.container_id
-   WHERE containers.container_no = :'container_no'
- );
-DELETE FROM container_lines
- WHERE container_id IN (SELECT id FROM containers WHERE container_no = :'container_no');
-DELETE FROM container_destinations
- WHERE container_id IN (SELECT id FROM containers WHERE container_no = :'container_no');
-DELETE FROM containers WHERE container_no = :'container_no';
-DELETE FROM users WHERE email IN (:'read_email', :'no_email');
-DELETE FROM roles WHERE code IN (:'read_role_code', :'no_role_code');
-COMMIT;
-`,
-  });
-  expect(cleanupResult.status, cleanupResult.stderr).toBe(0);
-  for (const storagePath of storagePaths) {
-    try {
-      await unlink(storagePath);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-    }
-  }
-}
-
-async function expectFileMissing(storagePath: string): Promise<void> {
-  await expect(
-    (async () => {
-      try {
-        await import("node:fs/promises").then(({ stat }) => stat(storagePath));
-        return false;
-      } catch (error) {
-        return (error as NodeJS.ErrnoException).code === "ENOENT";
-      }
-    })(),
-  ).resolves.toBe(true);
-}
-
-function requiredEnv(name: string): string {
-  const value = process.env[name]?.trim();
-  if (!value) throw new Error(`${name} is required for WEB-OPS-03 cleanup.`);
-  return value;
 }
 
 function uniqueSuffix(projectName: string): string {

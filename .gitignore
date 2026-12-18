@@ -86,6 +86,7 @@ docs/reports/*
 !docs/reports/web-ops-10-container-fba-search-verification.md
 !docs/reports/web-ops-11-collapsible-sidebar-verification.md
 !docs/reports/web-ops-12-back-navigation-verification.md
+!docs/reports/web-e2e-01-stale-spec-repair-verification.md
 !docs/reports/native-auth-01-revocable-session-verification.md
 !docs/reports/parser-profile-01-foundation-verification.md
 !docs/reports/parser-profile-02-worker-engine-verification.md

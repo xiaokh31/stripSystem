@@ -1,3 +1,4 @@
+// Run through scripts/verify-unload-report-02.sh, which owns the temporary admin and the cleanup.
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -14,6 +15,7 @@ import {
   createDerivedRealWorkbook,
   uniquePolicyContainerNo,
 } from "./real-workbook-fixture";
+import { importStoragePath } from "./fixtures/db-fixture";
 
 const execFileAsync = promisify(execFile);
 
@@ -120,15 +122,18 @@ test("real API download preserves Palletizing Standards rich text and report aud
   const uploaded = (await upload.json()) as {
     fileSha256: string;
     id: string;
-    storedPath: string;
+    originalFilename: string;
   };
   expect(uploaded.fileSha256).toBe(sha256Buffer(workbookBuffer));
-  expect(uploaded.storedPath).toContain("/storage/original_files/");
+  expect(uploaded).not.toHaveProperty("storedPath");
+  expect(uploaded.originalFilename).toBe(path.basename(workbookPath));
   await writeFile(
     path.join(artifactDir, "import-file-id.txt"),
     `${uploaded.id}\n`,
     "utf8",
   );
+  const storedPath = importStoragePath(uploaded.id);
+  expect(storedPath).toContain("/storage/original_files/");
   await writeFile(
     path.join(artifactDir, "uploaded-file-sha256.txt"),
     `${uploaded.fileSha256}\n`,
@@ -136,7 +141,7 @@ test("real API download preserves Palletizing Standards rich text and report aud
   );
   await writeFile(
     path.join(artifactDir, "original-storage-path.txt"),
-    `${uploaded.storedPath}\n`,
+    `${storedPath}\n`,
     "utf8",
   );
 

@@ -54,6 +54,9 @@
 - 2026-12-10 补充决定：每个 POD revision 同时输出 PDF（正式打印件）和可编辑 Excel，Excel 由 Git 跟踪的脱敏版式
   工作簿生成，修改不回写系统（`AMZ-POD-02`、`05`、`06`）；模板中的 Warehouse List 通过有审计的
   上传→预览→确认功能一次性导入，不做 seed（`AMZ-POD-04`）。
+- 2026-12-17 `WEB-E2E-01` 已 DONE：11 个过时 spec 全是测试问题，修复后按规定方式各连续通过两次，运行前后业务数据不变；`import_files` 插入只剩共用 fixture 一处；
+  另修复 `render-unload-report-02-visual.sh`（16 个目的仓应为 1 页）和 `verify-unload-report-02.sh`（临时账号邮箱大小写导致残留）。
+  报告 `docs/reports/web-e2e-01-stale-spec-repair-verification.md`。下一个开发 Task：`WEB-E2E-02`。
 - 2026-12-11 `WEB-OPS-12` 已 DONE：导入详情（含加载失败）、上传页、模板详情/审核、柜详情、POD 详情/新建/编辑统一使用
   "← 返回 xxx"链接；导入、柜、POD 列表的筛选、排序和页码经 `returnTo` 恢复，只接受固定上一级路径，其他值退回默认列表。
   不用浏览器后退，只改 Web。报告 `docs/reports/web-ops-12-back-navigation-verification.md`。没有后续开发 Task。

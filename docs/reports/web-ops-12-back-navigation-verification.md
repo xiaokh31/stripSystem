@@ -77,6 +77,9 @@ POD 编辑页的"取消"和保存后的跳转按要求保持不变，因此这�
 | `file-upload-unicode` | 不清理上传，本地库已有同一文件，返回 409 | 导入部分通过；之后停在考勤页同名文件的断言 |
 | `web-ops-exit-gate` | 仪表盘选择器过时；清理时读取 API 已不返回的 `storagePath` | 业务断言全部通过，只在最后清理时失败 |
 
+- 2026-12-17 更正：以上 4 个及同类 7 个已由 `WEB-E2E-01` 修复，见 `docs/reports/web-e2e-01-stale-spec-repair-verification.md`。
+  `file-upload-unicode` 的原因不是"不清理上传"，而是绕过了负责清理的 `scripts/run-file-upload-01-e2e.sh` 直接运行。
+
 修改的既有断言：
 
 - `web-ops-container-index`、`web-ops-exit-gate`：从有筛选的柜列表快速打开详情，URL 现在带 `returnTo`。

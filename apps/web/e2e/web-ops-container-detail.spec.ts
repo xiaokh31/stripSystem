@@ -17,6 +17,11 @@ import {
   loginThroughApi,
   loginWithCredentials,
 } from "./helpers";
+import {
+  cleanupContainerFixtures,
+  cleanupTestActors,
+  runSql,
+} from "./fixtures/db-fixture";
 
 const OUTPUT_DIR = "test-results/web-ops-02";
 const completedAt = "2026-07-14T18:30:00.000Z";
@@ -41,12 +46,43 @@ const sectionHeadings = {
   },
   "zh-CN": {
     destination: "目的仓",
-    files: "报告和面单",
+    files: "当前报告和面单",
     inventory: "目的仓库存",
     status: "柜子状态更新",
     wage: "拆柜工资信息",
   },
 } as const;
+
+// Set before anything is created, so a partial setup is cleaned up as well.
+let fixtureSuffix: string | null = null;
+
+test.afterEach(async () => {
+  if (!fixtureSuffix) return;
+  const suffix = fixtureSuffix;
+  fixtureSuffix = null;
+  await cleanupContainerFixtures({ containerNos: [containerNoFor(suffix)] });
+  cleanupTestActors({
+    emails: [inventoryReadEmail(suffix), noInventoryEmail(suffix)],
+    roleCodes: [inventoryReadRoleCode(suffix), noInventoryRoleCode(suffix)],
+  });
+  const residue = runSql(
+    `DELETE FROM unloading_workers WHERE worker_code = :'worker_code';
+SELECT
+  (SELECT COUNT(*) FROM containers WHERE container_no = :'container_no') +
+  (SELECT COUNT(*) FROM unloading_workers WHERE worker_code = :'worker_code') +
+  (SELECT COUNT(*) FROM users WHERE email IN (:'read_email', :'none_email')) +
+  (SELECT COUNT(*) FROM roles WHERE code IN (:'read_role', :'none_role'));`,
+    {
+      container_no: containerNoFor(suffix),
+      none_email: noInventoryEmail(suffix),
+      none_role: noInventoryRoleCode(suffix),
+      read_email: inventoryReadEmail(suffix),
+      read_role: inventoryReadRoleCode(suffix),
+      worker_code: workerCodeFor(suffix),
+    },
+  );
+  expect(residue.trim(), "WEB-OPS-02 fixture residue").toBe("0");
+});
 
 test("container detail is destination-first for adjustable, read-only, and pruned inventory roles", async ({
   page,
@@ -65,16 +101,14 @@ test("container detail is destination-first for adjustable, read-only, and prune
   page.on("pageerror", (error) => browserErrors.push(error.message));
 
   const adminToken = await loginThroughApi(page, request);
+  const suffix = uniqueSuffix(testInfo.project.name);
+  fixtureSuffix = suffix;
   const fixture = await createCompletedContainerFixture(
     request,
     adminToken,
-    testInfo.project.name,
+    suffix,
   );
-  const actors = await createPermissionActors(
-    request,
-    adminToken,
-    testInfo.project.name,
-  );
+  const actors = await createPermissionActors(request, adminToken, suffix);
   const route = `/containers/${fixture.containerId}`;
 
   await setPresentation(page.context(), "en", "light");
@@ -269,13 +303,12 @@ function sectionForHeading(page: Page, name: string) {
 async function createCompletedContainerFixture(
   request: APIRequestContext,
   token: string,
-  projectName: string,
+  suffix: string,
 ): Promise<{ containerId: string; workerName: string }> {
-  const suffix = uniqueSuffix(projectName);
   const containerResponse = await request.post("/api/containers/manual", {
     data: {
       company: "Bestar WEB-OPS-02 E2E",
-      containerNo: `WEBOPS02-${suffix}-LONG-CONTAINER-REFERENCE`,
+      containerNo: containerNoFor(suffix),
       correctionNote: "WEB-OPS-02 isolated browser fixture",
       destinations: [
         {
@@ -303,7 +336,7 @@ async function createCompletedContainerFixture(
     data: {
       displayName: workerName,
       note: "WEB-OPS-02 isolated worker",
-      workerCode: `WOPS02-${suffix}`,
+      workerCode: workerCodeFor(suffix),
     },
     headers: authHeaders(token),
   });
@@ -355,14 +388,11 @@ async function createCompletedContainerFixture(
 async function createPermissionActors(
   request: APIRequestContext,
   adminToken: string,
-  projectName: string,
+  suffix: string,
 ) {
-  const suffix = uniqueSuffix(projectName);
-  const inventoryReadRoleCode = `E2E_WEB_OPS_02_READ_${suffix}`;
-  const noInventoryRoleCode = `E2E_WEB_OPS_02_NO_INV_${suffix}`;
   const roleResponse = await request.post("/api/roles", {
     data: {
-      code: inventoryReadRoleCode,
+      code: inventoryReadRoleCode(suffix),
       description: "WEB-OPS-02 container and inventory read-only browser role",
       displayName: `WEB-OPS-02 Inventory Read ${suffix}`,
     },
@@ -387,7 +417,7 @@ async function createPermissionActors(
   expect(permissionResponse.status()).toBe(200);
   const noInventoryRoleResponse = await request.post("/api/roles", {
     data: {
-      code: noInventoryRoleCode,
+      code: noInventoryRoleCode(suffix),
       description: "WEB-OPS-02 container read without inventory browser role",
       displayName: `WEB-OPS-02 No Inventory ${suffix}`,
     },
@@ -410,16 +440,16 @@ async function createPermissionActors(
   );
   expect(noInventoryPermissionResponse.status()).toBe(200);
   const inventoryReadOnly = await ensureTestUser(request, adminToken, {
-    email: `e2e-web-ops-02-read-${suffix}@bestarcca.com`,
+    email: inventoryReadEmail(suffix),
     name: `WEB-OPS-02 Inventory Read ${suffix}`,
     password: "Bestar-E2E-WEB-OPS-02-Read-123!",
-    roleCodes: [inventoryReadRoleCode],
+    roleCodes: [inventoryReadRoleCode(suffix)],
   });
   const noInventory = await ensureTestUser(request, adminToken, {
-    email: `e2e-web-ops-02-no-inventory-${suffix}@bestarcca.com`,
+    email: noInventoryEmail(suffix),
     name: `WEB-OPS-02 No Inventory ${suffix}`,
     password: "Bestar-E2E-WEB-OPS-02-No-Inventory-123!",
-    roleCodes: [noInventoryRoleCode],
+    roleCodes: [noInventoryRoleCode(suffix)],
   });
   return { inventoryReadOnly, noInventory };
 }
@@ -534,6 +564,30 @@ async function captureBrowserViewport(page: Page, screenshotPath: string) {
   } finally {
     await session.detach();
   }
+}
+
+function containerNoFor(suffix: string): string {
+  return `WEBOPS02-${suffix}-LONG-CONTAINER-REFERENCE`;
+}
+
+function workerCodeFor(suffix: string): string {
+  return `WOPS02-${suffix}`;
+}
+
+function inventoryReadEmail(suffix: string): string {
+  return `e2e-web-ops-02-read-${suffix}@bestarcca.com`;
+}
+
+function noInventoryEmail(suffix: string): string {
+  return `e2e-web-ops-02-no-inventory-${suffix}@bestarcca.com`;
+}
+
+function inventoryReadRoleCode(suffix: string): string {
+  return `E2E_WEB_OPS_02_READ_${suffix}`;
+}
+
+function noInventoryRoleCode(suffix: string): string {
+  return `E2E_WEB_OPS_02_NO_INV_${suffix}`;
 }
 
 function uniqueSuffix(projectName: string): string {

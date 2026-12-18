@@ -1,7 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
 import {
   chromium,
   expect,
@@ -11,6 +10,12 @@ import {
   type Worker,
 } from "@playwright/test";
 import { authHeaders, configureBrowserActor, E2E_BASE_URL, loginThroughApi } from "./helpers";
+import {
+  insertImportFilesSql,
+  runSql,
+  sqlJson as json,
+  sqlText as sql,
+} from "./fixtures/db-fixture";
 
 const OUTPUT_DIR = "test-results/parser-profile-06";
 
@@ -529,49 +534,55 @@ function seedReviewFixture(actorId: string): ReviewFixture {
       },
     ];
     return `
-INSERT INTO import_files (
-  id, original_filename, stored_path, file_sha256, mime_type, file_size_bytes,
-  format, import_status, parse_status, parser_version, warning_count,
-  error_count, raw_metadata, imported_by_id, created_at, updated_at
-) VALUES (
-  ${sql(item.id)}, ${sql(`pp06-${item.decision}.xlsx`)},
-  ${sql(`/workspace/storage/private-${item.decision}.xlsx`)}, ${sql(item.sha)},
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 1024,
-  'UNLOADING_PLAN_CN', 'UPLOADED', 'REVIEW_REQUIRED',
-  'parser-profile-engine-v1', 1, 0, ${json({
-    parseSelection: {
-      contractVersion: "parser-selection-v1",
-      source: "PROFILE_REVIEW",
-      reasonCode: "PARSER_PROFILE_REVIEW_REQUIRED",
-      outcome: "REVIEW_REQUIRED",
-      candidateCount: 1,
-      durationMs: 118,
-      autoCommitted: false,
-      profile: {
-        id: profileVersionId,
-        familyId,
-        stableName: `pp06-web-${suffix}`,
-        customerLabel: "PARSER-PROFILE-06 browser fixture",
-        version: 1,
-        lifecycle: "ACTIVE",
-        trustState: "REVIEW_REQUIRED",
-      },
-      fingerprintHash: `fingerprint-${suffix}`,
-      matchReasons: [
-        {
-          code: "FINGERPRINT_ANCHOR_MATCHED",
-          matched: true,
-          params: { cell: "A6" },
+${insertImportFilesSql([
+  {
+    id: item.id,
+    originalFilename: `pp06-${item.decision}.xlsx`,
+    storedPath: `/workspace/storage/private-${item.decision}.xlsx`,
+    fileSha256: item.sha,
+    mimeType:
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    fileSizeBytes: 1024,
+    format: "UNLOADING_PLAN_CN",
+    parseStatus: "REVIEW_REQUIRED",
+    parserVersion: "parser-profile-engine-v1",
+    warningCount: 1,
+    importedById: actorId,
+    rawMetadata: {
+      parseSelection: {
+        contractVersion: "parser-selection-v1",
+        source: "PROFILE_REVIEW",
+        reasonCode: "PARSER_PROFILE_REVIEW_REQUIRED",
+        outcome: "REVIEW_REQUIRED",
+        candidateCount: 1,
+        durationMs: 118,
+        autoCommitted: false,
+        profile: {
+          id: profileVersionId,
+          familyId,
+          stableName: `pp06-web-${suffix}`,
+          customerLabel: "PARSER-PROFILE-06 browser fixture",
+          version: 1,
+          lifecycle: "ACTIVE",
+          trustState: "REVIEW_REQUIRED",
         },
-      ],
-      matcherVersion: "workbook-fingerprint-v1",
-      mappingVersion: "parser-profile-mapping-v1",
-      workerVersion: "parser-profile-engine-v1",
-      parserVersion: "parser-profile-engine-v1",
-      blockingWarningCodes: [],
+        fingerprintHash: `fingerprint-${suffix}`,
+        matchReasons: [
+          {
+            code: "FINGERPRINT_ANCHOR_MATCHED",
+            matched: true,
+            params: { cell: "A6" },
+          },
+        ],
+        matcherVersion: "workbook-fingerprint-v1",
+        mappingVersion: "parser-profile-mapping-v1",
+        workerVersion: "parser-profile-engine-v1",
+        parserVersion: "parser-profile-engine-v1",
+        blockingWarningCodes: [],
+      },
     },
-  })}, ${sql(actorId)}, NOW(), NOW()
-);
+  },
+])}
 INSERT INTO parser_profile_reviews (
   id, import_file_id, profile_version_id, source_file_sha256, status, revision,
   fingerprint_hash, matcher_version, mapping_version, worker_version,
@@ -661,40 +672,4 @@ DELETE FROM parser_profile_versions WHERE id = ${sql(profileVersionId)};
 DELETE FROM parser_profile_families WHERE id = ${sql(familyId)};
 COMMIT;
 `);
-}
-
-function runSql(input: string) {
-  const result = spawnSync(
-    "psql",
-    [
-      "-h",
-      requiredEnv("POSTGRES_HOST"),
-      "-U",
-      requiredEnv("POSTGRES_USER"),
-      "-d",
-      requiredEnv("POSTGRES_DB"),
-      "-v",
-      "ON_ERROR_STOP=1",
-    ],
-    {
-      encoding: "utf8",
-      env: { ...process.env, PGPASSWORD: requiredEnv("POSTGRES_PASSWORD") },
-      input,
-    },
-  );
-  expect(result.status, result.stderr).toBe(0);
-}
-
-function requiredEnv(name: string): string {
-  const value = process.env[name]?.trim();
-  if (!value) throw new Error(`${name} is required for parser review E2E.`);
-  return value;
-}
-
-function sql(value: string): string {
-  return `'${value.replaceAll("'", "''")}'`;
-}
-
-function json(value: unknown): string {
-  return `${sql(JSON.stringify(value))}::jsonb`;
 }

@@ -1,6 +1,10 @@
 import { spawnSync } from "node:child_process";
 import { expect } from "@playwright/test";
 import { operationalMonthValue } from "../../src/lib/date-time";
+import {
+  insertAttendanceImportsSql,
+  insertImportFilesSql,
+} from "./db-fixture";
 
 export interface DashboardExitGateFixture {
   asyncFailedId: string;
@@ -90,26 +94,41 @@ export function createDashboardExitGateFixture(
   runDashboardExitGateSql(
     String.raw`
 BEGIN;
-INSERT INTO import_files
-  (id, original_filename, stored_path, file_sha256, format, import_status,
-   parse_status, deleted_at, created_at, updated_at)
-VALUES
-  (:'import_awaiting_id', :'prefix' || '-awaiting.xlsx',
-   'e2e/dashboard-08/' || :'prefix' || '/awaiting.xlsx',
-   :'prefix' || '-sha-import-awaiting', 'UNKNOWN', 'UPLOADED', 'NOT_PARSED',
-   NULL, NOW() + INTERVAL '12 minutes', NOW() + INTERVAL '12 minutes'),
-  (:'import_error_id', :'prefix' || '-error.xlsx',
-   'e2e/dashboard-08/' || :'prefix' || '/error.xlsx',
-   :'prefix' || '-sha-import-error', 'UNKNOWN', 'UPLOADED', 'ERROR',
-   NULL, NOW() + INTERVAL '11 minutes', NOW() + INTERVAL '11 minutes'),
-  (:'import_parsed_id', :'prefix' || '-parsed.xlsx',
-   'e2e/dashboard-08/' || :'prefix' || '/parsed.xlsx',
-   :'prefix' || '-sha-import-parsed', 'UNKNOWN', 'UPLOADED', 'PARSED',
-   NULL, NOW() + INTERVAL '10 minutes', NOW() + INTERVAL '10 minutes'),
-  (:'import_deleted_id', :'prefix' || '-deleted.xlsx',
-   'e2e/dashboard-08/' || :'prefix' || '/deleted.xlsx',
-   :'prefix' || '-sha-import-deleted', 'UNKNOWN', 'UPLOADED', 'NOT_PARSED',
-   NOW(), NOW() + INTERVAL '9 minutes', NOW() + INTERVAL '9 minutes');
+${insertImportFilesSql([
+  {
+    id: fixture.importAwaitingId,
+    originalFilename: `${prefix}-awaiting.xlsx`,
+    storedPath: `e2e/dashboard-08/${prefix}/awaiting.xlsx`,
+    fileSha256: `${prefix}-sha-import-awaiting`,
+    parseStatus: "NOT_PARSED",
+    createdOffsetMinutes: 12,
+  },
+  {
+    id: fixture.importErrorId,
+    originalFilename: `${prefix}-error.xlsx`,
+    storedPath: `e2e/dashboard-08/${prefix}/error.xlsx`,
+    fileSha256: `${prefix}-sha-import-error`,
+    parseStatus: "ERROR",
+    createdOffsetMinutes: 11,
+  },
+  {
+    id: fixture.importParsedId,
+    originalFilename: `${prefix}-parsed.xlsx`,
+    storedPath: `e2e/dashboard-08/${prefix}/parsed.xlsx`,
+    fileSha256: `${prefix}-sha-import-parsed`,
+    parseStatus: "PARSED",
+    createdOffsetMinutes: 10,
+  },
+  {
+    id: fixture.importDeletedId,
+    originalFilename: `${prefix}-deleted.xlsx`,
+    storedPath: `e2e/dashboard-08/${prefix}/deleted.xlsx`,
+    fileSha256: `${prefix}-sha-import-deleted`,
+    parseStatus: "NOT_PARSED",
+    deleted: true,
+    createdOffsetMinutes: 9,
+  },
+])}
 
 INSERT INTO containers
   (id, import_file_id, container_no, source_format, status, created_at, updated_at)
@@ -193,6 +212,8 @@ VALUES
   (:'zero_line_id', :'parsed_container_id', 2, :'inventory_destination_code', 10, 0, '{}'::jsonb, NOW(), NOW()),
   (:'normal_line_id', :'labels_container_id', 1, :'prefix' || '-NORMAL', 10, 1, '{}'::jsonb, NOW(), NOW());
 
+-- Container detail lists only the current report and label (UNLOAD-REPORT-04),
+-- so the selectable recent file is the current label.
 INSERT INTO generated_files
   (id, container_id, file_type, storage_path, file_sha256, status, created_at, updated_at)
 VALUES
@@ -202,14 +223,11 @@ VALUES
   (:'prefix' || '-labels-report', :'labels_container_id', 'EXCEL_REPORT',
    'e2e/dashboard-08/' || :'prefix' || '/labels-report.xlsx',
    :'prefix' || '-sha-labels-report', 'GENERATED', NOW(), NOW()),
-  (:'prefix' || '-labels-current', :'labels_container_id', 'PALLET_LABEL_PDF',
-   'e2e/dashboard-08/' || :'prefix' || '/labels.pdf',
-   :'prefix' || '-sha-labels', 'GENERATED', NOW(), NOW()),
   (:'failed_generated_file_id', :'parsed_container_id', 'TASK_REPORT_HTML',
    'e2e/dashboard-08/' || :'prefix' || '/failed.html',
    :'prefix' || '-sha-failed', 'FAILED', NOW(), NOW()),
-  (:'generated_file_id', :'labels_container_id', 'TASK_REPORT_HTML',
-   'e2e/dashboard-08/' || :'prefix' || '/recent.html',
+  (:'generated_file_id', :'labels_container_id', 'PALLET_LABEL_PDF',
+   'e2e/dashboard-08/' || :'prefix' || '/labels.pdf',
    :'prefix' || '-sha-recent', 'GENERATED',
    NOW() + INTERVAL '13 minutes', NOW() + INTERVAL '13 minutes');
 
@@ -260,22 +278,30 @@ VALUES
    'IMPORT_FILE', :'import_parsed_id', :'prefix' || '-async-succeeded-key',
    :'import_parsed_id', 1, 3, NOW(), NOW(), NOW());
 
-INSERT INTO attendance_imports
-  (id, original_filename, stored_path, file_sha256, import_status, parse_status,
-   deleted_at, created_at, updated_at)
-VALUES
-  (:'attendance_need_parse_id', :'attendance_need_parse_filename',
-   'e2e/dashboard-08/' || :'prefix' || '/attendance-need-parse.xls',
-   :'prefix' || '-sha-attendance-need-parse', 'UPLOADED', 'NOT_PARSED',
-   NULL, NOW(), NOW()),
-  (:'attendance_error_id', :'attendance_error_filename',
-   'e2e/dashboard-08/' || :'prefix' || '/attendance-error.xls',
-   :'prefix' || '-sha-attendance-error', 'UPLOADED', 'ERROR',
-   NULL, NOW(), NOW()),
-  (:'prefix' || '-attendance-deleted', :'attendance_deleted_filename',
-   'e2e/dashboard-08/' || :'prefix' || '/attendance-deleted.xls',
-   :'prefix' || '-sha-attendance-deleted', 'UPLOADED', 'NOT_PARSED',
-   NOW(), NOW(), NOW());
+${insertAttendanceImportsSql([
+  {
+    id: fixture.attendanceNeedParseId,
+    originalFilename: fixture.attendanceNeedParseFilename,
+    storedPath: `e2e/dashboard-08/${prefix}/attendance-need-parse.xls`,
+    fileSha256: `${prefix}-sha-attendance-need-parse`,
+    parseStatus: "NOT_PARSED",
+  },
+  {
+    id: fixture.attendanceErrorId,
+    originalFilename: fixture.attendanceErrorFilename,
+    storedPath: `e2e/dashboard-08/${prefix}/attendance-error.xls`,
+    fileSha256: `${prefix}-sha-attendance-error`,
+    parseStatus: "ERROR",
+  },
+  {
+    id: `${prefix}-attendance-deleted`,
+    originalFilename: fixture.attendanceDeletedFilename,
+    storedPath: `e2e/dashboard-08/${prefix}/attendance-deleted.xls`,
+    fileSha256: `${prefix}-sha-attendance-deleted`,
+    parseStatus: "NOT_PARSED",
+    deleted: true,
+  },
+])}
 
 INSERT INTO unloading_wage_settlements
   (id, settlement_month, currency, status, total_amount, warning_count,
@@ -384,10 +410,8 @@ function fixtureVariables(
 ): string[] {
   return [
     "-v", `prefix=${prefix}`,
-    "-v", `import_awaiting_id=${fixture.importAwaitingId}`,
     "-v", `import_error_id=${fixture.importErrorId}`,
     "-v", `import_parsed_id=${fixture.importParsedId}`,
-    "-v", `import_deleted_id=${fixture.importDeletedId}`,
     "-v", `parsed_container_id=${fixture.parsedContainerId}`,
     "-v", `report_container_id=${fixture.reportContainerId}`,
     "-v", `labels_container_id=${fixture.labelsContainerId}`,
@@ -414,11 +438,6 @@ function fixtureVariables(
     "-v", `normal_pallet_event_id=${fixture.normalPalletEventId}`,
     "-v", `async_failed_id=${fixture.asyncFailedId}`,
     "-v", `async_succeeded_id=${fixture.asyncSucceededId}`,
-    "-v", `attendance_need_parse_id=${fixture.attendanceNeedParseId}`,
-    "-v", `attendance_need_parse_filename=${fixture.attendanceNeedParseFilename}`,
-    "-v", `attendance_error_id=${fixture.attendanceErrorId}`,
-    "-v", `attendance_error_filename=${fixture.attendanceErrorFilename}`,
-    "-v", `attendance_deleted_filename=${fixture.attendanceDeletedFilename}`,
     "-v", `review_settlement_id=${fixture.reviewSettlementId}`,
     "-v", `wage_normal_id=${fixture.wageNormalId}`,
     "-v", `operational_month=${operationalMonthValue(new Date())}`,
