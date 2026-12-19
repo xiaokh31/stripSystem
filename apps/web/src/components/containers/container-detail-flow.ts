@@ -9,6 +9,7 @@ import {
   type MessageKey,
 } from "../../lib/i18n/catalog";
 import { createTranslator, type Translator } from "../../lib/i18n/translator";
+import { mergedCellIssueText } from "../../lib/i18n/merged-cell-labels";
 
 export interface DestinationCorrectionDraft {
   cartons: string;
@@ -326,6 +327,11 @@ function displayIssue(
 ): string {
   const code = stringValue(record.code);
   const message = stringValue(record.message);
+  const merged = mergedCellIssueText(record, translator);
+
+  if (merged !== null) {
+    return merged;
+  }
 
   if (code === "ZERO_VOLUME_WITH_CARTONS") {
     return translator.t(

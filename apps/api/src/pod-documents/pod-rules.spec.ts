@@ -235,6 +235,61 @@ describe('POD rules', () => {
       ]);
     });
 
+    it('marks a covered row of a merged weight as merged, not missing (FILE-UPLOAD-04)', () => {
+      const merged = {
+        field: 'weightKg',
+        mergedFirstRow: 24,
+        mergedLastRow: 26,
+      };
+      const covered = source({
+        weightKg: null,
+        shipmentWarnings: [{ code: 'MERGED_CELL_VALUE_SHARED', ...merged }],
+      });
+      expect(resolveLine(covered, noOverride(), 'p').line.warnings).toEqual([
+        { code: 'MERGED_CELL_VALUE_SHARED', ...merged },
+      ]);
+      // Once the office enters the weight the hint is gone.
+      expect(
+        resolveLine(covered, noOverride({ overrideWeightKg: '5' }), 'p').line
+          .warnings,
+      ).toEqual([]);
+
+      const anchor = source({
+        weightKg: '864.31',
+        shipmentWarnings: [{ code: 'MERGED_CELL_VALUE_TOTAL', ...merged }],
+      });
+      expect(resolveLine(anchor, noOverride(), 'p').line.warnings).toEqual([
+        { code: 'MERGED_CELL_VALUE_TOTAL', ...merged },
+      ]);
+      expect(
+        resolveLine(anchor, noOverride({ overrideWeightKg: '300' }), 'p').line
+          .warnings,
+      ).toEqual([]);
+
+      // A weight that is simply empty still says "missing".
+      expect(
+        resolveLine(source({ weightKg: null }), noOverride(), 'p').line
+          .warnings,
+      ).toEqual([{ code: 'WEIGHT_MISSING' }]);
+    });
+
+    it('keeps a merged carton total on the anchor row until cartons are changed', () => {
+      const merged = {
+        code: 'MERGED_CELL_VALUE_TOTAL',
+        field: 'cartons',
+        mergedFirstRow: 5,
+        mergedLastRow: 6,
+      };
+      const anchor = source({ cartons: 40, shipmentWarnings: [merged] });
+      expect(resolveLine(anchor, noOverride(), 'p').line.warnings).toEqual([
+        merged,
+      ]);
+      expect(
+        resolveLine(anchor, noOverride({ overrideCartons: 20 }), 'p').line
+          .warnings,
+      ).toEqual([]);
+    });
+
     it('stores overrides next to the source and drops an override equal to the source', () => {
       const { line } = resolveLine(
         source(),

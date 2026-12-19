@@ -47,6 +47,9 @@ export const POD_WARNING_CODES = {
   fbaOnOtherPod: 'POD_FBA_ON_OTHER_POD',
   referenceMissing: 'REFERENCE_MISSING',
   weightMissing: 'WEIGHT_MISSING',
+  // FILE-UPLOAD-04: a merged quantity cell of the source list.
+  mergedValueShared: 'MERGED_CELL_VALUE_SHARED',
+  mergedValueTotal: 'MERGED_CELL_VALUE_TOTAL',
 } as const;
 
 /** Source shipment warnings that stay relevant while the FBA is not overridden. */
@@ -440,6 +443,8 @@ export interface SourceLine {
   cartons: number | null;
   weightKg: string | null;
   shipmentWarningCodes: string[];
+  /** Stored shipment warnings with their field and merged rows (FILE-UPLOAD-04). */
+  shipmentWarnings?: PodLineWarning[];
 }
 
 export interface ResolvedLine {
@@ -466,7 +471,23 @@ export interface ResolvedLine {
 
 export interface PodLineWarning {
   code: string;
+  field?: string;
   podNumbers?: string[];
+  mergedFirstRow?: number;
+  mergedLastRow?: number;
+}
+
+/** The source line's merged-cell warning for one field, if any. */
+function mergedSourceWarning(
+  source: SourceLine,
+  code: string,
+  field: string,
+): PodLineWarning | null {
+  return (
+    source.shipmentWarnings?.find(
+      (warning) => warning.code === code && warning.field === field,
+    ) ?? null
+  );
 }
 
 /**
@@ -537,8 +558,30 @@ export function resolveLine(
   if (referenceNo === null) {
     warnings.push({ code: POD_WARNING_CODES.referenceMissing });
   }
+  // FILE-UPLOAD-04: a covered row of a merged weight is "merged with row N",
+  // not missing; the anchor row keeps the total until the office changes it.
+  const weightShared = mergedSourceWarning(
+    source,
+    POD_WARNING_CODES.mergedValueShared,
+    'weightKg',
+  );
+  const weightTotal = mergedSourceWarning(
+    source,
+    POD_WARNING_CODES.mergedValueTotal,
+    'weightKg',
+  );
   if (weightKg === null) {
-    warnings.push({ code: POD_WARNING_CODES.weightMissing });
+    warnings.push(weightShared ?? { code: POD_WARNING_CODES.weightMissing });
+  } else if (weightOverride === null && weightTotal) {
+    warnings.push(weightTotal);
+  }
+  const cartonsTotal = mergedSourceWarning(
+    source,
+    POD_WARNING_CODES.mergedValueTotal,
+    'cartons',
+  );
+  if (cartonsOverride === null && cartonsTotal) {
+    warnings.push(cartonsTotal);
   }
 
   return {

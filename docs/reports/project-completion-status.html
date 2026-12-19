@@ -2384,6 +2384,18 @@
       </section>
 
       <section>
+        <h2>2026-12-18 新增：合并单元格覆盖多行 FBA</h2>
+        <table>
+          <thead>
+            <tr><th>Task</th><th>状态</th><th>范围与门禁</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>FILE-UPLOAD-04 Merged Cells Across FBA Rows</td><td><span class="badge done">Done</span></td><td>2026-12-18 完成：worker 只有一份合并区域读取（<code>workbook_source.read_merged_ranges</code>，inspection 也调用它，新旧 inspection 72 次输出相同），两个内置 parser 共用 <code>parser/merged_cells.py</code>：纵向合并的文本用于覆盖的每一行，合并的数量只记在第一行（<code>MERGED_CELL_VALUE_SHARED</code>/<code>TOTAL</code>/<code>CROSSES_DESTINATION</code>/<code>LIMIT_EXCEEDED</code>），托盘计算不再对被覆盖的体积行用 0.01 CBM 规则。样本：空目的仓 22 → 0，分组 10 → 9，FC 行 2/6/7/11，体积 73.388 → 73.368；其余 25 份样本 digest 不变；<code>.xls</code> 等价通过。API 保留合并行号，POD composer 被覆盖行显示“与第 N 行合并”而不是“缺少重量”。没有 schema/migration。Worker 470、API unit 548、E2E 189、Web unit 349，runner 5 个 spec 通过、无残留。报告：<code>docs/reports/file-upload-04-merged-cells-verification.md</code>。原规划：用户报告多行 FBA 对应同一个目的仓时解析不正确。只读确认：一份真实样本的目的仓是纵向合并单元格，内置 parser 以 read-only 模式读值、取不到合并区域，31 行中 22 行报 <code>MISSING_DESTINATION</code> 并归成空白目的仓；合并的重量/体积覆盖的单元格存了隐藏的 0，被当成零体积多算 0.02 CBM。用户决定：合并单元格的文本值用于覆盖的每一行；没有合并、只是留空的仍报缺失；合并的数量只记在第一行，其余行标注 <code>MERGED_CELL_VALUE_SHARED</code>，第一行 <code>MERGED_CELL_VALUE_TOTAL</code>，跨目的仓时 <code>MERGED_CELL_VALUE_CROSSES_DESTINATION</code>，不拆分。门禁：红灯先行；该样本 9 个目的仓分组、无空白分组、FC 行 26/26；其余 25 份样本 digest 不变；<code>.xls</code> 等价；两个内置 parser 与 inspection 共用一份合并区域读取；API 保留合并行号；导入详情、柜详情、POD composer 中英文文案与 Playwright。不改 parser profile、schema、<code>parserVersion</code>。</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section>
         <h2>当前验收建议</h2>
         <ul>
           <li>FILE-UPLOAD-01、WAGE-HOURS-08 和 WAGE-HOURS-09 均已 Done 且不得重跑；08 的独立模板/生成闭环与 09 的周末底色修复均已通过用户验收。PUBLIC-DEPLOY-04 仓库实现完成，只关闭真实公网/LAN 外部门禁，不启动另一开发 Task。</li>

@@ -178,10 +178,7 @@ export class PodDocumentsService {
       ),
       lines: eligibility.lines.map((line) => {
         const warnings: PodLineWarningDto[] = line.shipmentWarnings.map(
-          (warning) => ({
-            code: warning.code,
-            ...(warning.field ? { field: warning.field } : {}),
-          }),
+          (warning) => ({ ...warning }),
         );
         const podNumbers = line.fbaShipmentId
           ? otherPods.get(line.fbaShipmentId)
@@ -932,11 +929,7 @@ export class PodDocumentsService {
     containerNo: string;
     systemPallets: number;
     usedPallets: number;
-    lines: Array<
-      SourceLine & {
-        shipmentWarnings: Array<{ code: string; field?: string }>;
-      }
-    >;
+    lines: Array<SourceLine & { shipmentWarnings: PodLineWarningDto[] }>;
   }> {
     const container = await db.container.findUnique({
       where: { id: containerId },
@@ -1509,15 +1502,13 @@ export class PodDocumentsService {
     };
   }
 
-  private shipmentWarnings(
-    value: unknown,
-  ): Array<{ code: string; field?: string }> {
+  private shipmentWarnings(value: unknown): PodLineWarningDto[] {
     if (!Array.isArray(value)) {
       return [];
     }
     return value
       .filter(
-        (item): item is { code: string; field?: unknown } =>
+        (item): item is Record<string, unknown> & { code: string } =>
           item !== null &&
           typeof item === 'object' &&
           typeof (item as { code?: unknown }).code === 'string',
@@ -1525,6 +1516,13 @@ export class PodDocumentsService {
       .map((item) => ({
         code: item.code,
         ...(typeof item.field === 'string' ? { field: item.field } : {}),
+        // FILE-UPLOAD-04: merged rows of a MERGED_CELL_VALUE_* warning.
+        ...(Number.isSafeInteger(item.mergedFirstRow)
+          ? { mergedFirstRow: item.mergedFirstRow as number }
+          : {}),
+        ...(Number.isSafeInteger(item.mergedLastRow)
+          ? { mergedLastRow: item.mergedLastRow as number }
+          : {}),
       }));
   }
 

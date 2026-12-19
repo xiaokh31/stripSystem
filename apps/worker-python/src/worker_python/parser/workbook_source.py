@@ -22,18 +22,22 @@ Fail-closed rules, each with a stable code:
 from __future__ import annotations
 
 import io
+import re
 import struct
 import threading
 import time
+import zipfile
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from enum import StrEnum
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
+from xml.etree import ElementTree
 
 import xlrd  # type: ignore[import-untyped]
 from openpyxl import Workbook, load_workbook  # type: ignore[import-untyped]
-from openpyxl.utils import get_column_letter  # type: ignore[import-untyped]
+from openpyxl.utils import get_column_letter, range_boundaries  # type: ignore[import-untyped]
+from openpyxl.worksheet.cell_range import CellRange, MultiCellRange  # type: ignore[import-untyped]
 from openpyxl.utils.datetime import (  # type: ignore[import-untyped]
     MAC_EPOCH,
     WINDOWS_EPOCH,
@@ -62,7 +66,14 @@ BIFF_BOUNDSHEET = 0x0085
 BIFF8_VERSION = 0x0600
 BOUNDSHEET_MACRO_TYPES = frozenset({0x01, 0x06})
 
+# FILE-UPLOAD-04: one sheet may declare at most this many merged ranges before
+# they are reported instead of used (parser-profile inspection uses the same
+# default, ``InspectionLimits.maxMergedRangesPerSheet``).
+MAX_MERGED_RANGES_PER_SHEET = 5_000
+
 _SHEET_STATES = {0: "visible", 1: "hidden", 2: "veryHidden"}
+_MERGE_CELL_PATTERN = re.compile(rb"<mergeCell\s+ref=\"([^\"]+)\"")
+_RELATIONSHIP_ID = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
 
 
 class SourceFormat(StrEnum):
@@ -164,6 +175,145 @@ def open_source_workbook(
         source_format=SourceFormat.XLS,
         issues=normalized.issues,
     )
+
+
+# --- merged ranges (FILE-UPLOAD-04) ------------------------------------------------
+
+
+@dataclass(frozen=True)
+class MergedRange:
+    """One merged range with 1-based, inclusive bounds."""
+
+    ref: str
+    min_row: int
+    max_row: int
+    min_col: int
+    max_col: int
+
+
+@dataclass(frozen=True)
+class SheetMergedRanges:
+    """Merged ranges of one sheet: at most the requested maximum, plus the count seen.
+
+    ``refs`` are the range strings as the file stores them; ``ranges`` are those of
+    them with complete cell bounds (a whole-row or whole-column ref has none).
+    """
+
+    refs: tuple[str, ...]
+    ranges: tuple[MergedRange, ...]
+    observed: int
+
+    @property
+    def exceeded(self) -> bool:
+        return self.observed > len(self.refs)
+
+
+def read_merged_ranges(
+    path: Path,
+    *,
+    max_per_sheet: int = MAX_MERGED_RANGES_PER_SHEET,
+    max_sheets: int | None = None,
+    sheet_name: str | None = None,
+    deadline_seconds: float = XLS_CONVERSION_SECONDS,
+) -> dict[str, SheetMergedRanges]:
+    """Return the merged ranges of every sheet, by sheet name.
+
+    This is the only merged-range reader of the worker. Read-only openpyxl
+    workbooks expose no merges, so ``.xlsx`` merges come from each sheet's
+    ``<mergeCell>`` XML; ``.xls`` merges come from the BIFF8 MERGEDCELLS records
+    of the normalized workbook, in the order its ``merged_cells.ranges`` lists
+    them. A sheet with more than ``max_per_sheet`` ranges keeps the first
+    ``max_per_sheet`` and reports the observed count (``exceeded``).
+    ``sheet_name`` reads that one sheet only.
+    """
+
+    path = Path(path)
+    if sniff_source_format(path) == SourceFormat.XLSX:
+        return _xlsx_merged_ranges(path, max_per_sheet, max_sheets, sheet_name)
+    normalized = _normalized_xls(path, deadline_seconds)
+    result: dict[str, SheetMergedRanges] = {}
+    sheets = normalized.sheets if max_sheets is None else normalized.sheets[:max_sheets]
+    for sheet in sheets:
+        if sheet_name is not None and sheet.name != sheet_name:
+            continue
+        # Same insertion order as ``_build_workbook``'s ``merge_cells`` calls, so
+        # the order equals ``workbook[sheet].merged_cells.ranges``.
+        ordered = MultiCellRange()
+        for start_row, end_row, start_column, end_column in sheet.merges:
+            ordered.add(
+                CellRange(
+                    min_col=start_column,
+                    min_row=start_row,
+                    max_col=end_column,
+                    max_row=end_row,
+                )
+            )
+        refs = [str(cell_range) for cell_range in ordered.ranges]
+        result[sheet.name] = _sheet_merged_ranges(refs, max_per_sheet)
+    return result
+
+
+def _xlsx_merged_ranges(
+    path: Path, max_per_sheet: int, max_sheets: int | None, only_sheet: str | None
+) -> dict[str, SheetMergedRanges]:
+    with zipfile.ZipFile(path) as archive:
+        names = set(archive.namelist())
+        workbook_root = ElementTree.fromstring(archive.read("xl/workbook.xml"))
+        rel_root = ElementTree.fromstring(archive.read("xl/_rels/workbook.xml.rels"))
+        relationship_targets = {
+            relation.attrib["Id"]: relation.attrib["Target"]
+            for relation in rel_root
+            if relation.attrib.get("Id") and relation.attrib.get("Target")
+        }
+        result: dict[str, SheetMergedRanges] = {}
+        sheets = workbook_root.findall(".//{*}sheet")
+        for sheet in sheets if max_sheets is None else sheets[:max_sheets]:
+            sheet_name = sheet.attrib.get("name")
+            relationship_id = sheet.attrib.get(_RELATIONSHIP_ID)
+            if not sheet_name or not relationship_id:
+                continue
+            if only_sheet is not None and sheet_name != only_sheet:
+                continue
+            target = relationship_targets.get(relationship_id)
+            if not target:
+                continue
+            entry = _relationship_entry(target)
+            if entry not in names:
+                continue
+            refs = [
+                ref.decode("utf-8")
+                for ref in _MERGE_CELL_PATTERN.findall(archive.read(entry))
+            ]
+            result[sheet_name] = _sheet_merged_ranges(refs, max_per_sheet)
+        return result
+
+
+def _sheet_merged_ranges(refs: list[str], max_per_sheet: int) -> SheetMergedRanges:
+    kept = tuple(refs[:max_per_sheet])
+    ranges = []
+    for ref in kept:
+        try:
+            min_col, min_row, max_col, max_row = range_boundaries(ref)
+        except (TypeError, ValueError):
+            continue
+        if None in (min_col, min_row, max_col, max_row):
+            continue
+        ranges.append(
+            MergedRange(
+                ref=ref,
+                min_row=min_row,
+                max_row=max_row,
+                min_col=min_col,
+                max_col=max_col,
+            )
+        )
+    return SheetMergedRanges(refs=kept, ranges=tuple(ranges), observed=len(refs))
+
+
+def _relationship_entry(target: str) -> str:
+    if target.startswith("/"):
+        return target.lstrip("/")
+    return str(PurePosixPath("xl") / target)
 
 
 # --- compound file checks ---------------------------------------------------------

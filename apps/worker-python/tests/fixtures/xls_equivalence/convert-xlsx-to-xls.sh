@@ -26,6 +26,8 @@ SOURCES=(
   "137675 JXJU3246131  PO#3404  BESTAR.xlsx"
   "EGSU1196743-收货派送计划.xlsx"
   "DRYU9800413 - Unloading Plan.xlsx"
+  # FILE-UPLOAD-04: vertically merged destination / waybill / weight / volume cells.
+  "UETU7421343 UNLOADING PLAN.xlsx"
 )
 
 mkdir -p "$OUTPUT_DIR"

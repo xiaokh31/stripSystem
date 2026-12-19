@@ -71,6 +71,7 @@ docs/reports/*
 !docs/reports/file-upload-01-unicode-filename-verification.md
 !docs/reports/file-upload-02-xls-import-verification.md
 !docs/reports/file-upload-03-multi-sheet-consolidated-verification.md
+!docs/reports/file-upload-04-merged-cells-verification.md
 !docs/reports/wage-hours-08-generation-regression-verification.md
 !docs/reports/wage-hours-09-weekend-highlight-verification.md
 !docs/reports/public-deploy-04-dual-origin-login-verification.md

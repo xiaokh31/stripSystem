@@ -66,6 +66,57 @@ describe('shipmentLineFields (AMZ-POD-03)', () => {
     ).toEqual([{ code: 'FBA_MISSING', rowNumber: 4, field: 'fbaShipmentId' }]);
   });
 
+  it('keeps valid merged row numbers and drops only an invalid one (FILE-UPLOAD-04)', () => {
+    expect(
+      sanitizeShipmentWarnings([
+        {
+          code: 'MERGED_CELL_VALUE_SHARED',
+          rowNumber: 25,
+          field: 'weightKg',
+          mergedFirstRow: 24,
+          mergedLastRow: 26,
+        },
+        {
+          code: 'MERGED_CELL_VALUE_TOTAL',
+          rowNumber: 24,
+          field: 'weightKg',
+          mergedFirstRow: '24',
+          mergedLastRow: 26.5,
+        },
+        {
+          code: 'MERGED_CELL_VALUE_SHARED',
+          rowNumber: 26,
+          field: 'cartons',
+          mergedFirstRow: 24,
+          mergedLastRow: Number.MAX_SAFE_INTEGER + 1,
+        },
+      ]),
+    ).toEqual([
+      {
+        code: 'MERGED_CELL_VALUE_SHARED',
+        rowNumber: 25,
+        field: 'weightKg',
+        mergedFirstRow: 24,
+        mergedLastRow: 26,
+      },
+      { code: 'MERGED_CELL_VALUE_TOTAL', rowNumber: 24, field: 'weightKg' },
+      {
+        code: 'MERGED_CELL_VALUE_SHARED',
+        rowNumber: 26,
+        field: 'cartons',
+        mergedFirstRow: 24,
+      },
+    ]);
+    // Older warnings keep their exact stored shape.
+    expect(
+      Object.keys(
+        sanitizeShipmentWarnings([
+          { code: 'WEIGHT_MISSING', rowNumber: 4, field: 'weightKg' },
+        ])[0],
+      ),
+    ).toEqual(['code', 'rowNumber', 'field']);
+  });
+
   it('normalizes stored Decimal values for comparison', () => {
     expect(
       weightKgText({ toFixed: (digits: number) => (1.5).toFixed(digits) }),

@@ -38,6 +38,9 @@ class PalletCalculationInput:
     manualPallets: int | None = None
     actualCartons: int | float | None = None
     sourceLineNumber: int | None = None
+    # FILE-UPLOAD-04: the line's volume is part of a merged total kept on an
+    # earlier row, so an empty volume here is not "zero volume".
+    volumeShared: bool = False
 
 
 @dataclass(frozen=True)
@@ -125,12 +128,18 @@ def calculate_pallets(
 
 
 def inputs_from_parsed_result(parsed_result: Any) -> tuple[PalletCalculationInput, ...]:
+    # Imported here: the parser package imports pallet rules at load time.
+    from worker_python.parser.merged_cells import quantity_shared_rows
+
     lines = tuple(getattr(parsed_result, "lines", ()) or ())
     if not lines:
         return inputs_from_destination_summaries(
             getattr(parsed_result, "destinationSummaries", ())
         )
 
+    shared_volume_rows = quantity_shared_rows(
+        getattr(parsed_result, "rawMetadata", None), "volumeCbm"
+    )
     return tuple(
         PalletCalculationInput(
             destinationCode=getattr(line, "destinationCode", None),
@@ -143,6 +152,7 @@ def inputs_from_parsed_result(parsed_result: Any) -> tuple[PalletCalculationInpu
             lineCount=1,
             packageType=getattr(line, "packageType", None),
             sourceLineNumber=getattr(line, "rowNumber", None),
+            volumeShared=getattr(line, "rowNumber", None) in shared_volume_rows,
         )
         for line in lines
     )
@@ -212,7 +222,12 @@ def _prepare_input(item: PalletCalculationInput, config: PalletConfig) -> _Prepa
     volume = _decimal(item.totalVolumeCbm)
     numeric_cartons = _numeric_count(item.totalCartons)
     reliable_piece_count, piece_count_source = _piece_count(item)
-    if numeric_cartons is not None and numeric_cartons > 0 and volume == 0:
+    if (
+        numeric_cartons is not None
+        and numeric_cartons > 0
+        and volume == 0
+        and not item.volumeShared
+    ):
         warnings.append(
             PalletCalculationIssue(
                 "ZERO_VOLUME_WITH_CARTONS",

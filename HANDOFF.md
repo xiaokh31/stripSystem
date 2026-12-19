@@ -4,17 +4,88 @@
 
 ## 交接元数据
 
-- Generated at: `2026-12-18T18:24:04Z`
-- Source: claude-code business Task (`/bestar-task WEB-OPS-13`). Session: not supervised.
-- **Active Task `WEB-OPS-13`: `DONE`.** **`WEB-E2E-02`: `DONE`** (closed by WEB-OPS-13 scope item 8).
-- Git HEAD: `ed44ff2` (owner committed WEB-E2E-02 and the WEB-OPS-13 planning docs). Worktree: WEB-OPS-13 changes, **uncommitted**
-  (owner commits).
-- `WEB-E2E-01`, `WEB-OPS-10/11/12`, `FILE-UPLOAD-02`: `DONE`. `FILE-UPLOAD-03`, `AMZ-POD-07`: `CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING` (office only).
-- No OPEN development Task is left in the completion report. Ops side still has the `PUBLIC-DEPLOY-04` / `PUBLIC-DEPLOY-02` field gates.
-- **Next action:** owner commits the WEB-OPS-13 diff. `/bestar-review` (2026-12-18, read-only) found no blocker or major issue:
-  Can commit = Yes. Two minor wording points are left to the owner (see "下一步").
+- Generated at: `2026-12-19T02:32:04Z`
+- Source: claude-code QA review (`/bestar-review FILE-UPLOAD-04`, read-only). Session: not supervised.
+- **Active Task `FILE-UPLOAD-04` (Merged Cells Across FBA Rows): `DONE`.** No OPEN development Task remains.
+- Git HEAD: `cfa370b`. Worktree: FILE-UPLOAD-04 code, tests and docs plus its planning docs, all uncommitted (owner commits).
+- `WEB-OPS-13`, `WEB-E2E-01/02`, `WEB-OPS-10/11/12`, `FILE-UPLOAD-02`: `DONE`. `FILE-UPLOAD-03`, `AMZ-POD-07`:
+  `CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING` (office only). Ops side still has the `PUBLIC-DEPLOY-04` / `PUBLIC-DEPLOY-02` field gates.
+- **Next action:** owner commits the FILE-UPLOAD-04 diff (review verdict: can commit), then plans the dashboard follow-up below.
 
-## 本会话：WEB-OPS-13 运营时钟渲染频率与只保留生效的设置项（DONE）
+## 本会话：review FILE-UPLOAD-04（只读，Can commit: Yes）
+
+- Handoff at start: current. No code or doc changed except this file.
+- Blockers: none. Checked scope, i18n (9 `i18n.mergedCell.*` keys in en and zh), raw_json/original file, schema (none),
+  Docker-only, `.gitignore` (report + Task visible, `samples/` ignored), temp storage in the API E2E, privacy of docs.
+- Major (follow-up, not a regression): the dashboard queue `DESTINATION_CARTON_VOLUME_MISSING`
+  (`apps/api/src/dashboard/operations-review.service.ts:226-236`) counts `container_lines` with `volume IS NULL`. Covered rows
+  of a merged volume are stored with `NULL` on purpose, so they show as "目的仓、箱数或体积缺失" and can never be cleared (corrections
+  are per destination). Merged sample: 2 rows (on HEAD they sat in `ZERO_VOLUME_WITH_CARTONS` via hidden 0s). The line has no marker:
+  `volumeCbm` SHARED is top-level only (`unloading_plan_cn.py:163`). Needs a product decision -> `/bestar-plan`.
+- Minor: merge reader reads the whole sheet XML without the inspection archive budget (`workbook_source.py:285`); malformed merge refs
+  skipped without a count (`workbook_source.py:297-300`); lazy import pallets -> parser (`pallets/calculator.py:132`); revision-level
+  warnings drop `field`/merged rows (`pod-rules.ts:657-670`, no Web consumer today); synthetic workbooks reuse a real sample's
+  container number (`tests/unit/test_merged_cells.py:256`).
+- Tests run this session: `worker-python` `uv run pytest tests/unit/test_merged_cells.py -q` 14 passed; one read-only count script
+  on the real merged sample (31 lines, 2 with empty volume, both covered). Nothing else rerun (results of the Task session stand).
+
+## 之前的会话：FILE-UPLOAD-04 合并单元格覆盖多行 FBA（DONE）
+
+- Handoff at start: current (planning docs of FILE-UPLOAD-04 uncommitted, HEAD `cfa370b`).
+- Worker: one merge reader `parser/workbook_source.read_merged_ranges` (`.xlsx` sheet XML, `.xls` BIFF8; inspection now calls it,
+  old vs new inspection output identical in 72 runs); rules in new `parser/merged_cells.py` (`plan_merged_cells`, sorted by row/column),
+  used by both built-in parsers. Text merges apply to every covered row; quantities stay on the anchor row with
+  `MERGED_CELL_VALUE_SHARED` / `TOTAL` (placement table in the Task), `CROSSES_DESTINATION`, `LIMIT_EXCEEDED` (>5000 per sheet).
+  Merged issues are subclasses, so other issues keep their JSON shape. `rawMetadata.mergedCells` always present; `raw_json` unchanged.
+- Found during the work (not in the Task text, required by its rule 5): the pallet calculation runs per line, so covered volume rows
+  (volume now empty) hit the 0.01 CBM zero-volume rule. `pallets/calculator.py` now reads `rawMetadata.mergedCells`
+  (`quantity_shared_rows`) and skips that rule for them (red light first).
+- Sample (prefix `UETU`): blank destinations 22 -> 0, groups 10 -> 9, FC lines 2/6/7/11, volume 73.388 -> 73.368, pallets 35 -> 36.
+  Its legacy digest changed (old/new in the report); the other 25 digests, the Bestar sample digest and `raw_json` are unchanged.
+- API: `sanitizeShipmentWarnings` keeps safe-integer `mergedFirstRow`/`mergedLastRow` (drops only an invalid field); POD candidates and
+  revision lines carry `field` + merged rows; `resolveLine`: covered row with empty weight -> `SHARED` instead of `WEIGHT_MISSING`,
+  anchor row unchanged -> `TOTAL` (weight and cartons). No schema/migration.
+- Web: new `src/lib/i18n/merged-cell-labels.ts` (localized field names, no "row ?" when rows are missing) used by import detail,
+  container detail and the POD composer chip; composer shows SHARED/TOTAL and drops them once a value is typed. en + zh keys `i18n.mergedCell.*`.
+
+### Changed files (uncommitted)
+
+- Worker: `src/worker_python/parser/{merged_cells.py (new),workbook_source.py,unloading_plan_cn.py,bestar_receiving.py}`,
+  `src/worker_python/{parser_profiles/inspection.py,task_reports/html_task_report.py,pallets/calculator.py}`;
+  tests `unit/test_merged_cells.py (new)`, `unit/{test_shipment_line_fields,test_xls_source}.py`,
+  `fixtures/xls_equivalence/{convert-xlsx-to-xls.sh,README.md}`.
+- API: `src/imports/shipment-line-fields{,.spec}.ts`, `src/pod-documents/{pod-rules{,.spec}.ts,pod-documents.service.ts,dto/pod-document.dto.ts}`,
+  `test/merged-cell-destination.e2e-spec.ts (new)`.
+- Web: `src/lib/i18n/merged-cell-labels.ts (new)`, `src/components/{imports/import-detail-flow.ts,containers/container-detail-flow.ts,pod/pod-flow.ts,pod/pod-composer.tsx}`,
+  `src/lib/{api-client.ts,i18n/locales/en.ts,i18n/locales/zh.ts}`, `tests/{import-detail-flow,pod-flow}.test.ts`,
+  `e2e/merged-cell-destination.spec.ts (new)`, `e2e/manifest.tsv`.
+- Docs: Task file (DONE + evidence), Task index, completion report, new report
+  `docs/reports/file-upload-04-merged-cells-verification.md` (+ `.gitignore` line), `docs/runbooks/warehouse-operator-manual.md`
+  ("Lists with merged cells"), `.codex/skills/unloading-excel-parser/SKILL.md` (merged-cell rule), `HANDOFF.md`.
+- Git-ignored, not committed: `samples/xls-equivalence/` gained the `.xls` conversion of the merged sample.
+
+### Tests actually run (Docker; final `worker-python`, `api`, `web`, `e2e-web` images; nginx restarted)
+
+- Red first: worker 6 tests + `ImportError` (no shared reader) + 3 pallet assertions failed on old code; API E2E 4/4 failed on the old
+  `api` image (blank destinations, 10 label groups, POD candidates without covered rows). Summary in report §2.
+- Worker: focused `-k "merged or shipment_line or xls or inspection or fingerprint"` 170 passed; full `pytest` 470 passed; ruff clean;
+  mypy on 7 changed modules clean.
+- API: lint 0 (two `--fix` reflows copied back), typecheck 0, unit 62/548, `test:e2e --runInBand` 29/189 (new suite 4/4).
+- Web: lint 0, typecheck 0, test 349/349; `e2e/` eslint + `tsc --noEmit` in the `e2e-web` image clean.
+- Runner: `--check` OK (42 specs); `fu04-20261218b` `merged-cell-destination` PASS (en + zh-CN); `fu04-20261218c` `consolidated-container`,
+  `file-upload-xls`, `pod-documents`, `locale-switch` PASS, rows/files unchanged, exit 0. `scripts/healthcheck.sh` passed; `git diff --check` clean.
+- First run `fu04-20261218a` failed (wrong input locator, cleanup in `finally` after timeout) and left 2 imports + containers; listed
+  (dry-run), deleted via API, tombstones purged; local baseline back to imports 66, containers 35, storage files 208.
+- Not run: full 70-min runner (unrelated specs untouched).
+- Local E2E admin `e2e-admin@example.invalid` re-seeded; password only in this session's scratchpad.
+
+## 之前的会话：规划 FILE-UPLOAD-04（product planning，已执行完毕）
+
+- 2026-12-18: created the Task from the user report "有些拆柜清单中，存在多行 FBA 号，但是对应同一个目的仓…". User decisions: merged
+  text applies to every covered row; blank not-merged destination still `MISSING_DESTINATION`; merged quantities stay on the first row,
+  no split. Implemented above.
+
+## 之前的会话：WEB-OPS-13 运营时钟渲染频率与只保留生效的设置项（DONE，已提交 `cfa370b`）
 
 - Handoff at start: current (WEB-E2E-02 and the planning docs had just been committed in `ed44ff2`; worktree clean).
 - Clock (`apps/web/src/lib/operational-clock-scheduler.ts`): remembers the last rendered second; an early timer in the same second
@@ -28,7 +99,7 @@
   warning (API vs web `OPERATIONAL_TIME_ZONE`) renders only after hydration. Descriptions of `siteName`, `deliveryPhase`,
   `operationalTimeZone` corrected (en + zh, API English too). Report: `docs/reports/web-ops-13-clock-and-settings-verification.md`.
 
-### Changed files (uncommitted)
+### Changed files (committed in `cfa370b`)
 
 - API: `src/settings/{settings.service.ts,settings.service.spec.ts,dto/operational-settings-response.dto.ts}`, `test/settings.e2e-spec.ts`.
 - Web: `src/lib/operational-clock-scheduler.ts`, `src/components/settings/{operational-settings-form.tsx,operational-settings-flow.ts (new)}`,
@@ -399,6 +470,9 @@ operator **reported**. The agent had no access to the host or to Cloudflare, so 
 
 ## 卡在哪里
 
+- FILE-UPLOAD-04: `DONE`. Remaining implementation none; external verification none (suggested, not blocking: the office imports
+  one new merged-layout list after the production update); blockers none. Open product question, not a Task: blank not-merged
+  destinations can only be corrected per destination, not per line.
 - WEB-OPS-13: remaining implementation none; external verification none; blockers none. The production host gets it with the next
   code update (settings page then shows the system values; old production rows stay but are ignored).
 - WEB-E2E-02: `DONE`, nothing remaining.
@@ -412,14 +486,25 @@ operator **reported**. The agent had no access to the host or to Cloudflare, so 
 
 ## 下一步
 
-- Owner: commit the WEB-OPS-13 diff (review done, Can commit = Yes). No planned development Task is left; new requirements go
-  through `/bestar-plan`. Optional, not blocking (review minor points, no Task yet): the settings page subtitle still says
+- Owner: commit the FILE-UPLOAD-04 diff (reviewed 2026-12-19, can commit). Then `/bestar-plan` a small follow-up so the dashboard
+  "destination, cartons or volume missing" queue ignores rows covered by a merged quantity (see the review section). No OPEN development Task.
+- Optional, not blocking (WEB-OPS-13 review minor points, no Task yet): the settings page subtitle still says
   values are "read from and saved to" the API although 13 of 17 are read-only (`apps/web/src/app/settings/page.tsx:52`, en/zh);
   the read-only `backupPolicy` value reads as a daily backup the system itself does not run (host step 12 is still open).
 - Office/ops (unchanged): AMZ-POD-07 acceptance, step-12 backups, `PUBLIC-DEPLOY-04`/`02` field gates.
 
 ## 不要再踩的坑
 
+- FILE-UPLOAD-04 specifics:
+  - Merges only via `workbook_source.read_merged_ranges` + `merged_cells.plan_merged_cells`; never `read_only=False`, never the hidden
+    values of covered cells. `raw_json` stays raw.
+  - A consumer that sums quantities per line must honour `rawMetadata.mergedCells` (`quantity_shared_rows`): the pallet calculation
+    did not, and silently added 0.01 CBM per covered row.
+  - The CLI prints `parsed_result` with `sort_keys=True`, so `raw_json` keys are alphabetical: map covered cells by header name, not by position.
+  - `apps/web` unit tests compile to CommonJS: a runtime import via `@/…` fails (`MODULE_NOT_FOUND`); use a relative path in flow modules.
+  - POD composer inputs have no `name`; target `[data-pod-field="weightKg"] input`. Put Playwright cleanup in `test.afterEach`, not in a
+    `finally` inside the test (the request context is closed after a timeout).
+  - A manifest line with an empty note column must not end in a tab, or `git diff --check` fails (3 columns are accepted).
 - WEB-OPS-13 specifics:
   - A setting is editable only if backend code reads it at runtime, with a test for that read. Do not "fix" the time zone by
     making it switchable: the user chose read-only (2026-12-18); the permanent-MDT rule exists only for `America/Edmonton`.
@@ -525,8 +610,8 @@ operator **reported**. The agent had no access to the host or to Cloudflare, so 
 ## 新会话启动清单
 
 1. Read `AGENTS.md` and `.codex/skills/bestar-handoff/SKILL.md` (Claude Code: `/bestar-start`).
-2. Check `git status`. Keep any uncommitted WEB-OPS-13 changes.
-3. Review and commit the WEB-OPS-13 diff (`/bestar-review`); new features start with `/bestar-plan`.
+2. Check `git status`. Keep any uncommitted changes (FILE-UPLOAD-04 until the owner commits it).
+3. No OPEN development Task; new features start with `/bestar-plan`.
 4. For operations, the next items are:
    - the AMZ-POD-07 office acceptance;
    - the step-12 backup routine;
@@ -535,6 +620,7 @@ operator **reported**. The agent had no access to the host or to Cloudflare, so 
 
 ## 权威参考
 
+- `prompts/tasks/FILE-UPLOAD-04Merged Cells Across FBA Rows.md`, `docs/reports/file-upload-04-merged-cells-verification.md`
 - `prompts/tasks/WEB-OPS-13Operational Clock Render Rate and Effective Settings Only.md`,
   `docs/reports/web-ops-13-clock-and-settings-verification.md`
 - `docs/reports/web-e2e-02-full-baseline.md`, `docs/runbooks/web-e2e.md`, `apps/web/e2e/manifest.tsv`,

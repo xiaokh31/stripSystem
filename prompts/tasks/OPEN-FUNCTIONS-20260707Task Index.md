@@ -54,11 +54,22 @@
 - 2026-12-10 补充决定：每个 POD revision 同时输出 PDF（正式打印件）和可编辑 Excel，Excel 由 Git 跟踪的脱敏版式
   工作簿生成，修改不回写系统（`AMZ-POD-02`、`05`、`06`）；模板中的 Warehouse List 通过有审计的
   上传→预览→确认功能一次性导入，不做 seed（`AMZ-POD-04`）。
+- 2026-12-18 `FILE-UPLOAD-04` 已 DONE：纵向合并的目的仓、运单号等文本用于覆盖的每一行；合并的数量（箱数、重量、体积）只记在第一行，
+  被覆盖行 `MERGED_CELL_VALUE_SHARED`、第一行 `MERGED_CELL_VALUE_TOTAL`，跨目的仓 `MERGED_CELL_VALUE_CROSSES_DESTINATION`，超过上限
+  `MERGED_CELL_LIMIT_EXCEEDED`，从不拆分；没有合并的空白目的仓仍报 `MISSING_DESTINATION`。样本 22 行空目的仓 → 0、9 个分组、
+  体积少 0.02 CBM（托盘计算也不再对被覆盖行用 0.01 CBM 规则）；其余 25 份样本 digest 不变；inspection 输出不变。
+  API 保留合并行号，POD composer 被覆盖行显示"与第 N 行合并"而不是"缺少重量"。没有 schema/migration。
+  报告 `docs/reports/file-upload-04-merged-cells-verification.md`。当前没有 OPEN 的开发 Task；办公室/运维外部事项见完成度报告。
+- 2026-12-18 新增 `FILE-UPLOAD-04Merged Cells Across FBA Rows.md`（当日已 DONE，见上）：用户报告"多行 FBA 对应同一个目的仓时解析不正确"。
+  规划时只读确认：一份真实样本的目的仓是纵向合并单元格，内置 parser 用 read-only 模式逐行读值、取不到合并区域，22 行报 `MISSING_DESTINATION`
+  并被归成空白目的仓；合并的重量/体积覆盖的单元格里存了看不见的 0，被当成零体积多算 0.02 CBM。用户决定：合并单元格的文本值用于覆盖的每一行；
+  没有合并、只是留空的仍报缺失，由办公室修正；合并的数量只记在第一行，其余行标注"与第 N 行合并"（`MERGED_CELL_VALUE_SHARED` / `TOTAL`），
+  不拆分。两个内置 parser 共用一个合并区域读取函数（与 inspection 共用）；parser profile、schema、`parserVersion` 不改。
 - 2026-12-18 `WEB-OPS-13` 已 DONE：运营时钟提前触发且秒数未变时不再渲染（延迟向上取整），`web-ops-clock.spec.ts` 原样通过，
   两个 60 秒窗口各 60 次；设置页只保留后端真正读取的 4 项可编辑（托盘长宽、两个拆柜工资单价），运营时区和另外 12 项只读，显示系统
   实际值和本地化原因（`readOnlyReason`：`SYSTEM_FIXED` / `DEPLOYMENT_CONFIG`），`PATCH` 含只读键整体 400 `SETTING_NOT_EDITABLE`；
   API 与 Web 时区不一致时设置页警告。没有 migration，旧值保留不读。随后按其范围第 8 条把 `WEB-E2E-02` 改为 DONE。
-  报告 `docs/reports/web-ops-13-clock-and-settings-verification.md`。当前没有 OPEN 的开发 Task；办公室/运维外部事项见完成度报告。
+  报告 `docs/reports/web-ops-13-clock-and-settings-verification.md`。
 - 2026-12-17 `WEB-E2E-02` 为 BLOCKED（一个产品缺陷，其余全部完成）（2026-12-18 已由 `WEB-OPS-13` 关闭为 DONE）：新增 `apps/web/e2e/manifest.tsv`（41 个 spec 的启动方式，未登记即报错）、
   `scripts/run-web-e2e.sh`（逐个运行、限流间隔、汇总、残留检查、公网模式拒绝）及其测试 `scripts/test-run-web-e2e.sh`、英文 runbook
   `docs/runbooks/web-e2e.md`。修复前基线：27 通过、4 失败、10 个留残留；3 个失败和全部残留是测试问题，已修好并按 runner 复跑通过，

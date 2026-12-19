@@ -1,12 +1,10 @@
 from __future__ import annotations
 
 import hashlib
-import re
 import zipfile
 from collections.abc import Iterable
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import Any, Literal
-from xml.etree import ElementTree
 
 from openpyxl import load_workbook  # type: ignore[import-untyped]
 from openpyxl.utils import get_column_letter  # type: ignore[import-untyped]
@@ -15,6 +13,7 @@ from worker_python.parser.workbook_source import (
     SourceWorkbook,
     WorkbookSourceError,
     open_source_workbook,
+    read_merged_ranges,
     sniff_source_format,
 )
 from worker_python.parser.workbook_warnings import (
@@ -188,22 +187,28 @@ def _inspect_normalized_xls(path: Path, limits: InspectionLimits) -> WorkbookIns
         ) from exc
 
     early_issues: list[ContractIssue] = []
-    merged_ranges: dict[str, tuple[str, ...]] = {}
+    try:
+        merged_ranges, merged_range_overflows = _merged_ranges_by_sheet(
+            path, limits.maxMergedRangesPerSheet, limits.maxSheets
+        )
+    except WorkbookSourceError as exc:
+        raise WorkbookInspectionError(
+            (ContractIssue(code=exc.code, path="workbook"),)
+        ) from exc
     for name in source.workbook.sheetnames[: limits.maxSheets]:
-        refs = [str(cell_range) for cell_range in source.workbook[name].merged_cells.ranges]
-        if len(refs) > limits.maxMergedRangesPerSheet:
+        if name in merged_range_overflows:
             early_issues.append(
                 ContractIssue(
                     code="INSPECTION_MERGED_RANGE_LIMIT_EXCEEDED",
                     path="sheets.mergedRanges",
                     params={
                         "sheet": name,
-                        "observed": len(refs),
+                        "observed": merged_range_overflows[name],
                         "limit": limits.maxMergedRangesPerSheet,
                     },
                 )
             )
-        merged_ranges[name] = tuple(refs[: limits.maxMergedRangesPerSheet])
+        merged_ranges.setdefault(name, ())
     early_issues.extend(_source_issue_contract_issues(source, limits))
     return _inspect_loaded(
         source.workbook,
@@ -566,45 +571,19 @@ def _archive_budget(
 def _merged_ranges_by_sheet(
     path: Path, maximum_per_sheet: int, maximum_sheets: int
 ) -> tuple[dict[str, tuple[str, ...]], dict[str, int]]:
-    with zipfile.ZipFile(path) as archive:
-        names = set(archive.namelist())
-        workbook_root = ElementTree.fromstring(archive.read("xl/workbook.xml"))
-        rel_root = ElementTree.fromstring(archive.read("xl/_rels/workbook.xml.rels"))
-        relationship_targets = {
-            relation.attrib["Id"]: relation.attrib["Target"]
-            for relation in rel_root
-            if relation.attrib.get("Id") and relation.attrib.get("Target")
-        }
-        result: dict[str, tuple[str, ...]] = {}
-        overflows: dict[str, int] = {}
-        relationship_key = (
-            "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
-        )
-        for sheet in workbook_root.findall(".//{*}sheet")[:maximum_sheets]:
-            sheet_name = sheet.attrib.get("name")
-            relationship_id = sheet.attrib.get(relationship_key)
-            if not sheet_name or not relationship_id:
-                continue
-            target = relationship_targets.get(relationship_id)
-            if not target:
-                continue
-            entry = _relationship_entry(target)
-            if entry not in names:
-                continue
-            xml = archive.read(entry)
-            refs = re.findall(rb"<mergeCell\s+ref=\"([^\"]+)\"", xml)
-            if len(refs) > maximum_per_sheet:
-                overflows[sheet_name] = len(refs)
-            result[sheet_name] = tuple(
-                ref.decode("utf-8") for ref in refs[:maximum_per_sheet]
-            )
-        return result, overflows
+    """Merged range strings per sheet and the sheets over the limit (observed count).
 
+    FILE-UPLOAD-04: the built-in parsers read the same ranges; the only reader is
+    ``workbook_source.read_merged_ranges``.
+    """
 
-def _relationship_entry(target: str) -> str:
-    if target.startswith("/"):
-        return target.lstrip("/")
-    return str(PurePosixPath("xl") / target)
+    sheets = read_merged_ranges(
+        path, max_per_sheet=maximum_per_sheet, max_sheets=maximum_sheets
+    )
+    return (
+        {name: sheet.refs for name, sheet in sheets.items()},
+        {name: sheet.observed for name, sheet in sheets.items() if sheet.exceeded},
+    )
 
 
 def _deduplicate_issues(issues: Iterable[ContractIssue]) -> list[ContractIssue]:

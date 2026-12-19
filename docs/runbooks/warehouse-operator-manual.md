@@ -111,6 +111,29 @@ Original uploaded Excel files must be preserved.
   AMZ-POD-03 shipment backfill has been run (`docs/runbooks/shipment-fields-backfill.md`). Before that,
   older containers are not found by FBA.
 
+### Lists with merged cells (合并单元格的清单)
+
+- Some unloading lists merge one destination cell over several FBA rows. A merged destination, and
+  any other merged text such as the waybill, FBA, Ref# or delivery method, is used on every row the
+  merge covers. A destination cell that is only left blank (not merged) is still reported as
+  "Destination code is missing." (目的仓代码缺失。); correct it on container detail as before.
+- A merged quantity (cartons, weight or volume) is counted once, on the first row of the merge; it is
+  never split. Import detail then shows, for example, "Volume is merged with row 24 (rows 24–26 share
+  one value)." (体积与第 24 行合并（第 24–26 行共用一个值）。). Container totals equal what Excel shows.
+- POD: a row covered by a merged weight shows "Weight is merged with row N …" (重量与第 N 行合并…)
+  instead of "Weight missing" (缺少重量), and the first row shows "Weight is the total of rows N–M."
+  (重量是第 N–M 行的合计。). If the POD needs one weight per row, type the weight into each row's
+  weight field; the hint on that row disappears. Change the first row too, or it keeps the whole total.
+- "… covers different destinations; all of it was counted on row N. Please correct it." (…跨了不同目的仓，
+  已全部计入第 N 行，请修正。): the merged quantity was counted for the first row's destination only;
+  correct the other destination's cartons or volume on container detail.
+- "Too many merged cells; they were not expanded." (合并单元格过多，未展开): check the list and correct
+  the container by hand.
+- An import parsed before this change can be parsed again with "Parse file" (解析文件) on import detail
+  while no pallets have been generated for it. After pallets (labels) exist, parsing again is refused
+  (`IMPORT_REPARSE_CONTAINER_IN_USE`), because labels may already be printed and scanned; use container
+  corrections or a new import instead.
+
 ### Operational settings (运营设置)
 
 - Settings (设置) → "Operational settings" (运营设置). An administrator can change only the four values

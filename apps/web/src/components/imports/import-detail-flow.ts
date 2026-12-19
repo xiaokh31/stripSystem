@@ -7,6 +7,7 @@ import {
 } from "../../lib/i18n/catalog";
 import { containerLifecycleStatusLabel } from "../../lib/i18n/status-labels";
 import { createTranslator, type Translator } from "../../lib/i18n/translator";
+import { mergedCellIssueText } from "../../lib/i18n/merged-cell-labels";
 
 export type StatusTone = "amber" | "emerald" | "red" | "zinc";
 
@@ -186,6 +187,10 @@ const parserIssueMessageKeys: Record<string, MessageKey> = {
 function issueText(issue: unknown, translator: Translator): string {
   if (isRecord(issue)) {
     const code = typeof issue.code === "string" ? issue.code : null;
+    const merged = mergedCellIssueText(issue, translator);
+    if (merged !== null) {
+      return merged;
+    }
     if (code && parserIssueMessageKeys[code]) {
       return translator.t(parserIssueMessageKeys[code]);
     }

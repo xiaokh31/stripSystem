@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import { useI18n } from "@/components/i18n/i18n-provider";
+import { mergedCellIssueText } from "@/lib/i18n/merged-cell-labels";
 import {
   ApiClientError,
   createPodDocument,
@@ -779,7 +780,10 @@ function LineRow({
       <td className="px-2 py-2">
         <div className="flex flex-wrap gap-1">
           {warnings.map((warning) => (
-            <WarningChip key={`${warning.code}-${warning.podNumbers?.join(",") ?? ""}`} warning={warning} />
+            <WarningChip
+              key={`${warning.code}-${warning.field ?? ""}-${warning.podNumbers?.join(",") ?? ""}`}
+              warning={warning}
+            />
           ))}
           {errors.map((code) => (
             <span
@@ -835,7 +839,20 @@ function EditableCell({
 }
 
 export function WarningChip({ warning }: { warning: PodLineWarning }) {
-  const { t } = useI18n();
+  const translator = useI18n();
+  const { t } = translator;
+  const merged = mergedCellIssueText(warning, translator);
+  if (merged !== null) {
+    return (
+      <span
+        className="border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-xs font-semibold text-amber-950"
+        data-pod-warning={warning.code}
+        data-pod-warning-field={warning.field}
+      >
+        {merged}
+      </span>
+    );
+  }
   if (warning.code === "POD_FBA_ON_OTHER_POD") {
     return (
       <span

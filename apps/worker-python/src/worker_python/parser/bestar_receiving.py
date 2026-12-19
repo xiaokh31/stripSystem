@@ -13,7 +13,20 @@ from worker_python.parser.container_identity import (
     find_container_token,
     resolve_container_identity,
 )
-from worker_python.parser.workbook_source import SourceIssue, open_source_workbook
+from worker_python.parser.merged_cells import (
+    MergedCellPlan,
+    MergedIssue,
+    Placement,
+    plan_merged_cells,
+    read_sheet_merges,
+    shipment_warning,
+)
+from worker_python.parser.shipment_fields import ShipmentWarning
+from worker_python.parser.workbook_source import (
+    SheetMergedRanges,
+    SourceIssue,
+    open_source_workbook,
+)
 from worker_python.parser.workbook_warnings import ignore_openpyxl_conditional_formatting_warning
 
 
@@ -31,6 +44,14 @@ class BestarParseIssue:
 
 
 @dataclass(frozen=True)
+class MergedCellBestarParseIssue(BestarParseIssue):
+    """FILE-UPLOAD-04 merged-cell issue: also names the merged rows (data only)."""
+
+    merged_first_row: int | None = None
+    merged_last_row: int | None = None
+
+
+@dataclass(frozen=True)
 class BestarReceivingLine:
     rowNumber: int
     itemNo: str | None
@@ -39,11 +60,12 @@ class BestarReceivingLine:
     totalSkidCount: int | None
     raw_json: dict[str, Any]
     # Shipment fields (AMZ-POD-01): the Bestar receiving layout has no FBA, Ref# or
-    # weight column, so these stay null and never produce warnings.
+    # weight column, so these stay null. The only line warnings are the
+    # FILE-UPLOAD-04 merged-cartons codes.
     fbaShipmentId: str | None = None
     referenceNo: str | None = None
     weightKg: float | None = None
-    shipmentWarnings: tuple[()] = ()
+    shipmentWarnings: tuple[ShipmentWarning, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -81,6 +103,22 @@ FIELD_ALIASES = {
     "totalSkidCount": ("TOTAL SKID COUNT",),
 }
 
+# FILE-UPLOAD-04: same merged-cell rule as the unloading plan parser. Skid count
+# is a quantity (counted once) without codes of its own.
+MERGED_QUANTITY_FIELDS = frozenset({"totalCartons", "totalSkidCount"})
+MERGED_PLACEMENT = {"totalCartons": Placement(top_level=True, line_level=True)}
+
+
+@dataclass(frozen=True)
+class _RowEntry:
+    row_number: int
+    row: tuple[Any, ...]
+    raw_json: dict[str, Any]
+    summary: bool
+    detail: bool = False
+    line: BestarReceivingLine | None = None
+    warnings: tuple[BestarParseIssue, ...] = ()
+
 
 def parse_bestar_receiving(
     path: Path, original_filename: str | None = None
@@ -92,6 +130,8 @@ def parse_bestar_receiving(
         "detectorReason": detection.reason,
         "matchedSheet": detection.matched_sheet,
         "matchedRow": detection.matched_row,
+        # FILE-UPLOAD-04: merges expanded by this parse; always present.
+        "mergedCells": [],
     }
 
     if detection.format_type != FormatType.BESTAR_RECEIVING:
@@ -165,11 +205,13 @@ def parse_bestar_receiving(
             identity = resolve_container_identity(
                 header_metadata["containerText"], original_filename or path.name
             )
-            lines, warnings = _parse_lines(
+            lines, warnings, merge_plan = _parse_lines(
                 worksheet=worksheet,
                 header_row=detection.matched_row,
                 headers=headers,
                 field_columns=field_columns,
+                sheet_name=detection.matched_sheet,
+                merged=read_sheet_merges(path, detection.matched_sheet),
             )
     finally:
         source.close()
@@ -199,6 +241,7 @@ def parse_bestar_receiving(
 
     metadata["containerSource"] = identity.containerSource
     metadata["fieldColumns"] = field_columns
+    metadata["mergedCells"] = merge_plan.metadata()
 
     return BestarReceivingParseResult(
         containerNo=identity.containerNo,
@@ -224,10 +267,11 @@ def _parse_lines(
     header_row: int,
     headers: tuple[str, ...],
     field_columns: dict[str, int],
-) -> tuple[list[BestarReceivingLine], list[BestarParseIssue]]:
-    lines: list[BestarReceivingLine] = []
-    warnings: list[BestarParseIssue] = []
-
+    sheet_name: str,
+    merged: SheetMergedRanges | None,
+) -> tuple[list[BestarReceivingLine], list[BestarParseIssue], MergedCellPlan]:
+    # Pass 1: row types from the raw cells, exactly as before FILE-UPLOAD-04.
+    entries: list[_RowEntry] = []
     for row_number, row in enumerate(
         worksheet.iter_rows(min_row=header_row + 1, values_only=True),
         start=header_row + 1,
@@ -237,50 +281,109 @@ def _parse_lines(
 
         raw_json = _raw_json(headers, row)
         if _is_summary_row(raw_json):
+            entries.append(_RowEntry(row_number, row, raw_json, summary=True))
+            continue
+
+        line, line_warnings = _parse_line(row_number, raw_json, field_columns)
+        entries.append(
+            _RowEntry(
+                row_number,
+                row,
+                raw_json,
+                summary=False,
+                detail=_has_item_signal(line),
+                line=line,
+                warnings=tuple(line_warnings),
+            )
+        )
+
+    plan = plan_merged_cells(
+        sheet_name,
+        merged,
+        header_row=header_row,
+        field_columns=field_columns,
+        quantity_fields=MERGED_QUANTITY_FIELDS,
+        detail_rows={entry.row_number for entry in entries if entry.detail},
+    )
+    rows_by_number = {entry.row_number: entry.row for entry in entries}
+
+    lines: list[BestarReceivingLine] = []
+    warnings: list[BestarParseIssue] = []
+    for entry in entries:
+        if entry.summary:
             warnings.append(
                 BestarParseIssue(
                     code="SUMMARY_ROW_SKIPPED",
                     message="Skipped Bestar total row so item cartons are not double counted.",
-                    row_number=row_number,
+                    row_number=entry.row_number,
                 )
             )
             continue
 
-        line, line_warnings = _parse_line(row_number, raw_json, field_columns)
+        assert entry.line is not None
+        line, line_warnings = entry.line, list(entry.warnings)
+        if entry.detail and plan.affects(entry.row_number):
+            effective = _raw_json(
+                headers, plan.effective_row(entry.row_number, entry.row, rows_by_number)
+            )
+            line, line_warnings = _parse_line(
+                entry.row_number,
+                entry.raw_json,
+                field_columns,
+                values=effective,
+                merge_plan=plan,
+            )
         warnings.extend(line_warnings)
-        if not _has_item_signal(line):
+        if not entry.detail:
             warnings.append(
                 BestarParseIssue(
                     code="UNPARSEABLE_ROW_SKIPPED",
                     message="Skipped a non-empty row without recognizable Bestar item fields.",
-                    row_number=row_number,
+                    row_number=entry.row_number,
                 )
             )
             continue
 
         lines.append(line)
 
-    return lines, warnings
+    # Bestar lists carry no destination, so a merge cannot cross destinations.
+    warnings.extend(_merged_parse_issue(issue) for issue in plan.limit_issues())
+    return lines, warnings, plan
 
 
 def _parse_line(
     row_number: int,
     raw_json: dict[str, Any],
     field_columns: dict[str, int],
+    *,
+    values: dict[str, Any] | None = None,
+    merge_plan: MergedCellPlan | None = None,
 ) -> tuple[BestarReceivingLine, list[BestarParseIssue]]:
+    """Parse one row. ``values`` are the effective cells (FILE-UPLOAD-04 merges
+    expanded); ``raw_json`` is kept on the line unchanged."""
+
     warnings: list[BestarParseIssue] = []
-    total_cartons, cartons_warning = _number(raw_json, field_columns, "totalCartons", row_number)
-    total_skids, skids_warning = _number(raw_json, field_columns, "totalSkidCount", row_number)
+    if values is None:
+        values = raw_json
+    total_cartons, cartons_warning = _number(values, field_columns, "totalCartons", row_number)
+    total_skids, skids_warning = _number(values, field_columns, "totalSkidCount", row_number)
     warnings.extend(issue for issue in (cartons_warning, skids_warning) if issue)
+
+    line_warnings: tuple[ShipmentWarning, ...] = ()
+    if merge_plan is not None:
+        top_level, line_level = merge_plan.row_issues(row_number, MERGED_PLACEMENT)
+        warnings.extend(_merged_parse_issue(issue) for issue in top_level)
+        line_warnings = tuple(shipment_warning(issue) for issue in line_level)
 
     return (
         BestarReceivingLine(
             rowNumber=row_number,
-            itemNo=_text(raw_json, field_columns, "itemNo"),
-            description=_text(raw_json, field_columns, "description"),
+            itemNo=_text(values, field_columns, "itemNo"),
+            description=_text(values, field_columns, "description"),
             totalCartons=int(total_cartons) if total_cartons is not None else None,
             totalSkidCount=int(total_skids) if total_skids is not None else None,
             raw_json=raw_json,
+            shipmentWarnings=line_warnings,
         ),
         warnings,
     )
@@ -481,6 +584,17 @@ def _empty_error_result(
         warnings=(),
         errors=(issue,),
         rawMetadata=metadata,
+    )
+
+
+def _merged_parse_issue(issue: MergedIssue) -> MergedCellBestarParseIssue:
+    return MergedCellBestarParseIssue(
+        code=issue.code,
+        message=issue.message,
+        row_number=issue.row_number,
+        field=issue.field,
+        merged_first_row=issue.first_row,
+        merged_last_row=issue.last_row,
     )
 
 

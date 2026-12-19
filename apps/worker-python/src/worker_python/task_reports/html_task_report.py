@@ -28,6 +28,17 @@ class TaskIssue:
 
 
 @dataclass(frozen=True)
+class MergedCellTaskIssue(TaskIssue):
+    """FILE-UPLOAD-04: a merged-cell issue also names the merged rows.
+
+    A subclass, so every other issue keeps its exact JSON shape.
+    """
+
+    mergedFirstRow: int | None = None
+    mergedLastRow: int | None = None
+
+
+@dataclass(frozen=True)
 class TaskDestinationSummary:
     destinationCode: str | None
     destinationGroup: str | None
@@ -452,12 +463,22 @@ def _issue_from_any(value: Any, *, code: str | None = None) -> TaskIssue:
     if isinstance(value, str):
         return TaskIssue(code=code or "MESSAGE", message=value)
 
-    return TaskIssue(
-        code=str(getattr(value, "code", code or "MESSAGE")),
-        message=str(getattr(value, "message", value)),
-        rowNumber=getattr(value, "row_number", getattr(value, "rowNumber", None)),
-        field=getattr(value, "field", None),
-    )
+    issue_code = str(getattr(value, "code", code or "MESSAGE"))
+    message = str(getattr(value, "message", value))
+    row_number = getattr(value, "row_number", getattr(value, "rowNumber", None))
+    field = getattr(value, "field", None)
+    first_row = getattr(value, "merged_first_row", None)
+    last_row = getattr(value, "merged_last_row", None)
+    if first_row is not None or last_row is not None:
+        return MergedCellTaskIssue(
+            code=issue_code,
+            message=message,
+            rowNumber=row_number,
+            field=field,
+            mergedFirstRow=first_row,
+            mergedLastRow=last_row,
+        )
+    return TaskIssue(code=issue_code, message=message, rowNumber=row_number, field=field)
 
 
 def _status(warnings: tuple[TaskIssue, ...], errors: tuple[TaskIssue, ...]) -> str:

@@ -3490,6 +3490,9 @@ export interface PodLineWarning {
   code: string;
   field?: string;
   podNumbers?: string[];
+  /** FILE-UPLOAD-04: sheet rows of the merged cell (MERGED_CELL_VALUE_*). */
+  mergedFirstRow?: number;
+  mergedLastRow?: number;
 }
 
 export interface PodCandidateLine {

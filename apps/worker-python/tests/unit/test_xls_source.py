@@ -51,6 +51,8 @@ XLS_EQUIVALENCE_FIXTURES = (
     "137675 JXJU3246131  PO#3404  BESTAR",
     "EGSU1196743-收货派送计划",
     "DRYU9800413 - Unloading Plan",
+    # FILE-UPLOAD-04: vertically merged destination / waybill / weight / volume cells.
+    "UETU7421343 UNLOADING PLAN",
 )
 
 # LibreOffice's BIFF8 export drops empty cells that the .xlsx stores explicitly:
@@ -60,7 +62,14 @@ XLS_EQUIVALENCE_FIXTURES = (
 # not of the reader: a real .xls empty string stays "" (see
 # test_xls_cell_types_are_normalized_like_xlsx). Every other field, including
 # every non-empty raw_json value, must still be identical.
-LIBREOFFICE_EMPTY_CELL_FIXTURES = frozenset({"Unloading Plan SMCU1012780"})
+LIBREOFFICE_EMPTY_CELL_FIXTURES = frozenset(
+    {"Unloading Plan SMCU1012780", "UETU7421343 UNLOADING PLAN"}
+)
+# FILE-UPLOAD-04: a cell covered by a merge has no value in the normalized .xls
+# workbook (openpyxl keeps only the top-left value), while the .xlsx may store a
+# value Excel does not show (the real sample's hidden zeros). The parser ignores
+# covered cells either way, so only their raw_json entries may differ.
+MERGED_COVERED_CELL_FIXTURES = frozenset({"UETU7421343 UNLOADING PLAN"})
 
 CFB_MAGIC = bytes.fromhex("D0CF11E0A1B11AE1")
 FORMAT_METADATA_KEYS = {"sourceFile", "sourceFormat", "source_format"}
@@ -105,6 +114,41 @@ def _without_empty_raw_cells(parsed_result: dict[str, Any]) -> dict[str, Any]:
     return {**parsed_result, "lines": lines}
 
 
+def _without_covered_raw_cells(parsed_result: dict[str, Any], xlsx: Path) -> dict[str, Any]:
+    from openpyxl import load_workbook
+
+    from worker_python.parser.unloading_plan_cn import _unique_headers
+
+    metadata = parsed_result["rawMetadata"]
+    workbook = load_workbook(xlsx, read_only=True, data_only=True)
+    try:
+        header_values = next(
+            workbook[metadata["matchedSheet"]].iter_rows(
+                min_row=metadata["matchedRow"], max_row=metadata["matchedRow"], values_only=True
+            )
+        )
+    finally:
+        workbook.close()
+    headers = _unique_headers(header_values)
+    covered: dict[int, set[str]] = {}
+    for merge in metadata["mergedCells"]:
+        header = headers[metadata["fieldColumns"][merge["field"]]]
+        for row in range(merge["firstRow"] + 1, merge["lastRow"] + 1):
+            covered.setdefault(row, set()).add(header)
+    lines = [
+        {
+            **line,
+            "raw_json": {
+                key: value
+                for key, value in (line.get("raw_json") or {}).items()
+                if key not in covered.get(line["rowNumber"], set())
+            },
+        }
+        for line in parsed_result["lines"]
+    ]
+    return {**parsed_result, "lines": lines}
+
+
 def _pallet_plans(payload: dict[str, Any]) -> Any:
     pallet_result = payload["pallet_result"] or {}
     return [
@@ -134,6 +178,11 @@ def test_xls_conversion_of_real_sample_parses_exactly_like_the_xlsx(
     )
     expected_result = _without_format_metadata(expected["parsed_result"])
     actual_result = _without_format_metadata(actual["parsed_result"])
+    if stem in MERGED_COVERED_CELL_FIXTURES:
+        assert expected_result["rawMetadata"]["mergedCells"], "fixture must expand merges"
+        assert actual_result != expected_result, "artifact gone: make this fixture strict"
+        expected_result = _without_covered_raw_cells(expected_result, xlsx)
+        actual_result = _without_covered_raw_cells(actual_result, xlsx)
     if stem in LIBREOFFICE_EMPTY_CELL_FIXTURES:
         assert actual_result != expected_result, "artifact gone: make this fixture strict"
         expected_result = _without_empty_raw_cells(expected_result)

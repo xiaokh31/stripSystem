@@ -28,7 +28,19 @@ from worker_python.parser.container_identity import (
     find_container_token,
     resolve_container_identity,
 )
-from worker_python.parser.workbook_source import SourceIssue, open_source_workbook
+from worker_python.parser.merged_cells import (
+    MergedCellPlan,
+    MergedIssue,
+    Placement,
+    plan_merged_cells,
+    read_sheet_merges,
+    shipment_warning,
+)
+from worker_python.parser.workbook_source import (
+    SheetMergedRanges,
+    SourceIssue,
+    open_source_workbook,
+)
 from worker_python.parser.workbook_warnings import ignore_openpyxl_conditional_formatting_warning
 
 
@@ -65,6 +77,17 @@ class ParseIssue:
     message: str
     row_number: int | None = None
     field: str | None = None
+
+
+@dataclass(frozen=True)
+class MergedCellParseIssue(ParseIssue):
+    """FILE-UPLOAD-04 merged-cell issue: also names the merged rows (data only).
+
+    A subclass, so every other issue keeps its exact JSON shape.
+    """
+
+    merged_first_row: int | None = None
+    merged_last_row: int | None = None
 
 
 @dataclass(frozen=True)
@@ -132,6 +155,26 @@ FIELD_ALIASES = {
 
 SUMMARY_MARKERS = ("汇总", "合计", "总计", "TOTAL")
 
+# FILE-UPLOAD-04: quantity columns keep a merged total on the first row only;
+# placement of SHARED / TOTAL per field (see merged_cells).
+MERGED_QUANTITY_FIELDS = frozenset({"cartons", "weight", FIELD_WEIGHT_KG, "volumeCbm"})
+MERGED_PLACEMENT = {
+    "cartons": Placement(top_level=True, line_level=True),
+    "volumeCbm": Placement(top_level=True, line_level=False),
+    FIELD_WEIGHT_KG: Placement(top_level=False, line_level=True),
+}
+
+
+@dataclass(frozen=True)
+class _RowEntry:
+    row_number: int
+    row: tuple[Any, ...]
+    raw_json: dict[str, Any]
+    summary: bool
+    detail: bool = False
+    line: ParsedLine | None = None
+    warnings: tuple[ParseIssue, ...] = ()
+
 
 def parse_unloading_plan_cn(
     path: Path, original_filename: str | None = None
@@ -143,6 +186,8 @@ def parse_unloading_plan_cn(
         "detectorReason": detection.reason,
         "matchedSheet": detection.matched_sheet,
         "matchedRow": detection.matched_row,
+        # FILE-UPLOAD-04: merges expanded by this parse; always present.
+        "mergedCells": [],
     }
 
     if detection.format_type != FormatType.UNLOADING_PLAN_CN:
@@ -210,11 +255,13 @@ def parse_unloading_plan_cn(
                 _extract_container_text(workbook),
                 original_filename or path.name,
             )
-            lines, warnings = _parse_lines(
+            lines, warnings, merge_plan = _parse_lines(
                 worksheet=worksheet,
                 header_row=detection.matched_row,
                 raw_headers=raw_headers,
                 field_columns=field_columns,
+                sheet_name=detection.matched_sheet,
+                merged=read_sheet_merges(path, detection.matched_sheet),
             )
     finally:
         source.close()
@@ -235,6 +282,7 @@ def parse_unloading_plan_cn(
 
     metadata["containerSource"] = identity.containerSource
     metadata["fieldColumns"] = field_columns
+    metadata["mergedCells"] = merge_plan.metadata()
 
     return UnloadingPlanParseResult(
         containerNo=identity.containerNo,
@@ -257,10 +305,11 @@ def _parse_lines(
     header_row: int,
     raw_headers: tuple[str, ...],
     field_columns: dict[str, int],
-) -> tuple[list[ParsedLine], list[ParseIssue]]:
-    lines: list[ParsedLine] = []
-    warnings: list[ParseIssue] = []
-
+    sheet_name: str,
+    merged: SheetMergedRanges | None,
+) -> tuple[list[ParsedLine], list[ParseIssue], MergedCellPlan]:
+    # Pass 1: row types from the raw cells, exactly as before FILE-UPLOAD-04.
+    entries: list[_RowEntry] = []
     for row_number, row in enumerate(
         worksheet.iter_rows(min_row=header_row + 1, values_only=True),
         start=header_row + 1,
@@ -270,57 +319,119 @@ def _parse_lines(
 
         raw_json = _raw_json(raw_headers, row)
         if _is_summary_row(raw_json):
+            entries.append(_RowEntry(row_number, row, raw_json, summary=True))
+            continue
+
+        line, line_warnings = _parse_line(row_number, raw_json, field_columns)
+        entries.append(
+            _RowEntry(
+                row_number,
+                row,
+                raw_json,
+                summary=False,
+                detail=_has_detail_signal(line),
+                line=line,
+                warnings=tuple(line_warnings),
+            )
+        )
+
+    plan = plan_merged_cells(
+        sheet_name,
+        merged,
+        header_row=header_row,
+        field_columns=field_columns,
+        quantity_fields=MERGED_QUANTITY_FIELDS,
+        detail_rows={entry.row_number for entry in entries if entry.detail},
+    )
+    rows_by_number = {entry.row_number: entry.row for entry in entries}
+
+    # Pass 2: detail rows inside an expanded merge are parsed from their
+    # effective values; every other row keeps its pass-1 result.
+    lines: list[ParsedLine] = []
+    warnings: list[ParseIssue] = []
+    for entry in entries:
+        if entry.summary:
             warnings.append(
                 ParseIssue(
                     code="NON_DETAIL_ROW_SKIPPED",
                     message="Skipped a summary or total row after the header.",
-                    row_number=row_number,
+                    row_number=entry.row_number,
                 )
             )
             continue
 
-        line, line_warnings = _parse_line(row_number, raw_json, field_columns)
+        assert entry.line is not None
+        line, line_warnings = entry.line, list(entry.warnings)
+        if entry.detail and plan.affects(entry.row_number):
+            effective = _raw_json(
+                raw_headers,
+                plan.effective_row(entry.row_number, entry.row, rows_by_number),
+            )
+            line, line_warnings = _parse_line(
+                entry.row_number,
+                entry.raw_json,
+                field_columns,
+                values=effective,
+                merge_plan=plan,
+            )
         warnings.extend(line_warnings)
 
-        if not _has_detail_signal(line):
+        if not entry.detail:
             warnings.append(
                 ParseIssue(
                     code="UNPARSEABLE_ROW_SKIPPED",
                     message="Skipped a non-empty row without recognizable detail fields.",
-                    row_number=row_number,
+                    row_number=entry.row_number,
                 )
             )
             continue
 
         lines.append(line)
 
-    return lines, warnings
+    warnings.extend(
+        _merged_parse_issue(issue)
+        for issue in plan.crosses_destination_issues(
+            {line.rowNumber: line.destinationCode for line in lines},
+            MERGED_PLACEMENT,
+        )
+    )
+    warnings.extend(_merged_parse_issue(issue) for issue in plan.limit_issues())
+    return lines, warnings, plan
 
 
 def _parse_line(
     row_number: int,
     raw_json: dict[str, Any],
     field_columns: dict[str, int],
+    *,
+    values: dict[str, Any] | None = None,
+    merge_plan: MergedCellPlan | None = None,
 ) -> tuple[ParsedLine, list[ParseIssue]]:
-    warnings: list[ParseIssue] = []
+    """Parse one row. ``values`` are the effective cells (FILE-UPLOAD-04 merges
+    expanded); ``raw_json`` is kept on the line unchanged."""
 
-    cartons, cartons_warning = _number(raw_json, field_columns, "cartons", row_number)
-    if is_placeholder(_raw_field(raw_json, field_columns, "weight")):
+    warnings: list[ParseIssue] = []
+    if values is None:
+        values = raw_json
+    shared = merge_plan.shared_fields(row_number) if merge_plan else frozenset()
+
+    cartons, cartons_warning = _number(values, field_columns, "cartons", row_number)
+    if is_placeholder(_raw_field(values, field_columns, "weight")):
         weight, weight_warning = None, None
     else:
-        weight, weight_warning = _number(raw_json, field_columns, "weight", row_number)
-    volume, volume_warning = _number(raw_json, field_columns, "volumeCbm", row_number)
+        weight, weight_warning = _number(values, field_columns, "weight", row_number)
+    volume, volume_warning = _number(values, field_columns, "volumeCbm", row_number)
     warnings.extend(issue for issue in (cartons_warning, weight_warning, volume_warning) if issue)
 
     cartons_int = int(cartons) if cartons is not None else None
     volume_float = float(volume) if volume is not None else None
     weight_float = float(weight) if weight is not None else None
-    waybill_no = _text(raw_json, field_columns, "waybillNo")
-    fba_no = _text(raw_json, field_columns, "fbaNo")
-    po_number = _text(raw_json, field_columns, "poNumber")
-    destination_code = _text(raw_json, field_columns, "destinationCode")
-    delivery_method = _text(raw_json, field_columns, "deliveryMethod")
-    note = _text(raw_json, field_columns, "note")
+    waybill_no = _text(values, field_columns, "waybillNo")
+    fba_no = _text(values, field_columns, "fbaNo")
+    po_number = _text(values, field_columns, "poNumber")
+    destination_code = _text(values, field_columns, "destinationCode")
+    delivery_method = _text(values, field_columns, "deliveryMethod")
+    note = _text(values, field_columns, "note")
     package_type = detect_package_type_from_values(
         (
             waybill_no,
@@ -329,7 +440,7 @@ def _parse_line(
             destination_code,
             delivery_method,
             note,
-            *raw_json.values(),
+            *values.values(),
         )
     )
 
@@ -342,7 +453,7 @@ def _parse_line(
                 field="destinationCode",
             )
         )
-    if cartons_int is None or cartons_int == 0:
+    if (cartons_int is None or cartons_int == 0) and "cartons" not in shared:
         warnings.append(
             ParseIssue(
                 code="MISSING_CARTONS",
@@ -352,14 +463,15 @@ def _parse_line(
             )
         )
     if volume_float is None:
-        warnings.append(
-            ParseIssue(
-                code="MISSING_VOLUME",
-                message="Volume is missing.",
-                row_number=row_number,
-                field="volumeCbm",
+        if "volumeCbm" not in shared:
+            warnings.append(
+                ParseIssue(
+                    code="MISSING_VOLUME",
+                    message="Volume is missing.",
+                    row_number=row_number,
+                    field="volumeCbm",
+                )
             )
-        )
     elif cartons_int is not None and cartons_int > 0 and volume_float == 0:
         warnings.append(
             ParseIssue(
@@ -394,26 +506,33 @@ def _parse_line(
 
     fba = (
         normalize_fba_shipment_id(
-            _raw_field(raw_json, field_columns, FIELD_FBA_SHIPMENT_ID)
+            _raw_field(values, field_columns, FIELD_FBA_SHIPMENT_ID)
         )
         if FIELD_FBA_SHIPMENT_ID in field_columns
         else None
     )
     reference_no = normalize_reference_no(
-        _raw_field(raw_json, field_columns, FIELD_REFERENCE_NO)
+        _raw_field(values, field_columns, FIELD_REFERENCE_NO)
     )
-    line_shipment_warnings = shipment_warnings(
-        row_number,
-        shipment_field_issues(
-            destination_code=destination_code,
-            fba=fba,
-            reference_no=reference_no,
-            reference_declared=FIELD_REFERENCE_NO in field_columns,
-            weight_kg=weight_float,
-            weight_declared=FIELD_WEIGHT_KG in field_columns,
-            weight_invalid=weight_warning is not None,
-        ),
+    field_issues = shipment_field_issues(
+        destination_code=destination_code,
+        fba=fba,
+        reference_no=reference_no,
+        reference_declared=FIELD_REFERENCE_NO in field_columns,
+        weight_kg=weight_float,
+        weight_declared=FIELD_WEIGHT_KG in field_columns,
+        weight_invalid=weight_warning is not None,
     )
+    if FIELD_WEIGHT_KG in shared:
+        # The weight is the anchor row's total, not missing (FILE-UPLOAD-04).
+        field_issues = [issue for issue in field_issues if issue.field != FIELD_WEIGHT_KG]
+    line_shipment_warnings = shipment_warnings(row_number, field_issues)
+    if merge_plan is not None:
+        top_level, line_level = merge_plan.row_issues(row_number, MERGED_PLACEMENT)
+        warnings.extend(_merged_parse_issue(issue) for issue in top_level)
+        line_shipment_warnings = line_shipment_warnings + tuple(
+            shipment_warning(issue) for issue in line_level
+        )
 
     return (
         ParsedLine(
@@ -745,6 +864,17 @@ def _empty_error_result(
         warnings=(),
         errors=(issue,),
         rawMetadata=metadata,
+    )
+
+
+def _merged_parse_issue(issue: MergedIssue) -> MergedCellParseIssue:
+    return MergedCellParseIssue(
+        code=issue.code,
+        message=issue.message,
+        row_number=issue.row_number,
+        field=issue.field,
+        merged_first_row=issue.first_row,
+        merged_last_row=issue.last_row,
     )
 
 

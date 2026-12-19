@@ -49,7 +49,9 @@ NON_FBA_VALUE_FIXTURE = FIXTURE_DIR / "MATU4645066 unloading plan.xlsx"
 BESTAR_FIXTURE = FIXTURE_DIR / "137675 JXJU3246131  PO#3404  BESTAR.xlsx"
 
 # Per real file: (Fulfillment Center rows, FC rows whose source cell holds one FBA ID).
-# Counted independently from the raw cells (FBA column + destination column).
+# Counted independently from the cells (FBA column + destination column, a
+# vertically merged cell read from its first row): see
+# test_fc_fba_coverage_table_matches_an_independent_merge_aware_cell_count.
 FC_FBA_COVERAGE = {
     "BEAU5601716 UNLOADING PLAN.xlsx": (47, 47),
     "CAAU8011090 UNLOADING PLAN.xlsx": (39, 39),
@@ -71,7 +73,8 @@ FC_FBA_COVERAGE = {
     "TIIU5743831 UNLOADING PLAN.xlsx": (25, 25),
     "TXGU5580229 UNLOADING PLAN.xlsx": (32, 32),
     "TXGU8484260 UNLOADING PLAN.xlsx": (54, 54),
-    "UETU7421343 UNLOADING PLAN.xlsx": (4, 4),
+    # FILE-UPLOAD-04: 22 rows sit under merged destination cells; (4, 4) before.
+    "UETU7421343 UNLOADING PLAN.xlsx": (26, 26),
     "Unloading Plan CAIU4555930.xlsx": (62, 62),
     "Unloading Plan CSNU8404122.xlsx": (0, 0),
     "Unloading Plan CSNU8877228.xlsx": (14, 14),
@@ -172,6 +175,76 @@ def test_fc_fba_coverage_matches_source_rows_for_every_real_sample(filename: str
         line.rowNumber for line in fc_lines if line.fbaShipmentId is None
     }
     _assert_no_top_level_shipment_warnings(result)
+
+
+_DESTINATION_HEADERS = ("派送目的地", "仓库代码")
+_FBA_HEADERS = ("FBA NO.", "FBA", "扩展单号")
+_FBA_TOKEN = re.compile(r"(?<![0-9A-Z])FBA[0-9A-Z]+")
+
+
+def _header_key(value: object) -> str:
+    return re.sub(r"\s+", "", str(value or "")).upper()
+
+
+def _column_of(headers: list[str], aliases: tuple[str, ...]) -> int:
+    for alias in aliases:
+        if _header_key(alias) in headers:
+            return headers.index(_header_key(alias)) + 1
+    raise AssertionError(f"no column for {aliases}")
+
+
+@pytest.mark.parametrize("filename", sorted(FC_FBA_COVERAGE))
+def test_fc_fba_coverage_table_matches_an_independent_merge_aware_cell_count(
+    filename: str,
+) -> None:
+    """Counts FC rows from the cells with openpyxl normal mode, not the parser.
+
+    FILE-UPLOAD-04: a vertical single-column merge below the header row gives its
+    first row's value to every row it covers.
+    """
+    from openpyxl import load_workbook
+
+    from worker_python.parser import detect_excel_format
+    from worker_python.parser.workbook_warnings import (
+        ignore_openpyxl_conditional_formatting_warning,
+    )
+
+    path = FIXTURE_DIR / filename
+    detection = detect_excel_format(path)
+    with ignore_openpyxl_conditional_formatting_warning():
+        workbook = load_workbook(path, read_only=False, data_only=True)
+    try:
+        worksheet = workbook[detection.matched_sheet]
+        header_row = detection.matched_row
+        headers = [_header_key(cell.value) for cell in worksheet[header_row]]
+        destination_column = _column_of(headers, _DESTINATION_HEADERS)
+        fba_column = _column_of(headers, _FBA_HEADERS)
+        merges = [
+            cell_range
+            for cell_range in worksheet.merged_cells.ranges
+            if cell_range.min_col == cell_range.max_col
+            and cell_range.min_row > header_row
+        ]
+
+        def value(row: int, column: int) -> object:
+            for cell_range in merges:
+                if cell_range.min_col == column and cell_range.min_row <= row <= cell_range.max_row:
+                    return worksheet.cell(row=cell_range.min_row, column=column).value
+            return worksheet.cell(row=row, column=column).value
+
+        fc_rows = with_fba = 0
+        for row in range(header_row + 1, worksheet.max_row + 1):
+            destination = value(row, destination_column)
+            if destination is None or not is_fulfillment_center_code(str(destination)):
+                continue
+            fc_rows += 1
+            fba = value(row, fba_column)
+            if fba is not None and _FBA_TOKEN.search(str(fba).strip().upper()):
+                with_fba += 1
+    finally:
+        workbook.close()
+
+    assert (fc_rows, with_fba) == FC_FBA_COVERAGE[filename]
 
 
 def test_all_real_samples_are_covered_by_the_coverage_table() -> None:
@@ -460,6 +533,9 @@ def test_profile_shipment_field_boundaries(tmp_path: Path) -> None:
 # cartons, volume, weight, fbaNo, poNumber; destination summaries; non-shipment
 # warnings and errors) computed with the parser as it was before AMZ-POD-01.
 # Shipment fields are additive: these must never change because of them.
+# FILE-UPLOAD-04 changed exactly one digest (UETU7421343, the only real sample
+# with merged cells in mapped data columns); it was
+# 9e098d8b811bd424964f7ef80bbbec777a25739e226658034bc86a0db951a4d6.
 LEGACY_OUTPUT_SHA256 = {
     "BEAU5601716 UNLOADING PLAN.xlsx": "7bca6b46cd82b1b564d04d80dfeaa1cdeb74327c9b9707d443b25058bd69a7a5",
     "CAAU8011090 UNLOADING PLAN.xlsx": "aa7e4a95ae9949d7c79eb1abf35cdf9b25280a0524fe4bb79005bbfaf2b62699",
@@ -481,7 +557,7 @@ LEGACY_OUTPUT_SHA256 = {
     "TIIU5743831 UNLOADING PLAN.xlsx": "617a6a85f466aabbe34f14d54bdb2ddf6a205f6792f6e5ba195ac7860c01cf83",
     "TXGU5580229 UNLOADING PLAN.xlsx": "661589514314abd1d714d221e901a8877d6b6d734367f6370800df9c7fd92673",
     "TXGU8484260 UNLOADING PLAN.xlsx": "3663b919e4899df229bdcc40928ffac80517c59ec96a7227e95a7cf2baf66e51",
-    "UETU7421343 UNLOADING PLAN.xlsx": "9e098d8b811bd424964f7ef80bbbec777a25739e226658034bc86a0db951a4d6",
+    "UETU7421343 UNLOADING PLAN.xlsx": "0e7a785dd4de718b93649b5570dbb0c81e8c4b848d1e5369608a9238aa88f021",
     "Unloading Plan CAIU4555930.xlsx": "43e57124d503b14ac3880a8fe60bcce0865bbc35969574d366dfd898888cc777",
     "Unloading Plan CSNU8404122.xlsx": "a60f58b90ed8a8714249cffe7a9bbf36a9b246c97b36ddf329cbcfadf958c7c6",
     "Unloading Plan CSNU8877228.xlsx": "1f11fd5cc002134939fe3cf333a17f472a78db93ce248963653a769f8e0dee15",

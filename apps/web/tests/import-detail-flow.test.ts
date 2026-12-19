@@ -234,3 +234,64 @@ test("FILE-UPLOAD-03 container-marker and multi-sheet codes map to one language 
     assert.ok(LOCALE_MESSAGES["zh-CN"][key]);
   }
 });
+
+test("FILE-UPLOAD-04 merged-cell codes show localized field names and rows, one language at a time", async () => {
+  const { issueList: containerIssueList } = await import(
+    "../src/components/containers/container-detail-flow"
+  );
+  const { mergedCellIssueText, isMergedCellCode } = await import(
+    "../src/lib/i18n/merged-cell-labels"
+  );
+  const { createTranslator } = await import("../src/lib/i18n/translator");
+  // Synthetic rows; the worker message is English technical text and must not show.
+  const issues = [
+    { code: "MERGED_CELL_VALUE_SHARED", field: "volumeCbm", rowNumber: 25, mergedFirstRow: 24, mergedLastRow: 26, message: "x" },
+    { code: "MERGED_CELL_VALUE_TOTAL", field: "weightKg", rowNumber: 24, mergedFirstRow: 24, mergedLastRow: 26, message: "x" },
+    { code: "MERGED_CELL_VALUE_CROSSES_DESTINATION", field: "cartons", rowNumber: 4, mergedFirstRow: 4, mergedLastRow: 5, message: "x" },
+    { code: "MERGED_CELL_LIMIT_EXCEEDED", message: "x" },
+  ];
+  const expected = {
+    en: [
+      "Volume is merged with row 24 (rows 24–26 share one value).",
+      "Weight is the total of rows 24–26.",
+      "Cartons merged across rows 4–5 covers different destinations; all of it was counted on row 4. Please correct it.",
+      "Too many merged cells; they were not expanded. Please check the list.",
+    ],
+    "zh-CN": [
+      "体积与第 24 行合并（第 24–26 行共用一个值）。",
+      "重量是第 24–26 行的合计。",
+      "第 4–5 行合并的箱数跨了不同目的仓，已全部计入第 4 行，请修正。",
+      "合并单元格过多，未展开，请核对。",
+    ],
+  } as const;
+  for (const list of [issueList, containerIssueList]) {
+    assert.deepEqual(list(issues, "en"), expected.en);
+    assert.deepEqual(list(issues, "zh-CN"), expected["zh-CN"]);
+  }
+  for (const text of expected.en) {
+    assert.doesNotMatch(text, /[㐀-鿿]/u);
+    assert.doesNotMatch(text, /weightKg|volumeCbm|MERGED_CELL/u);
+  }
+  for (const text of expected["zh-CN"]) {
+    assert.doesNotMatch(text, /[A-Za-z]{3,}/u);
+  }
+
+  const zh = createTranslator("zh-CN");
+  // Bestar's carton field reads as cartons too; an unknown field is a plain "value".
+  assert.equal(
+    mergedCellIssueText({ code: "MERGED_CELL_VALUE_SHARED", field: "totalCartons", mergedFirstRow: 7, mergedLastRow: 8 }, zh),
+    "箱数与第 7 行合并（第 7–8 行共用一个值）。",
+  );
+  assert.equal(
+    mergedCellIssueText({ code: "MERGED_CELL_VALUE_SHARED", field: "other", mergedFirstRow: 7, mergedLastRow: 8 }, zh),
+    "数值与第 7 行合并（第 7–8 行共用一个值）。",
+  );
+  // The API drops an invalid row number: no "row ?" sentence.
+  assert.equal(
+    mergedCellIssueText({ code: "MERGED_CELL_VALUE_TOTAL", field: "weightKg", mergedLastRow: 26 }, zh),
+    "重量来自合并单元格。",
+  );
+  assert.equal(mergedCellIssueText({ code: "WEIGHT_MISSING" }, zh), null);
+  assert.equal(isMergedCellCode("MERGED_CELL_LIMIT_EXCEEDED"), true);
+  assert.equal(isMergedCellCode("MISSING_DESTINATION"), false);
+});

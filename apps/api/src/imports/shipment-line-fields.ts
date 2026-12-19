@@ -10,7 +10,16 @@ export interface ShipmentWarning {
   code: string;
   rowNumber: number | null;
   field: string | null;
+  /**
+   * FILE-UPLOAD-04: first and last sheet row of the merged cell a
+   * `MERGED_CELL_VALUE_SHARED` / `MERGED_CELL_VALUE_TOTAL` warning refers to.
+   * Present only when the worker sent a safe integer.
+   */
+  mergedFirstRow?: number;
+  mergedLastRow?: number;
 }
+
+const MERGED_ROW_KEYS = ['mergedFirstRow', 'mergedLastRow'] as const;
 
 export interface ShipmentLineFields {
   fbaShipmentId: string | null;
@@ -50,13 +59,17 @@ export function sanitizeShipmentWarnings(value: unknown): ShipmentWarning[] {
     if (!isRecord(item)) return [];
     const code = trimmedString(item.code);
     if (!code) return [];
-    return [
-      {
-        code,
-        rowNumber: safeInteger(item.rowNumber),
-        field: trimmedString(item.field),
-      },
-    ];
+    const warning: ShipmentWarning = {
+      code,
+      rowNumber: safeInteger(item.rowNumber),
+      field: trimmedString(item.field),
+    };
+    // An invalid merged row number drops that field only, never the warning.
+    for (const key of MERGED_ROW_KEYS) {
+      const row = safeInteger(item[key]);
+      if (row !== null) warning[key] = row;
+    }
+    return [warning];
   });
 }
 

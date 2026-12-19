@@ -8,6 +8,10 @@ import type {
   PodRevisionLine,
 } from "@/lib/api-client";
 import type { MessageKey } from "@/lib/i18n/catalog";
+import {
+  MERGED_CELL_VALUE_SHARED,
+  MERGED_CELL_VALUE_TOTAL,
+} from "../../lib/i18n/merged-cell-labels";
 
 /**
  * AMZ-POD-06 POD composer rules. Pure functions so the Web behavior (override
@@ -330,10 +334,25 @@ function effectiveCartons(line: ComposerLine): number | null {
   return parseNonNegativeInteger(line.edit.cartons);
 }
 
+function mergedSourceWarning(
+  line: ComposerLine,
+  code: string,
+  field: "cartons" | "weightKg",
+): PodLineWarning | null {
+  return (
+    line.sourceWarnings.find(
+      (warning) => warning.code === code && warning.field === field,
+    ) ?? null
+  );
+}
+
 /**
  * Live warnings of one line from its current values: FBA missing, source FBA
  * doubts while the FBA is not overridden, Ref# missing, weight missing and
- * "already on POD …" while the FBA is the source FBA.
+ * "already on POD …" while the FBA is the source FBA. FILE-UPLOAD-04: a row
+ * covered by a merged weight says "merged with row N" instead of "weight
+ * missing" until a weight is entered; the anchor row says "total of rows …"
+ * while its value is unchanged (same for cartons).
  */
 export function composerLineWarnings(line: ComposerLine): PodLineWarning[] {
   const warnings: PodLineWarning[] = [];
@@ -349,7 +368,21 @@ export function composerLineWarnings(line: ComposerLine): PodLineWarning[] {
     warnings.push({ code: "REFERENCE_MISSING" });
   }
   if (!line.edit.weightKg.trim() && !line.source.weightKg) {
-    warnings.push({ code: "WEIGHT_MISSING" });
+    warnings.push(
+      mergedSourceWarning(line, MERGED_CELL_VALUE_SHARED, "weightKg") ?? {
+        code: "WEIGHT_MISSING",
+      },
+    );
+  } else if (!lineFieldChanged(line, "weightKg")) {
+    const total = mergedSourceWarning(line, MERGED_CELL_VALUE_TOTAL, "weightKg");
+    if (total) warnings.push(total);
+  }
+  if (!line.edit.cartons.trim() && line.source.cartons === null) {
+    const shared = mergedSourceWarning(line, MERGED_CELL_VALUE_SHARED, "cartons");
+    if (shared) warnings.push(shared);
+  } else if (!lineFieldChanged(line, "cartons")) {
+    const total = mergedSourceWarning(line, MERGED_CELL_VALUE_TOTAL, "cartons");
+    if (total) warnings.push(total);
   }
   if (!fbaOverridden) {
     for (const warning of line.sourceWarnings) {

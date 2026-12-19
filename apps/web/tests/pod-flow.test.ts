@@ -153,6 +153,86 @@ test("live line warnings follow the current values", () => {
   );
 });
 
+test("a row covered by a merged weight says merged, not missing, until a weight is entered (FILE-UPLOAD-04)", () => {
+  const merged = { field: "weightKg", mergedFirstRow: 24, mergedLastRow: 26 };
+  let container = composerContainerFromCandidates(
+    candidates({
+      lines: [
+        {
+          containerLineId: "a24",
+          lineNo: 24,
+          fbaShipmentId: "FBATEST0024",
+          referenceNo: "REFTEST24",
+          cartons: 9,
+          weightKg: "864.310",
+          warnings: [{ code: "MERGED_CELL_VALUE_TOTAL", ...merged }],
+        },
+        {
+          containerLineId: "c25",
+          lineNo: 25,
+          fbaShipmentId: "FBATEST0025",
+          referenceNo: "REFTEST25",
+          cartons: 4,
+          weightKg: null,
+          warnings: [{ code: "MERGED_CELL_VALUE_SHARED", ...merged }],
+        },
+      ],
+    }),
+  );
+  const line = (id: string) => container.lines.find((item) => item.containerLineId === id)!;
+  assert.deepEqual(composerLineWarnings(line("c25")), [
+    { code: "MERGED_CELL_VALUE_SHARED", ...merged },
+  ]);
+  assert.deepEqual(composerLineWarnings(line("a24")), [
+    { code: "MERGED_CELL_VALUE_TOTAL", ...merged },
+  ]);
+  container = edit(container, "c25", { weightKg: "300" });
+  container = edit(container, "a24", { weightKg: "500" });
+  assert.deepEqual(composerLineWarnings(line("c25")), []);
+  assert.deepEqual(composerLineWarnings(line("a24")), []);
+  // Entering the source value again is "unchanged": the total hint is back.
+  container = edit(container, "a24", { weightKg: "864.31" });
+  assert.deepEqual(
+    composerLineWarnings(line("a24")).map((warning) => warning.code),
+    ["MERGED_CELL_VALUE_TOTAL"],
+  );
+});
+
+test("merged cartons: covered rows say merged while empty, the anchor shows the total", () => {
+  const merged = { field: "cartons", mergedFirstRow: 5, mergedLastRow: 6 };
+  let container = composerContainerFromCandidates(
+    candidates({
+      lines: [
+        {
+          containerLineId: "a5",
+          lineNo: 5,
+          fbaShipmentId: "FBATEST0005",
+          referenceNo: "REFTEST5",
+          cartons: 40,
+          weightKg: "10",
+          warnings: [{ code: "MERGED_CELL_VALUE_TOTAL", ...merged }],
+        },
+        {
+          containerLineId: "c6",
+          lineNo: 6,
+          fbaShipmentId: "FBATEST0006",
+          referenceNo: "REFTEST6",
+          cartons: null,
+          weightKg: "10",
+          warnings: [{ code: "MERGED_CELL_VALUE_SHARED", ...merged }],
+        },
+      ],
+    }),
+  );
+  const line = (id: string) => container.lines.find((item) => item.containerLineId === id)!;
+  assert.deepEqual(composerLineWarnings(line("c6")), [{ code: "MERGED_CELL_VALUE_SHARED", ...merged }]);
+  assert.deepEqual(composerLineWarnings(line("a5")), [{ code: "MERGED_CELL_VALUE_TOTAL", ...merged }]);
+  container = edit(container, "c6", { cartons: "20" });
+  container = edit(container, "a5", { cartons: "20" });
+  assert.deepEqual(composerLineWarnings(line("c6")), []);
+  assert.deepEqual(composerLineWarnings(line("a5")), []);
+});
+
 test("an edit restores ticks, overrides and pallet override from the saved revision", () => {
   const saved: PodRevisionContainer = {
     containerId: "c1",

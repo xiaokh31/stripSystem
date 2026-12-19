@@ -1637,6 +1637,19 @@ export const enMessages = {
     "The .xls workbook is too large or took too long to read.",
   "i18n.parserIssue.zeroVolumeWithCartons":
     "Volume is zero while cartons are greater than zero; 0.01 CBM was used for pallet calculation.",
+  // FILE-UPLOAD-04: merged cells across rows.
+  "i18n.mergedCell.shared":
+    "{field} is merged with row {first} (rows {first}–{last} share one value).",
+  "i18n.mergedCell.total": "{field} is the total of rows {first}–{last}.",
+  "i18n.mergedCell.crossesDestination":
+    "{field} merged across rows {first}–{last} covers different destinations; all of it was counted on row {first}. Please correct it.",
+  "i18n.mergedCell.limitExceeded":
+    "Too many merged cells; they were not expanded. Please check the list.",
+  "i18n.mergedCell.rowsUnknown": "{field} comes from a merged cell.",
+  "i18n.mergedCell.field.cartons": "Cartons",
+  "i18n.mergedCell.field.volume": "Volume",
+  "i18n.mergedCell.field.weight": "Weight",
+  "i18n.mergedCell.field.value": "Value",
   "i18n.containers.count": "{count} container(s)",
   "i18n.containers.consolidated.badge": "Consolidated",
   "i18n.containers.consolidated.tooltip": "Marked with B after the container number: part of the goods were unloaded in the US and the rest came by 53-foot trailer with other cargo. The container number is stored without B.",

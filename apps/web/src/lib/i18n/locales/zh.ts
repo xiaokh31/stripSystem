@@ -1527,6 +1527,16 @@ export const zhMessages = {
     "该 .xls 工作簿过大或读取超时。",
   "i18n.parserIssue.zeroVolumeWithCartons":
     "体积为 0 但箱数大于 0；托盘计算已按 0.01 CBM 处理。",
+  "i18n.mergedCell.shared": "{field}与第 {first} 行合并（第 {first}–{last} 行共用一个值）。",
+  "i18n.mergedCell.total": "{field}是第 {first}–{last} 行的合计。",
+  "i18n.mergedCell.crossesDestination":
+    "第 {first}–{last} 行合并的{field}跨了不同目的仓，已全部计入第 {first} 行，请修正。",
+  "i18n.mergedCell.limitExceeded": "合并单元格过多，未展开，请核对。",
+  "i18n.mergedCell.rowsUnknown": "{field}来自合并单元格。",
+  "i18n.mergedCell.field.cartons": "箱数",
+  "i18n.mergedCell.field.volume": "体积",
+  "i18n.mergedCell.field.weight": "重量",
+  "i18n.mergedCell.field.value": "数值",
   "i18n.containers.count": "{count} 个柜子",
   "i18n.containers.consolidated.badge": "拼柜",
   "i18n.containers.consolidated.tooltip": "柜号后带 B：该柜部分货物已在美国卸下，其余货物由 53 尺柜运来并与其他货物拼在一起。系统柜号不带 B。",

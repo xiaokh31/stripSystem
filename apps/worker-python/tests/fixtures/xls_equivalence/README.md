@@ -40,8 +40,18 @@ after the last header. In `Unloading Plan SMCU1012780` this removes some
 fixture with those empty keys ignored, and asserts the artifact is still
 present, so the exception disappears if a future LibreOffice keeps the cells.
 The reader itself keeps a real `.xls` empty string as `""`
-(`test_xls_cell_types_are_normalized_like_xlsx`). The other four fixtures
-must match exactly.
+(`test_xls_cell_types_are_normalized_like_xlsx`). The merged-cell sample added
+by FILE-UPLOAD-04 (the `UETU` entry of `XLS_EQUIVALENCE_FIXTURES`) has the same
+artifact.
+
+A second artifact affects merged cells (FILE-UPLOAD-04). An `.xlsx` may store a
+value in a cell that a merge covers (Excel shows only the top-left value; the
+real merged-cell sample stores hidden zeros there), while the
+normalized `.xls` workbook keeps only the top-left value. The parser ignores
+covered cells either way, so for that fixture the test also ignores the
+`raw_json` entries of cells listed in `rawMetadata.mergedCells`, and asserts the
+artifact is still present. Lines, summaries, warnings and `mergedCells` must
+match. The other fixtures must match exactly.
 
 Users of these fixtures:
 

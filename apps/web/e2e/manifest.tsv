@@ -17,6 +17,7 @@ core-pages.spec.ts	direct	chromium
 detail-back-navigation.spec.ts	direct	chromium	
 file-upload-xls.spec.ts	direct	chromium	
 locale-switch.spec.ts	direct	chromium	
+merged-cell-destination.spec.ts	direct	chromium
 office-sidebar-collapse.spec.ts	direct	chromium	
 pallet-policy-full-stack.spec.ts	direct	chromium	
 parser-learning-wizard.spec.ts	direct	chromium	
