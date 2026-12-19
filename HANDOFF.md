@@ -9,12 +9,26 @@
 - **Active Task `PUBLIC-DEPLOY-11` (Static Asset Caching and Compression on Production Ingress):
   `CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING`.** Local acceptance 1–12 passed; only item 13 (owner before/after measurement on the
   production host) is left.
-- Git HEAD: `93e8b72`. Worktree: PUBLIC-DEPLOY-11 implementation + its planning docs, all uncommitted (owner commits; nothing committed here).
+- Git HEAD: `a24fd0a` (owner committed PUBLIC-DEPLOY-11). Worktree: runbook + Task doc fix for the PowerShell `nginx -T` check, `HANDOFF.md`.
 - `FILE-UPLOAD-04`, `WEB-OPS-13`, `WEB-E2E-01/02`, `WEB-OPS-10/11/12`, `FILE-UPLOAD-02`: `DONE`. `FILE-UPLOAD-03`, `AMZ-POD-07`:
   `CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING` (office only). Ops side still has the `PUBLIC-DEPLOY-04` / `PUBLIC-DEPLOY-02` field gates.
-- **Next action:** owner commits, then on the production host follows the Task section 外部验证 (record "before" numbers, run
-  `scripts\update-production.cmd`, record "after" numbers, LAN/off-site regression) and fills report §8. No OPEN development Task is left;
-  new work starts with `/bestar-plan`.
+- **Next action:** the production update at `a24fd0a` stopped at `PUBLIC_HTTPS_CHECK_FAILED` (see the section below): get the curl exit
+  code from the host, then fix the cause (likely `update-production.ps1`) before rerunning; then PD-11 external verification (report §8).
+
+## 本会话（续）：生产更新 `a24fd0a` 停在最后的公网检查（运维诊断，进行中）
+
+- Owner ran `scripts\update-production.cmd -BusinessPaused` on the production host at commit `a24fd0a` (PUBLIC-DEPLOY-11 committed).
+  Operator-reported, not agent-verified: backups written, images built, stop -> `up` all 7 healthy, `migrate status` 43 up to date,
+  LAN `healthcheck.sh` passed, `tunnel-origin-probe` passed (exits silently), then `PRODUCTION_UPDATE_FAILED:PUBLIC_HTTPS_CHECK_FAILED`.
+- Meaning: the last step `curl.exe` from the Windows host to `PUBLIC_BASE_URL` exited nonzero (an HTTP status problem would be
+  `PUBLIC_HTTPS_STATUS_INVALID`). The script discards curl's stderr in `-Capture` mode, so the cause is unknown. An anonymous request
+  is answered by Access at the edge (302) before the tunnel, so the PD-11 nginx change is an unlikely cause.
+- First time the script reaches this step on this host (the 87270a2 fix was never run end to end; the 1b13cf8 update finished by hand).
+  Candidates: Schannel revocation check (curl exit 35), DNS (6), timeout (28). Asked the owner for the curl exit code and the PD-11
+  `nginx -T` / static header checks.
+- Docs fixed: runbook 13.2 / 16.1 (zh + en) and the Task step 5 now give the PowerShell form of the `nginx -T` check (the bash form
+  fails in PowerShell). No script change yet: fix `update-production.ps1` (print curl exit code + message; maybe
+  `--ssl-revoke-best-effort`) after the cause is known, then run `test-update-production-contract.ps1` in the pwsh container.
 
 ## 本会话：PUBLIC-DEPLOY-11 生产入口静态文件缓存与压缩（CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING）
 

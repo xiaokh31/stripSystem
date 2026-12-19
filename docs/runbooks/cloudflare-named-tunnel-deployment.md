@@ -765,10 +765,11 @@ nginx 配置更新（PUBLIC-DEPLOY-11）：`infra/nginx/nginx.public.conf` 以�
 挂进 nginx 容器。`git pull` 会用新文件替换它；在 Linux/WSL2 上，正在运行的容器可能仍读到
 旧文件，`nginx -s reload` 也不够。更新脚本先 `stop` nginx 再 `up -d`，容器启动时 Docker 按
 路径重新挂载，所以能读到新配置；`infra/nginx/shared/` 是目录挂载，新文件直接可见。更新后
-确认：
+确认（Windows PowerShell；Git Bash 中可用
+`docker exec bestar_nginx_local nginx -T 2>/dev/null | grep -c "gzip on"`）：
 
-```bash
-docker exec bestar_nginx_local nginx -T 2>/dev/null | grep -c "gzip on"
+```powershell
+(docker exec bestar_nginx_local nginx -T 2>$null | Select-String -SimpleMatch 'gzip on').Count
 ```
 
 结果不为 0 表示 nginx 已使用新配置。为 0 时，用与更新脚本相同的 `--env-file .env`、三个
@@ -882,8 +883,8 @@ Named Tunnel 只增加入口，不迁移数据，因此正常回滚不需要数�
   传输 HTML 和 `/api`。首次打开仍要经隧道下载全部 JS/CSS，剩下的是线路或带宽问题：
   `colo=` 和 `location=` 离得远、`protocol=`、办公室上传带宽。另行规划，不要再改 nginx。
 - **每次都慢（刷新也慢）**：先看刷新时 `/_next/static/` 是否来自缓存。
-  - 不是来自缓存：确认 "Disable cache" 没有勾选；在主机上运行
-    `docker exec bestar_nginx_local nginx -T 2>/dev/null | grep -c "gzip on"`，结果为 0
+  - 不是来自缓存：确认 "Disable cache" 没有勾选；在主机上运行 13.2 中的
+    `nginx -T` 检查（PowerShell 或 Git Bash 写法），结果为 0
     表示 nginx 仍在用旧配置，按 13.2 重新执行更新（或
     `--force-recreate nginx`，见 13.2 的说明）。
   - 来自缓存但仍慢：看 Network 里 HTML 和 `/api` 请求的等待时间（TTFB）。TTFB 高而
@@ -1716,10 +1717,11 @@ running container can keep reading the old one; `nginx -s reload` is not
 enough. The update script stops nginx before `up -d`, and Docker mounts the path
 again when the container starts, so nginx reads the new configuration;
 `infra/nginx/shared/` is a directory mount and new files appear directly.
-Confirm after the update:
+Confirm after the update (Windows PowerShell; in Git Bash use
+`docker exec bestar_nginx_local nginx -T 2>/dev/null | grep -c "gzip on"`):
 
-```bash
-docker exec bestar_nginx_local nginx -T 2>/dev/null | grep -c "gzip on"
+```powershell
+(docker exec bestar_nginx_local nginx -T 2>$null | Select-String -SimpleMatch 'gzip on').Count
 ```
 
 A non-zero count means nginx runs the new configuration. If it is 0, run
@@ -1852,9 +1854,9 @@ How to read the result:
   office upload bandwidth. Plan that separately; do not change nginx again.
 - **Always slow (refresh too)**: first check whether a refresh serves
   `/_next/static/` from the cache.
-  - Not from the cache: make sure "Disable cache" is unticked, then run
-    `docker exec bestar_nginx_local nginx -T 2>/dev/null | grep -c "gzip on"`
-    on the host. A result of 0 means nginx still runs the old configuration:
+  - Not from the cache: make sure "Disable cache" is unticked, then run the
+    `nginx -T` check from 13.2 (PowerShell or Git Bash form) on the host. A
+    result of 0 means nginx still runs the old configuration:
     run the update in 13.2 again (or `--force-recreate nginx`, see the note in
     13.2).
   - From the cache but still slow: look at the waiting time (TTFB) of the HTML

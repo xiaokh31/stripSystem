@@ -187,7 +187,8 @@ git diff --check
 3. 主机 Git Bash：`docker logs bestar_cloudflared_local 2>&1 | grep "Registered tunnel connection"`（记录 `location=` 和 `protocol=`），
    外网打开页面时运行 `docker stats --no-stream bestar_cloudflared_local`（记录 CPU %）。
 4. 用 `scripts\update-production.cmd` 更新，期望 `PRODUCTION_UPDATE:PASS`。
-5. 更新后确认 nginx 读到新配置：`docker exec bestar_nginx_local nginx -T 2>/dev/null | grep -c "gzip on"` 不为 0。
+5. 更新后确认 nginx 读到新配置：PowerShell `(docker exec bestar_nginx_local nginx -T 2>$null | Select-String -SimpleMatch 'gzip on').Count`
+   （Git Bash：`docker exec bestar_nginx_local nginx -T 2>/dev/null | grep -c "gzip on"`）不为 0。
 6. 局域网回归：PDA 浏览器打开扫码页面；原生扫码 App 登录并扫一次码；办公室下载一份报告 Excel 和一份面单 PDF，能正常打开。
 7. 外网回归：登录、打开柜详情、下载一份文件；未登录的浏览器仍停在 Access。
 8. 报告只写数字、colo 代码和 PASS/FAIL，不写 hostname、邮箱、IP 或业务数据。
