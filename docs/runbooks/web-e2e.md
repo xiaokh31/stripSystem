@@ -171,6 +171,7 @@ as `script`.
 | `wage-hours-08.spec.ts` | script | `scripts/run-wage-hours-08-e2e.sh` | rebuilds the stack; needs the local real attendance sample |
 | `public-deploy-04-dual-ingress.spec.ts` | script | `scripts/run-public-deploy-04-dual-ingress.sh` | recreates api/web/nginx in public mode, then restores them |
 | `public-deploy-09-access-scan.spec.ts` | script | `scripts/run-public-deploy-09-access-emulator.sh` | recreates api/web/nginx in public mode, then restores them |
+| `public-deploy-11-static-cache.spec.ts` | script | `scripts/run-public-deploy-11-ingress-performance.sh` | recreates api/web/nginx in public mode, then restores them |
 | `public-deploy-05-cloud-profile.spec.ts` | script | `scripts/run-public-deploy-05-cloud-profile.sh` | separate bestar-cloud project with a temporary data root |
 
 Direct entries log in as `E2E_ADMIN_EMAIL` and clean up in their own `afterEach`/`finally`.

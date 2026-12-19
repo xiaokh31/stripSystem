@@ -54,6 +54,19 @@
 - 2026-12-10 补充决定：每个 POD revision 同时输出 PDF（正式打印件）和可编辑 Excel，Excel 由 Git 跟踪的脱敏版式
   工作簿生成，修改不回写系统（`AMZ-POD-02`、`05`、`06`）；模板中的 Warehouse List 通过有审计的
   上传→预览→确认功能一次性导入，不做 seed（`AMZ-POD-04`）。
+- 2026-12-19 `PUBLIC-DEPLOY-11` 已 `CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING`：新共享片段 `infra/nginx/shared/response-policy.conf`
+  （`map "$status:$uri"`：只有 `/_next/static/` 下 200/304 不加 `no-store`；只压缩 JSON，`gzip_proxied any`），两个入口改用该变量，
+  没有新增 `location`；`cloudflared` `cpus` 1。Chromium 经 Access 模拟器刷新 / 再次打开时静态文件 0 次到达 nginx（经 nginx 字节约
+  336 KB → 65–95 KB），JSON 23,366 → 2,481 字节，下载字节不变。PUBLIC-DEPLOY-04/09/11、`locale-switch`、tunnel 集成与合同、cloud 合同
+  全部通过。顺带修复：PUBLIC-DEPLOY-04/09 runner 会让本地 postgres/redis 失去主机端口（改为 `--no-deps`）。只剩业主在生产主机上做
+  更新前后对比（报告 `docs/reports/public-deploy-11-ingress-performance-verification.md` 第 8 节）。
+- 2026-12-19 新增 `PUBLIC-DEPLOY-11Static Asset Caching and Compression on Production Ingress.md`（规划时 `OPEN`）：用户报告
+  "通过 cloudflare 通道外网访问速度很慢"。只读诊断确认：生产 nginx 两个入口给所有响应加 `Cache-Control: no-store`，带内容哈希的
+  `/_next/static/` 也不能缓存，每次完整打开页面都重新下载全部 JS/CSS（`/login` 约 280 KB gzip）；`/api` JSON 未压缩；`cloudflared`
+  `cpus` 0.50。用户决定：局域网（80）和公网（8080）一起改，只放开 `/_next/static/`（透传 Next 的 immutable 头，404 仍不缓存），
+  HTML、RSC、`/api`、下载文件、`public/` 文件继续 `no-store`；nginx 只压缩 JSON；`cloudflared` CPU 固定为 1；Cloudflare 缓存规则和
+  Access 不变；不改 `apps/*/src`、不加依赖、无 migration。完成需要业主在生产更新前后各量一次（`CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING`
+  → 现场记录后 `DONE`）。线路或带宽问题不在本 Task 内处理。
 - 2026-12-18 `FILE-UPLOAD-04` 已 DONE：纵向合并的目的仓、运单号等文本用于覆盖的每一行；合并的数量（箱数、重量、体积）只记在第一行，
   被覆盖行 `MERGED_CELL_VALUE_SHARED`、第一行 `MERGED_CELL_VALUE_TOTAL`，跨目的仓 `MERGED_CELL_VALUE_CROSSES_DESTINATION`，超过上限
   `MERGED_CELL_LIMIT_EXCEEDED`，从不拆分；没有合并的空白目的仓仍报 `MISSING_DESTINATION`。样本 22 行空目的仓 → 0、9 个分组、

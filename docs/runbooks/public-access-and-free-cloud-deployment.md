@@ -255,7 +255,10 @@ scripts/verify-cloudflare-tunnel-local-integration.sh
 ```
 
 It proves that a connector-network client reaches only nginx, private
-responses carry `Cache-Control: no-store`, an over-100 MB request receives the
+responses carry `Cache-Control: no-store` (on both listeners only a
+content-hashed `/_next/static/` file keeps the Next.js
+`public, max-age=31536000, immutable` header instead, PUBLIC-DEPLOY-11), an
+over-100 MB request receives the
 stable `PAYLOAD_TOO_LARGE` JSON contract, stopping or network-isolating the
 connector leaves LAN health available, nginx recreation restores the
 service-name route, and PostgreSQL/container/storage identities plus business
@@ -327,7 +330,11 @@ Configure one remotely-managed named tunnel and exactly one public hostname:
    Cache Everything rule, Worker, APO or page rule overrides origin
    `Cache-Control: no-store` for HTML, `/api`, Excel/PDF/label/wage downloads,
    redirects or private error bodies. Check `CF-Cache-Status` during external
-   verification.
+   verification. The one origin exception (PUBLIC-DEPLOY-11) is a successful
+   response under `/_next/static/`: those files carry a content hash in their
+   name and keep the Next.js `public, max-age=31536000, immutable` header, so
+   the visitor's own browser keeps them. The bypass rule still keeps them out
+   of the Cloudflare edge cache; do not add a rule that caches them there.
 
 Cloudflare's `CF-Access-*` and `CF-Connecting-IP` headers are request metadata,
 not Bestar business identity. The API accepts forwarding metadata only after

@@ -2396,6 +2396,18 @@
       </section>
 
       <section>
+        <h2>2026-12-19 新增：生产入口静态文件缓存与压缩（外网访问慢）</h2>
+        <table>
+          <thead>
+            <tr><th>Task</th><th>状态</th><th>范围与门禁</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>PUBLIC-DEPLOY-11 Static Asset Caching and Compression on Production Ingress</td><td><span class="badge partial">Code complete · external pending</span></td><td>2026-12-19 代码完成，证据见 <code>docs/reports/public-deploy-11-ingress-performance-verification.md</code>：共享片段 <code>infra/nginx/shared/response-policy.conf</code>（<code>map "$status:$uri"</code>，只有 <code>/_next/static/</code> 下 200/304 不加 <code>no-store</code>；nginx 只压缩 JSON，<code>gzip_proxied any</code>），两个入口没有新增 <code>location</code>，安全头与入口语义不变；<code>cloudflared</code> <code>cpus</code> 1。红灯先行（双 <code>Cache-Control</code>、JSON 未压缩、<code>CONNECTOR_HARDENING</code>、Chromium 每次重下 13 个静态文件）。绿灯：刷新 / 再次打开时静态文件 0 次到达 nginx，经 nginx 字节约 336 KB → 65–95 KB；JSON 23,366 → 2,481 字节；5 类下载无 <code>Content-Encoding</code>、SHA-256 不变；HTML/RSC 单层 gzip。PUBLIC-DEPLOY-04/09/11、<code>locale-switch</code>、tunnel 集成与合同、cloud 合同全部通过，RESIDUE 0。顺带修复 PUBLIC-DEPLOY-04/09 runner 让本地 postgres/redis 失去主机端口的问题（<code>--no-deps</code>）。外部待办：业主在生产主机上做更新前后对比（colo、传输量、加载时间、<code>cloudflared</code> CPU、<code>nginx -T</code>）和局域网 PDA / 原生 App / 下载、外网登录 / 下载 / Access 回归。<br>2026-12-19 规划。用户报告经 Cloudflare Tunnel 的外网访问很慢。只读诊断：生产 nginx 两个入口给所有响应加 <code>Cache-Control: no-store</code>，带内容哈希的 <code>/_next/static/</code> 也不能缓存，每次完整打开页面重新下载全部 JS/CSS（<code>/login</code> 12 个文件，约 280 KB gzip）；<code>/api</code> JSON 未压缩；<code>cloudflared</code> 只有 0.5 个 CPU。用户决定：局域网 80 与公网 8080 一起改；只有 <code>/_next/static/</code> 透传 Next 的 immutable 头（404 仍不缓存），HTML、RSC、<code>/api</code>、下载文件、<code>public/</code> 文件继续 <code>no-store</code>；nginx 只压缩 JSON（下载文件不压缩、SHA-256 不变）；<code>cloudflared</code> CPU 固定为 1；Cloudflare 缓存规则与 Access 不变；不改 <code>apps/*/src</code>、无依赖、无 migration。门禁：红灯先行（头、压缩、CPU 合同、Chromium 二次加载）；Chromium 经 Access 模拟器二次加载时静态文件 0 次到达 origin；PUBLIC-DEPLOY-04/09、tunnel 本地集成、cloud 合同回归通过。必需外部验证：业主在生产更新前后各量一次（colo、传输量、加载时间、<code>cloudflared</code> CPU），并做局域网 PDA、原生 App 与下载回归。</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section>
         <h2>当前验收建议</h2>
         <ul>
           <li>FILE-UPLOAD-01、WAGE-HOURS-08 和 WAGE-HOURS-09 均已 Done 且不得重跑；08 的独立模板/生成闭环与 09 的周末底色修复均已通过用户验收。PUBLIC-DEPLOY-04 仓库实现完成，只关闭真实公网/LAN 外部门禁，不启动另一开发 Task。</li>

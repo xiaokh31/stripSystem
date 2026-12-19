@@ -4,15 +4,106 @@
 
 ## 交接元数据
 
-- Generated at: `2026-12-19T02:32:04Z`
-- Source: claude-code QA review (`/bestar-review FILE-UPLOAD-04`, read-only). Session: not supervised.
-- **Active Task `FILE-UPLOAD-04` (Merged Cells Across FBA Rows): `DONE`.** No OPEN development Task remains.
-- Git HEAD: `cfa370b`. Worktree: FILE-UPLOAD-04 code, tests and docs plus its planning docs, all uncommitted (owner commits).
-- `WEB-OPS-13`, `WEB-E2E-01/02`, `WEB-OPS-10/11/12`, `FILE-UPLOAD-02`: `DONE`. `FILE-UPLOAD-03`, `AMZ-POD-07`:
+- Generated at: `2026-12-19T20:20:34Z`
+- Source: claude-code business Task (`/bestar-task PUBLIC-DEPLOY-11`). Session: not supervised.
+- **Active Task `PUBLIC-DEPLOY-11` (Static Asset Caching and Compression on Production Ingress):
+  `CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING`.** Local acceptance 1–12 passed; only item 13 (owner before/after measurement on the
+  production host) is left.
+- Git HEAD: `93e8b72`. Worktree: PUBLIC-DEPLOY-11 implementation + its planning docs, all uncommitted (owner commits; nothing committed here).
+- `FILE-UPLOAD-04`, `WEB-OPS-13`, `WEB-E2E-01/02`, `WEB-OPS-10/11/12`, `FILE-UPLOAD-02`: `DONE`. `FILE-UPLOAD-03`, `AMZ-POD-07`:
   `CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING` (office only). Ops side still has the `PUBLIC-DEPLOY-04` / `PUBLIC-DEPLOY-02` field gates.
-- **Next action:** owner commits the FILE-UPLOAD-04 diff (review verdict: can commit), then plans the dashboard follow-up below.
+- **Next action:** owner commits, then on the production host follows the Task section 外部验证 (record "before" numbers, run
+  `scripts\update-production.cmd`, record "after" numbers, LAN/off-site regression) and fills report §8. No OPEN development Task is left;
+  new work starts with `/bestar-plan`.
 
-## 本会话：review FILE-UPLOAD-04（只读，Can commit: Yes）
+## 本会话：PUBLIC-DEPLOY-11 生产入口静态文件缓存与压缩（CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING）
+
+- Handoff at start: current (HEAD `93e8b72`, only the 4 planning files uncommitted).
+- nginx: new http-level `infra/nginx/shared/response-policy.conf`, included by `nginx.public.conf` and `nginx.cloud.conf`:
+  `map "$status:$uri" $bestar_cache_control` (empty only for 200/304 under `/_next/static/`, else `no-store`); `gzip` for
+  `application/json` only, `gzip_min_length 1024`, `gzip_vary on`, `gzip_proxied any`. Both listeners (`nginx.public.conf` LAN server,
+  `shared/public-listener.conf`) use `add_header Cache-Control $bestar_cache_control always;`. No new `location`, so security headers,
+  `proxy_set_header`, ingress markers and the 413 contract are unchanged. Dev `nginx.conf` untouched.
+- `cloudflared` `cpus: "1.00"` (`compose.cloudflare-tunnel.yml`; contract asserts `cpus == 1`). The cloud overlay does not override it, so
+  the `ON_HOLD` cloud profile's `cloudflared` is 1 CPU too (cloud contract still passes, `compose.cloud.yml` unchanged).
+- New runner `scripts/run-public-deploy-11-ingress-performance.sh` + spec `apps/web/e2e/public-deploy-11-static-cache.spec.ts`
+  (`manifest.tsv` `script`): prepare (real-sample containers, report/labels, real `.xls`, POD) → check (headers / no-store list incl. dot
+  segments / JSON gzip / single encoding for HTML+RSC / 5 downloads SHA vs storage / Chromium via the PD-09 HTTPS Access emulator with
+  CDP) → cleanup; then nginx access-log windows. `verify-cloudflare-tunnel-local-integration.sh` gained both-listener cache asserts.
+- Results: refresh/reopen 0 `/_next/static/` requests reach nginx (bytes ~336 KB → 65–95 KB); JSON 23,366 → 2,481 bytes; downloads
+  unencoded, SHA equal, `Content-Disposition` unchanged on both listeners. Numbers in the report §4–§5.
+- Found and fixed: the PD-04/PD-09 runners (and this runner's first version) ran the public-mode `up` without `--no-deps`, so Compose
+  recreated postgres/redis with the public overlay (`ports: !reset []`) and the cleanup (api/web/nginx only) left the dev stack without
+  host ports 15432/16379. All three runners now use `--no-deps`. This session restored them with `up -d --no-deps postgres redis`
+  (volume `docker_bestar_postgres_data` kept).
+- Observation (non-goal, not changed): each `/containers` load sends 43 `?_rsc=` prefetches (`no-store`), the main remaining bytes on refresh.
+  A follow-up planning lead if the field numbers still show slow refreshes.
+- Rule 7: `update-production.ps1` stops then starts nginx, so the single-file bind mount is remounted; macOS virtiofs cannot reproduce the
+  Linux/WSL2 stale-inode case, so the production check is external step 5 (`nginx -T | grep -c "gzip on"`); runbook 13.2 has the fallback.
+
+### Changed files (uncommitted)
+
+- New: `infra/nginx/shared/response-policy.conf`, `scripts/run-public-deploy-11-ingress-performance.sh`,
+  `apps/web/e2e/public-deploy-11-static-cache.spec.ts`, `docs/reports/public-deploy-11-ingress-performance-verification.md`
+  (+ `.gitignore` line), Task file (from planning).
+- Modified: `infra/nginx/{nginx.public.conf,nginx.cloud.conf,shared/public-listener.conf}`, `infra/docker/compose.cloudflare-tunnel.yml`,
+  `scripts/{verify-cloudflare-tunnel-contract.sh,verify-cloudflare-tunnel-local-integration.sh,run-public-deploy-04-dual-ingress.sh,run-public-deploy-09-access-emulator.sh}`,
+  `apps/web/e2e/manifest.tsv`, `docs/runbooks/{cloudflare-named-tunnel-deployment.md (§10, §13.2, new §16.1, zh+en),public-access-and-free-cloud-deployment.md,web-e2e.md}`,
+  Task index, completion report, `.gitignore`, `HANDOFF.md`.
+- Not changed: `apps/*/src`, `infra/nginx/nginx.conf`, prisma schema/migrations, dependencies, `compose.cloud.yml`, Cloudflare.
+
+### Tests actually run (Docker)
+
+- Red first (old config): new runner 3 failed / 3 passed (exit 1); integration `LAN_STATIC_CACHE_CONTROL_COUNT`; contract `CONNECTOR_HARDENING`.
+- `nginx -t` on `nginx.public.conf` and `nginx.cloud.conf` (throwaway container): ok. Contract PASS; `test-cloud-compose-contract.sh` PASS;
+  `verify-cloudflare-tunnel-local-integration.sh` PASS.
+- New runner with build: 6/6 + nginx-log check PASS, exit 0.
+- `scripts/run-web-e2e.sh --run-id pd11-20261219 public-deploy-04-dual-ingress public-deploy-09-access-scan public-deploy-11-static-cache locale-switch`:
+  4/4 PASS, rows/files unchanged, RESIDUE 0, exit 0 (after the `--no-deps` change and the dot-segment cases).
+- `run-public-deploy-05-cloud-profile.sh --reuse-local-images`: PASS.
+- `run-web-e2e.sh --check` OK (43 specs); `test-run-web-e2e.sh` passed; `e2e/` eslint + `tsc --noEmit` in `e2e-web` clean; `bash -n` on
+  the 5 scripts; `healthcheck.sh` passed; `git diff --check` clean.
+- Not run: full 70-min runner; API/Web/worker lint/typecheck/unit (no app code changed).
+- Local E2E admin `e2e-admin@example.invalid` re-seeded; password only in this session's scratchpad.
+
+## 之前：规划 PUBLIC-DEPLOY-11（product planning，同日，已执行完毕）
+
+- From the diagnosis below. User decisions (2026-12-19): one Task for all three items; change both production listeners (LAN 80
+  and public 8080); `cloudflared` `cpus` fixed at `"1.00"`; completion needs an owner before/after measurement on the production
+  host (local gates -> `CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING`, field record -> `DONE`).
+- Task rules in short: only `/_next/static/` passes Next's immutable header (404 stays `no-store`); everything else keeps `no-store`;
+  nginx gzip only for JSON (`gzip_proxied any`, min 1 KB), never for downloads; no `apps/*/src` change, no dependency, no migration;
+  Cloudflare cache rule and Access untouched; dev `nginx.conf` untouched.
+- Checked while planning: Web middleware matcher skips dotted paths; `update-production.ps1` stops then starts nginx/cloudflared
+  (Task rule 7 still asks to confirm the single-file bind mount picks up the new config); the cloud contract concatenates
+  `shared/*.conf` and fails on a LAN marker; `public-deploy-05` asserts public `/api/health` is exactly `no-store`.
+- Open (defaults in the Task): dev `nginx.conf` compression (no); `cloudflared --protocol http2` (no, wait for field data).
+- Files: new `prompts/tasks/PUBLIC-DEPLOY-11Static Asset Caching and Compression on Production Ingress.md` (covered by
+  `!prompts/tasks/PUBLIC-DEPLOY*.md`), Task index (2026-12-19 entry), completion report (new section, `Open`), `HANDOFF.md`.
+- Tests: none (planning only). `git diff --check` clean.
+
+## 之前：诊断公网（Cloudflare Tunnel）访问慢（只读，同一会话）
+
+- Handoff at start: stale (said HEAD `cfa370b` with FILE-UPLOAD-04 uncommitted; the owner committed it in `93e8b72`, worktree clean).
+- User report: "通过 cloudflare 通道外网访问，速度很慢". No field data yet (where users are, which pages, first load vs refresh).
+- Found in the repo (facts):
+  - `infra/nginx/shared/public-listener.conf` adds `Cache-Control: no-store` with `always` to every 8080 response, including the
+    content-hashed `/_next/static/*` files. Next sends `public, max-age=31536000, immutable`; nginx adds a second header and
+    `no-store` wins, so every full page load re-downloads all JS/CSS through the Tunnel. LAN `nginx.conf` has no such header.
+  - Measured locally (LAN nginx): `/login` loads 12 static files, 980 KB raw / 280 KB gzip; `.next/static/chunks` is 2.3 MB.
+  - Web is `next start` (gzip on). The API has no compression and nginx has no `gzip`, so API JSON crosses the Tunnel uncompressed.
+  - `cloudflared` is capped at `cpus: "0.50"`, `mem_limit: 256m`; protocol is the default (QUIC with fallback).
+  - The Cloudflare Cache Rule bypasses cache for the whole hostname (documented security posture, keep it).
+- Candidate Task (later created as `PUBLIC-DEPLOY-11`, see above; scope widened to the LAN listener too): public listener keeps `no-store` for HTML, `/api` and downloads, but lets
+  `/_next/static/` keep Next's immutable header; nginx `gzip` for JSON on 8080; extend `verify-cloudflare-tunnel-local-integration.sh`
+  (today it only asserts `no-store` on `/api/health`). Pitfall: an `add_header` inside a `location` drops all server-level
+  `add_header`s (HSTS, nosniff, …), so the static location must repeat them.
+- Field checks given to the owner: browser DevTools timing (TTFB vs download, refresh vs first load), `cloudflare.com/cdn-cgi/trace`
+  `colo=` from the slow client, `cloudflared` "Registered tunnel connection" lines (edge location + protocol), `docker stats` CPU of
+  `bestar_cloudflared_local`, office upload bandwidth. Paid Argo Smart Routing not recommended (zero-cost hosting).
+- Tests: none (diagnosis only). Local `curl` against LAN nginx only; production host and Cloudflare not touched.
+
+## 之前的会话：review FILE-UPLOAD-04（只读，Can commit: Yes）
 
 - Handoff at start: current. No code or doc changed except this file.
 - Blockers: none. Checked scope, i18n (9 `i18n.mergedCell.*` keys in en and zh), raw_json/original file, schema (none),
@@ -470,6 +561,11 @@ operator **reported**. The agent had no access to the host or to Cloudflare, so 
 
 ## 卡在哪里
 
+- PUBLIC-DEPLOY-11: `CODE_COMPLETE_EXTERNAL_VERIFICATION_PENDING`. Remaining implementation: none. External verification (required,
+  owner, production host; Task section 外部验证 steps 1–8, record in report §8): before/after `colo`, transferred/Load on first open and
+  refresh, `(disk cache)` for `/_next/static/`, `cloudflared` location/protocol and CPU; `PRODUCTION_UPDATE:PASS`; `nginx -T | grep -c
+  "gzip on"` not 0; LAN PDA scan page, native app login + one scan, report/label download; off-site login, container detail, a download,
+  anonymous browser stops at Access. Blockers: none.
 - FILE-UPLOAD-04: `DONE`. Remaining implementation none; external verification none (suggested, not blocking: the office imports
   one new merged-layout list after the production update); blockers none. Open product question, not a Task: blank not-merged
   destinations can only be corrected per destination, not per line.
@@ -486,8 +582,11 @@ operator **reported**. The agent had no access to the host or to Cloudflare, so 
 
 ## 下一步
 
-- Owner: commit the FILE-UPLOAD-04 diff (reviewed 2026-12-19, can commit). Then `/bestar-plan` a small follow-up so the dashboard
-  "destination, cartons or volume missing" queue ignores rows covered by a merged quantity (see the review section). No OPEN development Task.
+- Owner commits this worktree, then runs the PUBLIC-DEPLOY-11 external verification on the production host (prerequisite: record the
+  "before" numbers before `scripts\update-production.cmd`). No OPEN development Task; new work starts with `/bestar-plan`.
+- If refresh is still slow after the update: plan a follow-up on the 43 RSC prefetches per page (report §10), or on the line (colo/protocol).
+- Unplanned: `/bestar-plan` a small follow-up so the dashboard "destination, cartons or volume missing" queue ignores rows covered by
+  a merged quantity (see the FILE-UPLOAD-04 review section).
 - Optional, not blocking (WEB-OPS-13 review minor points, no Task yet): the settings page subtitle still says
   values are "read from and saved to" the API although 13 of 17 are read-only (`apps/web/src/app/settings/page.tsx:52`, en/zh);
   the read-only `backupPolicy` value reads as a daily backup the system itself does not run (host step 12 is still open).
@@ -495,6 +594,20 @@ operator **reported**. The agent had no access to the host or to Cloudflare, so 
 
 ## 不要再踩的坑
 
+- PUBLIC-DEPLOY-11 execution pitfalls:
+  - Chromium never caches responses with a certificate error: trust the emulator's self-signed cert with
+    `--ignore-certificate-errors-spki-list=<base64 sha256 SPKI>` (the runner computes it); never `ignoreHTTPSErrors` for cache tests.
+  - A public-mode `up` must use `--no-deps`, or postgres/redis are recreated from `compose.public.yml` without host ports and the cleanup
+    does not bring them back. Check `docker port bestar_postgres_local` after any public-mode script.
+  - The cache rule is one http-level `map "$status:$uri"`; do not add a `/_next/static/` `location` (drops server `add_header`s).
+  - `nginx.cloud.conf` must include `response-policy.conf` too, or the shared listener's variable is undefined and the cloud profile fails.
+  - nginx `$body_bytes_sent` per window varies by ~±15 KB between runs (RSC prefetches); assert on request kinds, not exact bytes.
+- PUBLIC-DEPLOY-11 planning pitfalls (details in the Task):
+  - nginx `add_header` in a `location` drops every server-level `add_header` (HSTS, nosniff, …); never put a long cache header with
+    `always` on `/_next/static/` (404s would be cached for a year).
+  - `gzip_proxied` defaults to `off`: requests with a `Via` header are not compressed; test with `Via`.
+  - Everything in `infra/nginx/shared/` is checked by the cloud contract: no LAN marker or `listen 80` there.
+  - `nginx.public.conf` is a single-file bind mount: use `--force-recreate nginx` locally; confirm the production update picks it up.
 - FILE-UPLOAD-04 specifics:
   - Merges only via `workbook_source.read_merged_ranges` + `merged_cells.plan_merged_cells`; never `read_only=False`, never the hidden
     values of covered cells. `raw_json` stays raw.
@@ -610,8 +723,8 @@ operator **reported**. The agent had no access to the host or to Cloudflare, so 
 ## 新会话启动清单
 
 1. Read `AGENTS.md` and `.codex/skills/bestar-handoff/SKILL.md` (Claude Code: `/bestar-start`).
-2. Check `git status`. Keep any uncommitted changes (FILE-UPLOAD-04 until the owner commits it).
-3. No OPEN development Task; new features start with `/bestar-plan`.
+2. Check `git status`. Keep any uncommitted changes.
+3. No OPEN development Task. `PUBLIC-DEPLOY-11` waits for the owner's production measurement; new features start with `/bestar-plan`.
 4. For operations, the next items are:
    - the AMZ-POD-07 office acceptance;
    - the step-12 backup routine;
@@ -620,6 +733,9 @@ operator **reported**. The agent had no access to the host or to Cloudflare, so 
 
 ## 权威参考
 
+- `prompts/tasks/PUBLIC-DEPLOY-11Static Asset Caching and Compression on Production Ingress.md`,
+  `docs/reports/public-deploy-11-ingress-performance-verification.md`,
+  `docs/runbooks/cloudflare-named-tunnel-deployment.md` (§10, §13.2, §16.1)
 - `prompts/tasks/FILE-UPLOAD-04Merged Cells Across FBA Rows.md`, `docs/reports/file-upload-04-merged-cells-verification.md`
 - `prompts/tasks/WEB-OPS-13Operational Clock Render Rate and Effective Settings Only.md`,
   `docs/reports/web-ops-13-clock-and-settings-verification.md`

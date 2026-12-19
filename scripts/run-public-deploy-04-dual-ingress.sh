@@ -239,8 +239,11 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
   -addext 'subjectAltName=DNS:public-edge-emulator' \
   -keyout "$tls_dir/tls.key" -out "$tls_dir/tls.crt" >/dev/null 2>&1
 
+# --no-deps: PostgreSQL and Redis keep their development container (the public
+# overlay would recreate them without host ports, and the cleanup restores only
+# api/web/nginx).
 docker compose "${compose_args[@]}" --profile public-deploy-04-test \
-  up -d --build api web nginx public-edge-emulator
+  up -d --build --no-deps api web nginx public-edge-emulator
 export PUBLIC_DEPLOY_04_EDGE_IP="$(
   docker inspect docker-public-edge-emulator-1 \
     | jq -r '.[0].NetworkSettings.Networks | to_entries | map(.value.IPAddress) | map(select(length > 0)) | first'
@@ -294,7 +297,7 @@ run_browser_phase() {
 run_browser_phase normal
 docker compose "${compose_args[@]}" --profile public-deploy-04-test stop public-edge-emulator
 run_browser_phase outage
-docker compose "${compose_args[@]}" --profile public-deploy-04-test up -d public-edge-emulator
+docker compose "${compose_args[@]}" --profile public-deploy-04-test up -d --no-deps public-edge-emulator
 run_browser_phase normal
 
 docker compose "${compose_args[@]}" -f "$lan_disabled_compose" \

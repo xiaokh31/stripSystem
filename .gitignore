@@ -81,6 +81,7 @@ docs/reports/*
 !docs/reports/public-deploy-08-migration-verification.md
 !docs/reports/public-deploy-09-web-mobile-access-verification.md
 !docs/reports/public-deploy-10-cloud-cutover-verification.md
+!docs/reports/public-deploy-11-ingress-performance-verification.md
 !docs/reports/docker-cache-verification-2026-07-13.md
 !docs/reports/web-ops-04-operational-clock-performance.md
 !docs/reports/business-agent-execution-time-analysis-2026-07-15.html

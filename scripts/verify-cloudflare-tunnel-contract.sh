@@ -71,7 +71,7 @@ jq -e '
   and $c.healthcheck.test[0] == "CMD"
   and $c.mem_limit == "268435456"
   and $c.pids_limit == 100
-  and $c.cpus == 0.5
+  and $c.cpus == 1
   and $c.logging.options["max-size"] == "10m"
   and $c.logging.options["max-file"] == "3"
 ' "$rendered" >/dev/null || fail "CONNECTOR_HARDENING"

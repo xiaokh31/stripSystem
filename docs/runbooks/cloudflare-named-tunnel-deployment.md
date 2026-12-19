@@ -464,6 +464,22 @@ policy、App Launcher 和 Authenticator 登记。这样公开流量不再出现 
 在已登录页面、API、报告和工资文件下载中检查响应头，不能出现由 Cloudflare
 命中的业务缓存，例如 `CF-Cache-Status: HIT`。
 
+源站（nginx 的 80 和 8080 两个入口）的缓存规则（PUBLIC-DEPLOY-11）：
+
+- 只有路径以 `/_next/static/` 开头、状态为 200 或 304 的响应，nginx 不再加
+  `Cache-Control: no-store`，缓存头完全来自 Next.js：
+  `public, max-age=31536000, immutable`。这些 JS/CSS 文件名里带内容哈希，
+  代码更新后文件名会变，旧文件不会被误用。
+- 其余所有响应仍为 `no-store`：HTML、RSC、`/api`、Excel/PDF/面单/POD/工资下载、
+  `/favicon.ico`、`/images/…`、重定向、错误页、413，以及 `/_next/static/` 下的
+  404。
+- 上面的 Bypass cache 规则保持不变：Cloudflare 边缘不缓存任何内容，只有访问者
+  自己的浏览器缓存 `/_next/static/` 文件。不要为它们另加 Cache Everything 或
+  其他边缘缓存规则。
+- nginx 对 1 KB 以上的 JSON 响应做 gzip（`gzip_proxied any`，经隧道带 `Via` 的
+  请求也压缩）。HTML、RSC 和静态文件由 Next.js 自己压缩，nginx 不会二次压缩；
+  Excel、PDF、图片等下载文件不压缩，字节不变。
+
 ## 11. 启动和检查
 
 先执行静态契约和 secret 预检：
@@ -745,6 +761,20 @@ Windows PowerShell 5.1 上会把这类提示当作致命错误，红字只显示
 `PRODUCTION_UPDATE_FAILED:` 错误码，而此时新版本其实已经启动。遇到旧脚本的这种输出时，
 按 `migrate status`、带 LAN 地址的 `healthcheck.sh`、`probe` 和公网 `curl` 手工补完剩余检查。
 
+nginx 配置更新（PUBLIC-DEPLOY-11）：`infra/nginx/nginx.public.conf` 以单文件 bind mount
+挂进 nginx 容器。`git pull` 会用新文件替换它；在 Linux/WSL2 上，正在运行的容器可能仍读到
+旧文件，`nginx -s reload` 也不够。更新脚本先 `stop` nginx 再 `up -d`，容器启动时 Docker 按
+路径重新挂载，所以能读到新配置；`infra/nginx/shared/` 是目录挂载，新文件直接可见。更新后
+确认：
+
+```bash
+docker exec bestar_nginx_local nginx -T 2>/dev/null | grep -c "gzip on"
+```
+
+结果不为 0 表示 nginx 已使用新配置。为 0 时，用与更新脚本相同的 `--env-file .env`、三个
+Compose 文件和 `--profile public-tunnel` 执行 `up -d --no-deps --force-recreate nginx`，
+再运行一次上面的检查。不要只改 nginx 配置而跳过更新脚本。
+
 `-AllowDirtyWorktreeForValidation` 只供此脚本尚未提交时的开发测试；正式生产不得使用。
 脚本契约测试：
 
@@ -824,8 +854,42 @@ Named Tunnel 只增加入口，不迁移数据，因此正常回滚不需要数�
 | LAN 登录循环或 Cookie 丢失    | 精确 LAN origin、LAN listener/Host、受信代理和防火墙；不得关闭公网 Secure Cookie |
 | 上传返回 413                | nginx 公网配置和 Cloudflare 当前上传限制；不要绕过 nginx                     |
 | 公网正常但 LAN 不通         | 主机防火墙、`HTTP_PORT` 和 nginx LAN binding；不要开放路由器入站转发       |
+| 外网访问慢                  | 按下面 16.1 收集数据，先分清"首次慢、刷新快"还是"每次都慢"                 |
 
-## 17. 完成标准
+### 16.1 外网访问慢
+
+用同一台外网电脑、同一个浏览器、同一个页面收集三组数据（只记录数字、三个字母的 colo
+代码和 PASS/FAIL，不记录 hostname、邮箱、IP 或业务数据）：
+
+1. 外网电脑打开 `https://www.cloudflare.com/cdn-cgi/trace`，记录 `colo=`（离用户最近的
+   Cloudflare 节点）。
+2. 浏览器开发者工具 Network，**不要**勾选 "Disable cache"：打开页面，记录 transferred
+   总量和 Load 时间；再刷新一次，记录同样两个数，并看 `/_next/static/` 文件是否显示
+   `(disk cache)` 或 `(memory cache)`。
+3. 主机 Git Bash：
+
+   ```bash
+   docker logs bestar_cloudflared_local 2>&1 | grep "Registered tunnel connection"
+   docker stats --no-stream bestar_cloudflared_local
+   ```
+
+   第一条记录 `location=`（隧道连到的 Cloudflare 节点）和 `protocol=`（`quic` 或
+   `http2`）；第二条在外网打开页面的同时运行，记录 CPU %。
+
+判断：
+
+- **首次慢、刷新快**：浏览器缓存已经生效（`/_next/static/` 显示 `(disk cache)`），刷新只
+  传输 HTML 和 `/api`。首次打开仍要经隧道下载全部 JS/CSS，剩下的是线路或带宽问题：
+  `colo=` 和 `location=` 离得远、`protocol=`、办公室上传带宽。另行规划，不要再改 nginx。
+- **每次都慢（刷新也慢）**：先看刷新时 `/_next/static/` 是否来自缓存。
+  - 不是来自缓存：确认 "Disable cache" 没有勾选；在主机上运行
+    `docker exec bestar_nginx_local nginx -T 2>/dev/null | grep -c "gzip on"`，结果为 0
+    表示 nginx 仍在用旧配置，按 13.2 重新执行更新（或
+    `--force-recreate nginx`，见 13.2 的说明）。
+  - 来自缓存但仍慢：看 Network 里 HTML 和 `/api` 请求的等待时间（TTFB）。TTFB 高而
+    `cloudflared` CPU 接近上限，说明连接器是瓶颈；TTFB 高而 CPU 不高，查主机负载和
+    线路。记录数据后另行规划。
+
 
 - Named Tunnel 和唯一公开 route 已创建；
 - token 只存在于权限正确的 secret 文件中；
@@ -1315,6 +1379,23 @@ Create a Cloudflare Cache Rule:
 Authenticated pages, APIs and generated-file downloads must not return a
 Cloudflare cache hit such as `CF-Cache-Status: HIT`.
 
+Origin cache policy on both nginx listeners (80 and 8080), PUBLIC-DEPLOY-11:
+
+- Only a 200 or 304 response under `/_next/static/` gets no `no-store` from
+  nginx; its cache header comes from Next.js alone:
+  `public, max-age=31536000, immutable`. These JS/CSS file names carry a
+  content hash, so an update produces new names and never reuses an old file.
+- Every other response stays `no-store`: HTML, RSC, `/api`, Excel/PDF/label/
+  POD/wage downloads, `/favicon.ico`, `/images/…`, redirects, error pages, 413,
+  and a 404 under `/_next/static/`.
+- The bypass rule above stays: the Cloudflare edge caches nothing, and only the
+  visitor's own browser keeps the `/_next/static/` files. Do not add Cache
+  Everything or any other edge cache rule for them.
+- nginx gzips JSON responses of 1 KB or more (`gzip_proxied any`, so tunnel
+  requests with a `Via` header are compressed too). Next.js compresses HTML,
+  RSC and static files itself and nginx never compresses them twice. Excel,
+  PDF, image and other downloads are not compressed; their bytes are unchanged.
+
 ## 11. Start and Inspect
 
 Run the contract and secret preflight first:
@@ -1629,6 +1710,23 @@ the new stack had already started. If an older script stops that way, finish the
 remaining gates by hand: `migrate status`, `healthcheck.sh` with the LAN URLs,
 `probe`, and the public `curl`.
 
+nginx configuration updates (PUBLIC-DEPLOY-11): `infra/nginx/nginx.public.conf`
+is a single-file bind mount. `git pull` replaces the file, and on Linux/WSL2 a
+running container can keep reading the old one; `nginx -s reload` is not
+enough. The update script stops nginx before `up -d`, and Docker mounts the path
+again when the container starts, so nginx reads the new configuration;
+`infra/nginx/shared/` is a directory mount and new files appear directly.
+Confirm after the update:
+
+```bash
+docker exec bestar_nginx_local nginx -T 2>/dev/null | grep -c "gzip on"
+```
+
+A non-zero count means nginx runs the new configuration. If it is 0, run
+`up -d --no-deps --force-recreate nginx` with the same `--env-file .env`, the
+three Compose files and `--profile public-tunnel` as the update script, then
+check again. Do not change the nginx configuration without the update script.
+
 `-AllowDirtyWorktreeForValidation` exists only to test an uncommitted version of
 the script and is forbidden for normal production use. Contract test:
 
@@ -1720,8 +1818,50 @@ backup from one recovery point.
 | LAN login loop or missing cookie      | Exact LAN origin, LAN listener/Host, trusted proxy and firewall; never disable public Secure cookies |
 | Upload 413                            | Public nginx configuration and current Cloudflare upload limit; do not bypass nginx        |
 | Public works but LAN fails            | Host firewall,`HTTP_PORT` and nginx LAN binding; do not add router forwarding            |
+| Slow off-site access                  | Collect the data in 16.1 and first tell "first load slow, refresh fast" from "always slow" |
 
-## 17. Completion Gate
+### 16.1 Slow Off-Site Access
+
+Use the same off-site computer, browser and page for all three (record only
+numbers, the three-letter colo code and PASS/FAIL; never a hostname, email, IP
+or business data):
+
+1. On the off-site computer open `https://www.cloudflare.com/cdn-cgi/trace` and
+   record `colo=` (the Cloudflare location serving that user).
+2. In the browser DevTools Network tab, with "Disable cache" **unticked**, open
+   the page and record the transferred total and the Load time; refresh once and
+   record both again, and check whether the `/_next/static/` files show
+   `(disk cache)` or `(memory cache)`.
+3. On the host (Git Bash):
+
+   ```bash
+   docker logs bestar_cloudflared_local 2>&1 | grep "Registered tunnel connection"
+   docker stats --no-stream bestar_cloudflared_local
+   ```
+
+   From the first command record `location=` (the Cloudflare location the
+   tunnel connects to) and `protocol=` (`quic` or `http2`). Run the second while
+   the off-site page loads and record the CPU %.
+
+How to read the result:
+
+- **First load slow, refresh fast**: the browser cache works (`/_next/static/`
+  shows `(disk cache)`), and a refresh transfers only HTML and `/api`. A first
+  load still downloads every JS/CSS file through the tunnel, so what remains is
+  the line or the bandwidth: a distant `colo=`/`location=`, the `protocol=`, the
+  office upload bandwidth. Plan that separately; do not change nginx again.
+- **Always slow (refresh too)**: first check whether a refresh serves
+  `/_next/static/` from the cache.
+  - Not from the cache: make sure "Disable cache" is unticked, then run
+    `docker exec bestar_nginx_local nginx -T 2>/dev/null | grep -c "gzip on"`
+    on the host. A result of 0 means nginx still runs the old configuration:
+    run the update in 13.2 again (or `--force-recreate nginx`, see the note in
+    13.2).
+  - From the cache but still slow: look at the waiting time (TTFB) of the HTML
+    and `/api` requests. A high TTFB with `cloudflared` CPU near its limit means
+    the connector is the bottleneck; a high TTFB with low CPU points at host
+    load or the line. Record the data and plan separately.
+
 
 - One named tunnel and one approved public route exist;
 - the token exists only in the protected secret file;

@@ -237,8 +237,11 @@ if [[ "${PUBLIC_DEPLOY_09_BUILD:-1}" == "0" ]]; then
   # against an image built from the committed code).
   build_flag=--no-build
 fi
+# --no-deps: PostgreSQL and Redis keep their development container (the public
+# overlay would recreate them without host ports, and the cleanup restores only
+# api/web/nginx).
 docker compose "${compose_args[@]}" --profile public-deploy-09-test \
-  up -d "$build_flag" --wait api web nginx public-access-emulator
+  up -d "$build_flag" --no-deps --wait api web nginx public-access-emulator
 PUBLIC_DEPLOY_09_EDGE_IP="$(
   docker inspect "$(docker compose "${compose_args[@]}" --profile public-deploy-09-test ps -q public-access-emulator)" \
     | jq -r '.[0].NetworkSettings.Networks | to_entries | map(.value.IPAddress) | map(select(length > 0)) | first'

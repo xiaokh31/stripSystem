@@ -93,6 +93,41 @@ curl -fsSI http://127.0.0.1/api/health |
   tr -d '\r' |
   grep -Eiq '^Cache-Control: no-store$' ||
   fail "PRIVATE_CACHE_CONTROL"
+
+# PUBLIC-DEPLOY-11: on both listeners only a content-hashed /_next/static/ file
+# keeps the Next.js immutable header (and nothing else); a missing one stays
+# no-store, /api/health stays exactly no-store, and the security headers stay.
+assert_ingress_cache_policy() {
+  local base="$1" label="$2" hsts="$3" asset headers missing health
+  asset="$(
+    curl -fsS --compressed "$base/login" |
+      grep -oE '/_next/static/[^"'"'"' )\\]+\.js' |
+      head -n 1
+  )" || true
+  [[ -n "$asset" ]] || fail "${label}_STATIC_ASSET_NOT_FOUND"
+  headers="$(curl -fsS -o /dev/null -D - "$base$asset" | tr -d '\r')"
+  [[ "$(grep -ciE '^cache-control:' <<<"$headers")" == "1" ]] || fail "${label}_STATIC_CACHE_CONTROL_COUNT"
+  grep -Eiq '^cache-control: public, max-age=31536000, immutable$' <<<"$headers" ||
+    fail "${label}_STATIC_NOT_IMMUTABLE"
+  grep -Eiq '^x-content-type-options: nosniff$' <<<"$headers" &&
+    grep -Eiq '^referrer-policy: strict-origin-when-cross-origin$' <<<"$headers" &&
+    grep -Eiq '^x-frame-options: DENY$' <<<"$headers" &&
+    grep -Eiq '^permissions-policy: camera=\(self\), geolocation=\(\), microphone=\(\)$' <<<"$headers" ||
+    fail "${label}_STATIC_SECURITY_HEADERS"
+  if [[ "$hsts" == "hsts" ]]; then
+    grep -Eiq '^strict-transport-security: max-age=31536000; includeSubDomains$' <<<"$headers" ||
+      fail "${label}_STATIC_HSTS"
+  fi
+  missing="$(curl -sS -o /dev/null -D - "$base/_next/static/chunks/public-deploy-11-missing.js" | tr -d '\r')"
+  grep -Eq '^HTTP/[0-9.]+ 404' <<<"$missing" || fail "${label}_MISSING_STATIC_STATUS"
+  grep -Eiq '^cache-control:.*no-store' <<<"$missing" || fail "${label}_MISSING_STATIC_CACHEABLE"
+  if grep -Eiq '^cache-control:.*immutable' <<<"$missing"; then fail "${label}_MISSING_STATIC_CACHEABLE"; fi
+  health="$(curl -fsS -o /dev/null -D - "$base/api/health" | tr -d '\r')"
+  [[ "$(grep -iE '^cache-control:' <<<"$health")" =~ ^[Cc]ache-[Cc]ontrol:\ no-store$ ]] ||
+    fail "${label}_HEALTH_CACHE_CONTROL"
+}
+assert_ingress_cache_policy "http://127.0.0.1:${LAN_HTTP_PORT:-80}" LAN no-hsts
+assert_ingress_cache_policy "http://127.0.0.1:${PUBLIC_HTTP_PORT:-8080}" PUBLIC hsts
 oversize_status="$(
   curl -sS -o "$oversize_body" -w '%{http_code}' \
     -X POST \
